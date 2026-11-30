@@ -225,6 +225,12 @@ When the Bash tool is used on Windows, it runs through Git Bash/MSYS2. This caus
 5. **On build failure**, route by cause (visible in the envelope message):
    - **`exit 3` / "tizen-dotnet-setup" / `dotnet` not found** — do NOT fix PATH
      yourself: hand off to **`tizen-dotnet-setup`**, then re-run this build.
+   - **`toolchain_host_libs_missing`** (`TIZEN_SDK_BUILD_E003`) — on an Apple Silicon
+     Mac the SDK's Intel gcc toolchain cannot launch at all (dyld kills cc1; every
+     compile reads "internal compiler error: Abort trap: 6"). Do NOT retry and do NOT
+     edit the project — relay `errors[0].message` (confirm command + the two
+     host-level fixes) to the user and STOP; record any applied workaround in the
+     handoff `DECISIONS.md`.
    - **`exit 5` / "Clean failed"** — `--clean` could not fully remove the old
      build output (a file is locked by an editor/emulator/sdb) and the build
      was deliberately aborted rather than silently run incrementally. Ask the
