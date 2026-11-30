@@ -4,7 +4,7 @@ description: Build a Tizen app/project (Native, DotNET, WebApp, standalone RPK r
 
 metadata:
   author: Samsung Electronics
-  last-updated: "2026-10-20"
+  last-updated: "2026-11-30"
   keywords:
     - 빌드
     - 빌드해줘
@@ -251,6 +251,66 @@ runs plain `cmake`, so rpm optflags never reach the compiler, and CMake composes
 own `-std` flag from `CMAKE_CXX_STANDARD` regardless. This is a dead end, not a
 slower path to the same result.
 
+## macOS (Apple Silicon): `internal compiler error: Abort trap: 6` on every compile
+
+On an ARM Mac a native build can die on the **first `.o`** with
+`x86_64-linux-gnu-gcc: internal compiler error: Abort trap: 6 signal terminated program cc1`.
+This is **not** a compiler bug, a transient failure, or a project problem — **never retry
+the build**. The SDK's `cc1`/`cc1plus` and binutils (`as`, `ld`, `ar`, `strip`, …) are
+x86_64 Mach-O binaries whose `LC_LOAD_DYLIB` load commands hard-code Intel-Homebrew
+paths (`/usr/local/opt/isl/lib/libisl.23.dylib`, `/usr/local/opt/zstd/lib/libzstd.1.dylib`).
+On Apple Silicon those paths do not exist, so dyld kills the tool at launch and the gcc
+driver can only report the death-by-signal as an ICE. All gcc-14.2 toolchains on disk
+have the defect (x86_64-, aarch64-, arm-linux-gnueabi-, riscv64- — they are all x86_64
+host binaries); switching the target arch does **not** help. `tz build` on macOS is
+x86_64/emulator-target regardless of the Mac's arch. Newer SDK bundles with arm64
+statically-linked toolchains (e.g. Tizen 10.0 TV emulator packages) are unaffected.
+
+The runner **preflights this**: a native build on darwin compiles a trivial `.c` with
+the SDK's own gcc first and aborts with
+`error_category: toolchain_host_libs_missing` (`TIZEN_SDK_BUILD_E003`) **before** `tz`
+runs; a build log carrying the dyld/ICE signature is classified the same way. Either
+way, relay `errors[0].message` (it is self-contained) and STOP — do not retry, do not
+edit the project. The same category returning right after an SDK/toolchain package
+update just means the update re-overwrote the patched binaries: re-apply the fix,
+do not re-diagnose, and record the workaround in the handoff `DECISIONS.md`.
+
+Confirm in one command (shows the true dyld error the driver hides — this is the
+envelope's `suggested_fix.command`):
+
+```bash
+echo 'int main(void){return 0;}' > /tmp/tizen-icetest.c && \
+<sdk>/tools/x86_64-linux-gnu-gcc-14.2/bin/x86_64-linux-gnu-gcc -c /tmp/tizen-icetest.c -o /tmp/tizen-icetest.o
+# → dyld: Library not loaded: /usr/local/opt/isl/lib/libisl.23.dylib
+```
+
+Fixes (host-level, relay to the user — the runner cannot apply them):
+
+1. **Preferred — satisfy the paths with the real libraries.** With `sudo`:
+   `brew install zstd` (any current version matches the soname) plus an **isl 0.22**
+   x86_64 build (current Homebrew isl is 0.24+ and ships a *different* soname —
+   `brew install isl` alone is NOT a fix), then symlink/place them at the exact
+   `/usr/local/opt/{isl,zstd}/lib/` paths. Or reinstall the SDK on a host where Intel
+   Homebrew provides them.
+2. **No-sudo — stub dylibs + path rewrite.** GCC only *executes* isl code under
+   `-fgraphite-*` and zstd code under `-gz=zstd`, so symbol-complete no-op stubs are
+   safe for normal builds: collect the undefined `libisl.23`/`libzstd` imports of
+   `cc1{,plus}` **and** `x86_64-tizen-linux-gnu/bin/*` (`as`/`ld` import
+   `ZSTD_compressStream2` and more), generate `void <sym>(void){}` stubs compiled as
+   **x86_64** dylibs with the original install-names/versions
+   (`clang -arch x86_64 -dynamiclib -install_name <orig-path> …`, `codesign -f -s -`),
+   then for every Mach-O under the toolchain whose `otool -L` shows `/usr/local/opt/`
+   (≈32 binaries per toolchain): back up, `install_name_tool -change <old-abs-path>
+   <stub-path> <bin>`, then `codesign -f -s - <bin>` (patching invalidates the ad-hoc
+   signature).
+3. **Dead end — `DYLD_FALLBACK_LIBRARY_PATH`.** It works when invoking gcc directly but
+   fails through the real toolchain path: `tz` and `tizen-core/ninja` are signed with
+   the hardened runtime and dyld strips `DYLD_*` env vars across them. The fix must be
+   in the binaries.
+
+Notes: `x86_64-linux-gnu-gdb` additionally needs `liblzma` (debugging only — builds are
+unaffected).
+
 ## On failure — read the errors before retrying
 
 The failure envelope already contains the compile errors. You do NOT need to open the
@@ -280,6 +340,11 @@ Rules:
 - Platform build fails with `gbs_not_found` (exit 6: no tizen-cli GBS plugin and no `gbs`
   on PATH) → show the user `suggested_fix.command` (it adds the Tizen tools apt repository
   and installs `gbs`, so it needs `sudo`); do not retry the build until GBS is installed
+- Build reports `toolchain_host_libs_missing` (macOS Apple Silicon, `TIZEN_SDK_BUILD_E003`:
+  dyld kills the SDK's Intel toolchain, every compile "Abort trap: 6") → do NOT retry and
+  do NOT touch the project; relay `errors[0].message` (it carries the confirm command and
+  the two host-level fixes) and record the applied workaround in the handoff `DECISIONS.md`
+  — see "macOS (Apple Silicon)" above
 - Platform build fails with exit 4 (DALi without C++17) → add `set(CMAKE_CXX_STANDARD 17)`
   to the project's `CMakeLists.txt`, then retry
 - `--clean` fails with exit 5 (build output could not be fully removed — a file

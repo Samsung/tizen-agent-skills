@@ -14,6 +14,24 @@ below use those release tags.
 
 ## [Unreleased]
 
+### Added
+
+- **`tizen-build-project` preflights the Apple Silicon toolchain defect and reports
+  `toolchain_host_libs_missing`.** On an ARM Mac the Tizen SDK's Intel `gcc-14.2`
+  toolchains are `x86_64` Mach-O binaries whose load commands hard-code Intel-Homebrew
+  paths (`/usr/local/opt/isl/lib/libisl.23.dylib`, `/usr/local/opt/zstd/lib/libzstd.1.dylib`);
+  those paths do not exist on Apple Silicon, so dyld kills `cc1` at launch and `tz build`
+  only surfaces `internal compiler error: Abort trap: 6` on the first `.o` — which read as
+  a broken project and sent agents into long retry/diagnosis loops. Before compiling a
+  Native project on macOS the runner now compiles a trivial `.c` with the SDK's own `gcc`;
+  on the dyld/ICE signature it aborts with the new `toolchain_host_libs_missing` category
+  (`TIZEN_SDK_BUILD_E003`) instead of a generic `build_failed`. A build log already carrying
+  that signature is classified the same way. `errors[0].message` is self-contained (cause,
+  the one-command dyld confirmation, the sudo and no-sudo fixes, and the note that
+  `DYLD_FALLBACK_LIBRARY_PATH` is stripped by the hardened-runtime `tz`/`ninja`), and
+  `suggested_fix.command` carries the confirm command. Platform (GBS) and Web/DotNET builds
+  skip the probe; non-macOS hosts are unaffected (`common/lib/core/project.js`).
+
 ## [1.11.0] — 2026-11-27
 
 ### Fixed

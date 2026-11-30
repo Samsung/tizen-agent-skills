@@ -206,6 +206,15 @@ const ERROR_CODES = {
     error_code: "TIZEN_SDK_BUILD_E002",
     error_category: "gbs_not_found",
   },
+  // toolchain_host_libs_missing = macOS(Apple Silicon)에서 SDK의 x86_64
+  // gcc-14.2 툴체인이 Mach-O 로드 커맨드에 하드코딩한 /usr/local/opt의
+  // Homebrew dylib(isl 0.22, zstd)가 없어 dyld가 cc1을 기동 즉시 죽이는
+  // 결함. gcc 드라이버는 이를 "internal compiler error: Abort trap: 6"로
+  //만 보고한다. 재시도가 아니라 호스트의 툴체인 수리가 필요한 문제.
+  TOOLCHAIN_HOST_LIBS_MISSING: {
+    error_code: "TIZEN_SDK_BUILD_E003",
+    error_category: "toolchain_host_libs_missing",
+  },
 
   // 에뮬레이터 관련
   EMULATOR_NOT_FOUND: {

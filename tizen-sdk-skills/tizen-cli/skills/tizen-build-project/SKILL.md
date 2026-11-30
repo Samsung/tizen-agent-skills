@@ -4,7 +4,7 @@ description: Build a Tizen app/project (Native, DotNET, WebApp, standalone RPK r
 
 metadata:
   author: Samsung Electronics
-  last-updated: "2026-10-20"
+  last-updated: "2026-11-30"
   keywords:
     - 빌드
     - 빌드해줘
@@ -171,6 +171,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 1. **Report the actual diagnostic** (file, line, message) to the user — never just "build failed" or a bare log path.
 2. **Never re-run the same build unchanged.** An identical rebuild produces an identical failure. Retry only after the cause is addressed, or when the envelope points to a specific fix (e.g. dotnet not found → `dotnet-setup`; `signing_profile_invalid` → `certificate-manager`).
 3. **Do not guess the cause** when `details` names it.
+4. **`toolchain_host_libs_missing` (`TIZEN_SDK_BUILD_E003`)** — on an Apple Silicon Mac the SDK's Intel gcc toolchain cannot start at all (dyld kills `cc1`; every compile reads "internal compiler error: Abort trap: 6"). The command preflights this and aborts before compiling. Do NOT retry and do NOT edit the project — relay `errors[0].message` (it carries the dyld confirm command and the host-level fixes) and STOP.
 
 ## Result reporting — the envelope MUST be shown to the user
 

@@ -13,6 +13,21 @@
 
 ## [Unreleased]
 
+### 추가
+
+- **`tizen-build-project`가 Apple Silicon 툴체인 결함을 사전 확인하고 `toolchain_host_libs_missing`를
+  보고합니다.** ARM Mac에서 Tizen SDK의 Intel `gcc-14.2` 툴체인은 로드 커맨드에 Intel Homebrew 경로
+  (`/usr/local/opt/isl/lib/libisl.23.dylib`, `/usr/local/opt/zstd/lib/libzstd.1.dylib`)를 하드코딩한
+  `x86_64` Mach-O 바이너리입니다. Apple Silicon에는 이 경로가 없어 dyld가 기동 시 `cc1`을 죽이고,
+  `tz build`는 첫 `.o`에서 `internal compiler error: Abort trap: 6`만 보여 프로젝트가 깨진 것처럼
+  읽혀 에이전트가 긴 재시도·진단 루프에 빠졌습니다. 이제 러너는 macOS에서 Native 프로젝트를
+  컴파일하기 전에 SDK의 `gcc`로 간단한 `.c`를 컴파일하고, dyld/ICE 서명이 감지되면 일반적인
+  `build_failed` 대신 새 카테고리 `toolchain_host_libs_missing`(`TIZEN_SDK_BUILD_E003`)로 중단합니다.
+  이미 그 서명을 담은 빌드 로그도 같은 카테고리로 분류됩니다. `errors[0].message`는 스스로 충분한
+  정보를 담습니다(원인, 명령 한 줄로 하는 dyld 확인, sudo·무권한 두 가지 수정법, hardened runtime으로
+  서명된 `tz`/`ninja`가 `DYLD_FALLBACK_LIBRARY_PATH`를 제거한다는 안내). Platform(GBS)과 Web/DotNET
+  빌드는 이 탐지를 건너뛰고, macOS가 아닌 호스트는 영향이 없습니다(`common/lib/core/project.js`).
+
 ## [1.11.0] — 2026-11-27
 
 ### 수정

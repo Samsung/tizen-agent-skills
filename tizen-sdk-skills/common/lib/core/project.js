@@ -11,6 +11,7 @@
 const os = require("os");
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("child_process");
 const {
   formatProjectBuild,
   formatError,
@@ -1528,6 +1529,158 @@ function saveBuildLog(output) {
 }
 
 /**
+ * macOS (Apple Silicon) toolchain defect — "internal compiler error: Abort
+ * trap: 6" on the FIRST compiled file of every native build.
+ *
+ * The SDK's gcc-14.2 cross-toolchains ship as x86_64 Mach-O binaries whose
+ * LC_LOAD_DYLIB load commands hard-code absolute Intel-Homebrew paths
+ * (/usr/local/opt/isl/lib/libisl.23.dylib, /usr/local/opt/zstd/lib/
+ * libzstd.1.dylib). On an ARM Mac those paths do not exist, dyld kills
+ * cc1/cc1plus (and as/ld/ar/strip) at launch, and the gcc driver can only
+ * report the death-by-signal as an ICE. It is NOT a compiler, project, or
+ * transient failure — retrying the build is always pointless, and agents
+ * burned ~20 diagnosis rounds on it before this category existed.
+ *
+ * Two signatures identify it, from the driver (ICE wording) or from a direct
+ * tool invocation (the real dyld error the driver hides).
+ */
+const MAC_TOOLCHAIN_DYLD_RE =
+  /Library not loaded: \/usr\/local\/opt\/|internal compiler error[^\n]*Abort trap/i;
+
+/**
+ * One-line confirmation of the defect: compile a trivial .c with the SDK's
+ * own gcc so dyld's real error is visible. With a concrete gcc path the
+ * command runs as-is; without one (output-classified failure) it carries the
+ * SDK glob the user has to expand.
+ */
+function macToolchainConfirmCommand(gccPath) {
+  const gcc = gccPath ? JSON.stringify(gccPath) : "<gcc>";
+  return (
+    "echo 'int main(void){return 0;}' > /tmp/tizen-icetest.c && " +
+    `${gcc} -c /tmp/tizen-icetest.c -o /tmp/tizen-icetest.o ` +
+    "# → dyld: Library not loaded: /usr/local/opt/isl/lib/libisl.23.dylib"
+  );
+}
+
+/**
+ * Self-contained failure message for toolchain_host_libs_missing: the
+ * envelope alone must be enough to relay the fix without further diagnosis.
+ *
+ * @param {string|null} gccPath - driver the preflight probed, if known
+ * @param {string|null} evidence - the captured dyld/ICE output
+ */
+function macToolchainHostLibsMessage(gccPath, evidence) {
+  const lines = [
+    'The SDK cross-toolchain cannot run on this Mac — every compile dies with "internal compiler error: Abort trap: 6". This is NOT a compiler bug, a transient failure, or a project problem: do NOT retry the build and do NOT edit the project.',
+    "",
+    "Cause: the SDK's cc1/cc1plus and binutils (as, ld, ar, strip, …) are x86_64 Mach-O binaries whose load commands hard-code Intel-Homebrew paths (/usr/local/opt/isl/lib/libisl.23.dylib, /usr/local/opt/zstd/lib/libzstd.1.dylib). On Apple Silicon those paths do not exist, so dyld kills each tool at launch and the gcc driver reports the death-by-signal as an ICE. Every gcc-14.2 toolchain on disk is affected (x86_64-, aarch64-, arm-linux-gnueabi-, riscv64- — all x86_64 host binaries); switching the target arch does not help. Newer SDK bundles with arm64 statically-linked toolchains (e.g. Tizen 10.0 TV emulator packages) do not carry this defect.",
+    "",
+    `Confirm (shows the true dyld error the driver hides${gccPath ? "" : "; <gcc> is the SDK's <sdk>/tools/x86_64-linux-gnu-gcc-*/bin/x86_64-linux-gnu-gcc driver"}): ${macToolchainConfirmCommand(gccPath)}`,
+    "",
+    "Fix options — repair the SDK host, not the project; the build cannot succeed until one is applied:",
+    "1. Preferred: satisfy the paths with the real libraries. With sudo: `brew install zstd` plus an x86_64 isl 0.22 build (current Homebrew isl is 0.24+ and ships a different soname — plain `brew install isl` is NOT a fix), then symlink/place them at the exact /usr/local/opt/{isl,zstd}/lib/ paths; or reinstall the SDK on a host where Intel Homebrew provides them.",
+    "2. No sudo: symbol-complete no-op stub dylibs + path rewrite. GCC only executes isl code under -fgraphite-* and zstd code under -gz=zstd, so no-op stubs are safe for normal builds. Collect the undefined symbols imported from libisl.23/libzstd of cc1{,plus} AND x86_64-tizen-linux-gnu/bin/* (as/ld import ZSTD_compressStream2 and more), compile stubs as x86_64 dylibs with the original install-names/versions (`clang -arch x86_64 -dynamiclib -install_name <orig-path> …`, then `codesign -f -s -`), then for every Mach-O under the toolchain whose `otool -L` shows /usr/local/opt/ (about 32 binaries per toolchain): back up, `install_name_tool -change <old-abs-path> <stub-path> <bin>`, `codesign -f -s - <bin>` (patching invalidates the ad-hoc signature).",
+    "3. Dead end: DYLD_FALLBACK_LIBRARY_PATH does NOT work through the real toolchain path — tz and tizen-core/ninja are signed with the hardened runtime and dyld strips DYLD_* env vars across them. The fix must live in the binaries.",
+    "",
+    "Notes: x86_64-linux-gnu-gdb additionally needs liblzma (debugging only, builds unaffected). An SDK/toolchain package update re-overwrites patched binaries — if the identical failure returns after an update, re-apply the fix instead of re-diagnosing, and record the workaround in the handoff DECISIONS.md (tizen-handoff).",
+  ];
+  if (evidence) lines.push("", `Captured evidence: ${evidence}`);
+  return lines.join("\n");
+}
+// __TOOLCHAIN_DETECT__
+/**
+ * Preflight for the defect above: compile a trivial C file with the SDK's own
+ * gcc driver. On a healthy toolchain this costs tens of milliseconds; on the
+ * broken one it surfaces the dyld error before a minute of tz/ninja output.
+ *
+ * Never guesses: returns null unless the child fails AND its output matches
+ * the dyld/ICE signatures — spawn failures, missing SDK, healthy toolchains
+ * and non-darwin hosts all return null, so normal builds (and build_failed
+ * for real compile errors) are untouched.
+ *
+ * @param {string} sdkPath - SDK root to probe
+ * @param {string} [platform] - override for tests (defaults to process.platform)
+ * @returns {{gccPath: string, evidence: string}|null}
+ */
+function detectBrokenMacToolchain(sdkPath, platform = process.platform) {
+  if (platform !== "darwin" || !sdkPath) return null;
+  const toolsDir = path.join(sdkPath, "tools");
+  let toolDirs;
+  try {
+    toolDirs = fs
+      .readdirSync(toolsDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && /gcc/.test(e.name))
+      .map((e) => e.name)
+      // The macOS build always targets the x86_64 emulator image, so probe
+      // the x86_64 toolchain first; the defect is identical for the others.
+      .sort((a, b) => {
+        const ax = a.startsWith("x86_64") ? 0 : 1;
+        const bx = b.startsWith("x86_64") ? 0 : 1;
+        return ax - bx || a.localeCompare(b);
+      });
+  } catch (_e) {
+    return null; // no SDK / no tools dir — nothing to preflight
+  }
+  for (const dir of toolDirs) {
+    const binDir = path.join(toolsDir, dir, "bin");
+    let bins;
+    try {
+      bins = fs.readdirSync(binDir);
+    } catch (_e) {
+      continue;
+    }
+    const driver = bins.filter((n) => /(^|-)gcc$/.test(n)).sort()[0];
+    if (!driver) continue;
+    const gccPath = path.join(binDir, driver);
+    let probeDir;
+    try {
+      probeDir = fs.mkdtempSync(path.join(os.tmpdir(), "tizen-tc-probe-"));
+    } catch (_e) {
+      return null; // no writable temp dir — skip the probe, do not fail the build
+    }
+    const probeC = path.join(probeDir, "probe.c");
+    const probeO = path.join(probeDir, "probe.o");
+    let result;
+    try {
+      fs.writeFileSync(probeC, "int main(void){return 0;}\n", "utf-8");
+      result = spawnSync(gccPath, ["-c", probeC, "-o", probeO], {
+        encoding: "utf-8",
+        timeout: 20000,
+      });
+    } catch (_e) {
+      return null;
+    } finally {
+      for (const f of [probeC, probeO]) {
+        try {
+          fs.unlinkSync(f);
+        } catch (_e) {
+          /* best effort */
+        }
+      }
+      try {
+        fs.rmdirSync(probeDir);
+      } catch (_e) {
+        /* best effort */
+      }
+    }
+    if (result.error) return null; // could not even spawn — do not guess
+    if (result.status === 0) return null; // healthy toolchain
+    const combined = [result.stdout, result.stderr].filter(Boolean).join("\n");
+    if (MAC_TOOLCHAIN_DYLD_RE.test(combined)) {
+      const tail = combined
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .slice(-4)
+        .join(" | ");
+      return { gccPath, evidence: tail };
+    }
+    return null; // failed for another reason — leave it to the real build
+  }
+  return null;
+}
+
+/**
  * Build Tizen project (tz build + tz pack)
  *
  * Synchronously executes build script and verifies artifacts (.tpk/.wgt/.rpk),
@@ -1668,6 +1821,31 @@ async function buildProject(
     // have exactly that, so repair the file before the script runs.
     const sdkInfoNote = describeSdkInfoRepair(repairSdkInfo(readSdkPath()));
 
+    // macOS preflight: the Intel gcc-14.2 toolchains of current Tizen SDK
+    // bundles die at launch on Apple Silicon (dyld cannot find the
+    // /usr/local/opt Homebrew libraries their load commands hard-code), and
+    // the only symptom through tz is an ICE that reads like a broken project.
+    // Probe once before spending minutes in tz/ninja; platform (GBS) builds
+    // run on Linux and never touch these binaries, web/dotnet builds never
+    // invoke gcc — skip the probe for them.
+    if (!platformProject && detectAppType(normalizedProjectPath) === "native") {
+      const brokenToolchain = detectBrokenMacToolchain(readSdkPath());
+      if (brokenToolchain) {
+        return formatError(
+          command,
+          "toolchain_host_libs_missing",
+          macToolchainHostLibsMessage(
+            brokenToolchain.gccPath,
+            brokenToolchain.evidence,
+          ) +
+            "\n\nThe build was NOT started — the runner aborted at this preflight.",
+          macToolchainConfirmCommand(brokenToolchain.gccPath),
+          startTime,
+          [brokenToolchain.evidence],
+        );
+      }
+    }
+
     console.error(
       `[tizen-build] Building ${normalizedProjectPath} (-b ${normalizedType}${clean ? ", clean" : ""})...`,
     );
@@ -1708,6 +1886,24 @@ async function buildProject(
         );
       }
       const diagnostics = extractBuildDiagnostics(fullOutput);
+      // The macOS toolchain defect surfacing through tz/ninja rather than the
+      // preflight (e.g. a toolchain re-overwritten by a package update): the
+      // ICE must NOT be reported as a generic build_failed, or the agent
+      // retries it. The dyld signature in the log identifies it exactly.
+      if (MAC_TOOLCHAIN_DYLD_RE.test(fullOutput)) {
+        return formatError(
+          command,
+          "toolchain_host_libs_missing",
+          formatBuildFailureMessage(
+            macToolchainHostLibsMessage(null, null),
+            diagnostics,
+            logPath,
+          ),
+          macToolchainConfirmCommand(null),
+          startTime,
+          diagnostics,
+        );
+      }
       return formatError(
         command,
         "build_failed",
@@ -1735,6 +1931,20 @@ async function buildProject(
       // diagnostics here too instead of only pointing at the log file.
       const logPath = saveBuildLog(output);
       const diagnostics = extractBuildDiagnostics(output);
+      if (MAC_TOOLCHAIN_DYLD_RE.test(output)) {
+        return formatError(
+          command,
+          "toolchain_host_libs_missing",
+          formatBuildFailureMessage(
+            macToolchainHostLibsMessage(null, null),
+            diagnostics,
+            logPath,
+          ),
+          macToolchainConfirmCommand(null),
+          startTime,
+          diagnostics,
+        );
+      }
       return formatError(
         command,
         "build_failed",
@@ -2849,4 +3059,8 @@ module.exports = {
   isRdsTrackedPackage,
   // Exported for tests — the --platform-version / default-platform hand-off.
   platformVersionArgs,
+  // Exported for tests — the macOS (Apple Silicon) dyld-killed-toolchain
+  // preflight and its output signature.
+  detectBrokenMacToolchain,
+  MAC_TOOLCHAIN_DYLD_RE,
 };
