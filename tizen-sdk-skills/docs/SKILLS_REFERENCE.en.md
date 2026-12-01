@@ -1551,6 +1551,14 @@ node <plugin>/lib/cli/project-manager-cli.js install --package <test.tpk> --run
 4. Run the installed binary via `tizen-sdb-helper` (`root on` → run → `root off`) to capture the gtest stdout
 5. Report the `[  PASSED  ]` / `[  FAILED  ]` summary verbatim
 
+**Reviewing results:** the test items are the `TEST(Suite, Name)` / `TEST_F(Fixture, Name)`
+declarations in `src/*_test.cpp` (the framework discovers and registers them automatically). In
+the output, the tail `[  PASSED  ] N test(s).` / `[  FAILED  ] M tests, listed below:` is the
+verdict; each failing item is preceded by a `file:line: Failure` block carrying the
+actual/expected values — the fix site. A `[ RUN      ]` without a matching `[       OK ]`/
+`[  FAILED  ]` means the item crashed the process. Rerun only the failures by appending
+`--gtest_filter=Suite.Test` to the step-4 run command.
+
 **Dependencies:** `tizen-create-project` (new projects), `tizen-build-project` (same runner), `tizen-install-app` (same runner), `tizen-sdb-helper` (result capture)
 
 ---

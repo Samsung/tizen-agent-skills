@@ -1532,6 +1532,13 @@ node <plugin>/lib/cli/project-manager-cli.js install --package <test.tpk> --run
 4. `tizen-sdb-helper`로 설치된 바이너리 실행(`root on` → 실행 → `root off`)해 gtest stdout 수집
 5. `[  PASSED  ]` / `[  FAILED  ]` 요약을 그대로 보고
 
+**결과 검토:** 테스트 항목은 `src/*_test.cpp`의 `TEST(Suite, Name)` / `TEST_F(Fixture, Name)`
+선언이며 프레임워크가 자동으로 찾아 등록합니다. 출력의 마지막 `[  PASSED  ] N test(s).` /
+`[  FAILED  ] M tests, listed below:`가 판정이고, 각 실패 항목 앞에는 실제/기대값이 담긴
+`file:line: Failure` 블록이 붙습니다 — 그것이 수정 지점입니다. `[ RUN      ]` 뒤에
+`[       OK ]`/`[  FAILED  ]`가 없으면 해당 항목이 프로세스를 크래시시킨 것입니다. 실패 항목만
+다시 실행하려면 4단계 실행 명령 뒤에 `--gtest_filter=Suite.Test`를 붙입니다.
+
 **의존성:** `tizen-create-project` (신규 생성), `tizen-build-project` (같은 러너), `tizen-install-app` (같은 러너), `tizen-sdb-helper` (결과 수집)
 
 ---

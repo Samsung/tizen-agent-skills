@@ -4,7 +4,7 @@ description: Tizen gtest, g test, google test, native unit test, gtest 만들기
 
 metadata:
   author: Samsung Electronics
-  last-updated: "2026-11-24"
+  last-updated: "2026-11-30"
   keywords:
     - gtest
     - g test
@@ -157,14 +157,19 @@ node "$CLI" --request "root off"
 - `root on` is a confirmation-gated action: the runner returns a confirmation request — surface it
   to the user before proceeding. `root off` restores the device afterwards.
 
-**Interpreting the output** (standard gtest format):
+**Where the test items come from.** The test items are simply the `TEST(Suite, Name)` or
+`TEST_F(Fixture, Name)` declarations in your `src/*_test.cpp` source files — the framework
+discovers and registers them automatically. You never list tests anywhere: to add or remove an
+item you add/remove such a declaration and rebuild (Step 3).
+
+**Interpreting the output** (standard gtest format — this is what the agent pastes into chat):
 
 ```
 [==========] Running 2 tests from 1 test suite.
-[ RUN      ] TestSuite.test01
-[       OK ] TestSuite.test01 (0 ms)
+[ RUN      ] TestSuite.test01          ← item starts
+[       OK ] TestSuite.test01 (0 ms)   ← passed
 [ RUN      ] TestSuite.test02
-../src/gtestsmoke_test.cpp:31: Failure
+../src/gtestsmoke_test.cpp:31: Failure ← failing file:line + actual/expected values
 [  FAILED  ] TestSuite.test02
 [==========] 2 tests from 1 test suite ran. (0 ms total)
 [  PASSED  ] 1 test.
@@ -172,9 +177,31 @@ node "$CLI" --request "root off"
 [  FAILED  ] TestSuite.test02
 ```
 
-- `[  PASSED  ] N tests.` — all green.
-- `[  FAILED  ]` lines name the failing suites/tests and the source `file:line` of each failure —
-  report those verbatim, fix the test or the code, rebuild (Step 3), reinstall (Step 4), rerun (Step 5).
+**How to review the results:**
+
+1. **Read the tail first.** `[  PASSED  ] N test(s).` / `[  FAILED  ] M tests, listed below:` is
+   the verdict — the names under it are the complete failure list. The
+   `[==========] … tests … ran.` line just above counts the items that actually ran; compare it
+   with the number of `TEST`/`TEST_F` declarations in `src/*_test.cpp` — a smaller count means
+   some tests were not compiled in (rebuild, Step 3).
+2. **Pair every `[ RUN      ]` with its verdict.** Each `[ RUN      ]` line must be followed by
+   either `[       OK ]` (passed) or `[  FAILED  ]` (failed). A `[ RUN      ]` with neither after
+   it means that item crashed the process mid-run (route to `tizen-dlog-analyzer`).
+3. **Open the failure's `file:line`.** Every failing item is preceded by a
+   `../src/foo_test.cpp:31: Failure` block carrying the assertion message and the actual/expected
+   values — that `file:line` is the fix site, in the test source or the code under test.
+   `EXPECT_*` failures let the item continue (more failures may follow in the same item);
+   `ASSERT_*` aborts the item at the first one.
+4. **Rerun only the failures.** Append the standard gtest flag to the Step 5 run command — no
+   rebuild needed:
+   `node "$CLI" --request "run shell command /opt/usr/globalapps/<pkgid>/bin/<output_name> --gtest_filter=TestSuite.test02"`.
+5. **Fix → rebuild → rerun.** After fixing the test or the code, redo Steps 3–5 and report the
+   output of the last run.
+
+Additional notes:
+
+- A test **failure is a test result, not a tool failure** — the flow succeeded; report the failing
+  tests verbatim.
 - EFL/Wayland `ERR` lines before the gtest output are the UI shell failing to open a window from
   the shell context — harmless for the test result; do not chase them.
 - If the shell exits without printing a gtest banner, the binary did not start (wrong arch, missing
