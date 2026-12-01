@@ -1557,7 +1557,8 @@ the output, the tail `[  PASSED  ] N test(s).` / `[  FAILED  ] M tests, listed b
 verdict; each failing item is preceded by a `file:line: Failure` block carrying the
 actual/expected values — the fix site. A `[ RUN      ]` without a matching `[       OK ]`/
 `[  FAILED  ]` means the item crashed the process. Rerun only the failures by appending
-`--gtest_filter=Suite.Test` to the step-4 run command.
+`--gtest_filter=Suite.Test` to the step-4 run command (wildcards allowed —
+`--gtest_filter='TestSuite.*'` reruns a whole suite when several items failed).
 
 **Dependencies:** `tizen-create-project` (new projects), `tizen-build-project` (same runner), `tizen-install-app` (same runner), `tizen-sdb-helper` (result capture)
 

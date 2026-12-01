@@ -89,7 +89,8 @@ Review it in this order:
   is the fix site. `EXPECT_*` failures let the item continue; `ASSERT_*` aborts at the first one.
 - A test failure is a test **result**, not a tool failure — report it verbatim.
 - Rerun only the failures by appending `--gtest_filter=Suite.Test02` to the step-4 run command
-  (no rebuild needed).
+  (no rebuild needed). The value accepts wildcards — `--gtest_filter='Suite.*'` reruns a whole
+  suite when several items failed.
 - EFL/Wayland `ERR` lines before the gtest banner are the UI shell without a display — harmless.
 - No gtest banner at all → the binary did not start: wrong arch (check `uname -m` on the target vs
   the package arch) or a full `/opt` (`df -h /opt`). Route crashes to `tizen-dlog-analyzer`.

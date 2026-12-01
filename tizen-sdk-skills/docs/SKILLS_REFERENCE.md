@@ -1537,7 +1537,9 @@ node <plugin>/lib/cli/project-manager-cli.js install --package <test.tpk> --run
 `[  FAILED  ] M tests, listed below:`가 판정이고, 각 실패 항목 앞에는 실제/기대값이 담긴
 `file:line: Failure` 블록이 붙습니다 — 그것이 수정 지점입니다. `[ RUN      ]` 뒤에
 `[       OK ]`/`[  FAILED  ]`가 없으면 해당 항목이 프로세스를 크래시시킨 것입니다. 실패 항목만
-다시 실행하려면 4단계 실행 명령 뒤에 `--gtest_filter=Suite.Test`를 붙입니다.
+다시 실행하려면 4단계 실행 명령 뒤에 `--gtest_filter=Suite.Test`를 붙입니다(와일드카드 허용 —
+항목 여러 개가 실패했을 때 `--gtest_filter='TestSuite.*'`로 스위트 전체를 다시 실행할 수
+있습니다).
 
 **의존성:** `tizen-create-project` (신규 생성), `tizen-build-project` (같은 러너), `tizen-install-app` (같은 러너), `tizen-sdb-helper` (결과 수집)
 

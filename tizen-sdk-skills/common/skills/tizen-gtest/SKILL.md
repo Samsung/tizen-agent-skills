@@ -195,6 +195,8 @@ item you add/remove such a declaration and rebuild (Step 3).
 4. **Rerun only the failures.** Append the standard gtest flag to the Step 5 run command — no
    rebuild needed:
    `node "$CLI" --request "run shell command /opt/usr/globalapps/<pkgid>/bin/<output_name> --gtest_filter=TestSuite.test02"`.
+   The filter value also accepts wildcards — `--gtest_filter='TestSuite.*'` reruns every item in
+   a suite, which is handy when several items failed.
 5. **Fix → rebuild → rerun.** After fixing the test or the code, redo Steps 3–5 and report the
    output of the last run.
 
