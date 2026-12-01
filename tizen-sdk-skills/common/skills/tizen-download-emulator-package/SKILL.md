@@ -13,6 +13,7 @@ metadata:
     - repository.info
     - emulator install
 ---
+# Tizen Emulator Package Download
 
 ### Claude Code (subagent delegation)
 

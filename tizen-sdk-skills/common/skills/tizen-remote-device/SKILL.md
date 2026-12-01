@@ -15,6 +15,7 @@ metadata:
     - 네트워크 스캔
     - 디바이스 검색
 ---
+# Search / Connect Tizen Devices Over the Network
 
 ### Claude Code (subagent delegation)
 

@@ -12,6 +12,7 @@ metadata:
     - Samsung TV SDK
     - TV extension
 ---
+# Tizen TV SDK Install
 
 ### Claude Code (subagent delegation)
 

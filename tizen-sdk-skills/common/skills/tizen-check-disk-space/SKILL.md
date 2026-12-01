@@ -12,6 +12,7 @@ metadata:
     - 용량 확인
     - Tizen SDK install prerequisite
 ---
+# Check Disk Space
 
 ### Claude Code (subagent delegation)
 

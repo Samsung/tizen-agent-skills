@@ -20,6 +20,7 @@ metadata:
     - delete emulator
     - TV 에뮬레이터
 ---
+# Tizen Create Emulator
 
 ## Step 1 (create only): ask the user which screen size — MANDATORY
 

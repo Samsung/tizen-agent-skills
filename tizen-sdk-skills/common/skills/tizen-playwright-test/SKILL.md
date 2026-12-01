@@ -14,6 +14,7 @@ metadata:
     - UI automation
     - automated webapp testing
 ---
+# Tizen Web App Playwright Test over RWI/CDP
 
 ## Do NOT use for Native or .NET apps (IMPORTANT)
 

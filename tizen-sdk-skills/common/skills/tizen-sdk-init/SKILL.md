@@ -13,6 +13,7 @@ metadata:
     - configure sdk path
     - set sdk path
 ---
+# Tizen SDK Init
 
 ### Claude Code (subagent delegation)
 

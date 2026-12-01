@@ -15,6 +15,13 @@
 
 ### 추가
 
+- **모든 `tizen-sdk-skills` SKILL.md 파일에 스킬 제목(H1) 추가.** `common/skills/` 아래에서
+  프런트매터 바로 다음 서브에이전트/러너 안내로 바로 시작하던 28개 스킬 문서가 이제 문서
+  컨벤션(손으로 쓴 문서에는 H1 하나)에 맞춰 H1 제목을 첫 콘텐츠 헤딩으로 시작합니다.
+  `tizen-cli/` 사본이 이미 쓰던 제목을 그대로 재사용했고(예: `# Build Tizen Project`,
+  `# Tizen Create Emulator`, `# Tizen Handoff Notes`), `tizen-gtest`, `tizen-guide`,
+  `tizen-handoff`에는 새로 맞는 제목을 붙였습니다 (`common/skills/*/SKILL.md`).
+
 - **`tizen-gtest` 문서: gtest 결과 검토 방법.** `tizen-gtest` 스킬/에이전트 문서에
   테스트 항목이 `src/*_test.cpp`의 `TEST(Suite, Name)` / `TEST_F(Fixture, Name)` 선언이며
   프레임워크가 자동으로 찾아 등록한다는 설명, 에이전트가 보여 주는 결과 출력의 줄별 주석

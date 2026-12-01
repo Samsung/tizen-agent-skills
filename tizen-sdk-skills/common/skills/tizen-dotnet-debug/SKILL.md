@@ -13,6 +13,7 @@ metadata:
     - NUI 디버그
     - coreclr debug
 ---
+# Tizen .NET Debug with netcoredbg (setup-only)
 
 ## Do NOT use for Web apps (IMPORTANT)
 

@@ -16,6 +16,14 @@ below use those release tags.
 
 ### Added
 
+- **Skill titles (H1) added to all `tizen-sdk-skills` SKILL.md files.** The 28 skill
+  documents under `common/skills/` that started directly with the subagent/runner
+  instructions now begin with a single H1 title as their first content heading, matching
+  the docs convention (one H1 per hand-written document) and reusing the titles already
+  used by the `tizen-cli/` copies (e.g. `# Build Tizen Project`, `# Tizen Create Emulator`,
+  `# Tizen Handoff Notes`); `tizen-gtest`, `tizen-guide` and `tizen-handoff` get new
+  matching titles (`common/skills/*/SKILL.md`).
+
 - **`tizen-gtest` docs: how to review the gtest results.** The `tizen-gtest` skill/agent
   docs now explain that the test items are simply the `TEST(Suite, Name)` /
   `TEST_F(Fixture, Name)` declarations in `src/*_test.cpp` (the framework discovers and

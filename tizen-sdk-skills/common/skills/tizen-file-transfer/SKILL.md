@@ -15,6 +15,7 @@ metadata:
     - copy from device
     - 디바이스 파일 복사
 ---
+# Push / Pull Files Between Host and Tizen Device
 
 ### Claude Code (subagent delegation)
 

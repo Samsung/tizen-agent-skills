@@ -14,6 +14,7 @@ metadata:
     - wgt 디버깅
     - Playwright connectOverCDP
 ---
+# Tizen Web App Debug via RWI/CDP (setup-only)
 
 ## Do NOT use for Native or .NET apps (IMPORTANT)
 

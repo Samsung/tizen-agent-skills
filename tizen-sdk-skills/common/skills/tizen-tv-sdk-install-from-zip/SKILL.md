@@ -14,6 +14,7 @@ metadata:
     - offline install
     - local ZIP
 ---
+# Tizen TV SDK Install from ZIP
 
 ### Claude Code (subagent delegation)
 

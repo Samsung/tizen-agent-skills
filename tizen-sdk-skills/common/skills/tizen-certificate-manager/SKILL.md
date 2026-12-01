@@ -21,6 +21,7 @@ metadata:
     - 삼성 인증서
     - Samsung Account login
 ---
+# Tizen Certificate Manager
 
 ### Claude Code (subagent delegation)
 

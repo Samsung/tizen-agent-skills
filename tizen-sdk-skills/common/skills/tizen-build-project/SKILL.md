@@ -23,6 +23,7 @@ metadata:
     - tz build dotnet
     - tz build webapp
 ---
+# Build Tizen Project
 
 > **Handoff notes:** Claude Code and Codex CLI may share this project. Before you start, run
 > `handoff-cli.js show` (see the `tizen-handoff` skill) to catch up on what the other agent did.

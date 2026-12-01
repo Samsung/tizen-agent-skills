@@ -12,6 +12,7 @@ metadata:
     - 노드 확인
     - Tizen SDK install prerequisite
 ---
+# Check Node.js
 
 ### Claude Code (subagent delegation)
 
