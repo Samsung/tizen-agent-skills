@@ -15,6 +15,17 @@
 
 ### 추가
 
+- **`tizen-gtest` 문서: gtest 결과 검토 방법.** `tizen-gtest` 스킬/에이전트 문서에
+  테스트 항목이 `src/*_test.cpp`의 `TEST(Suite, Name)` / `TEST_F(Fixture, Name)` 선언이며
+  프레임워크가 자동으로 찾아 등록한다는 설명, 에이전트가 보여 주는 결과 출력의 줄별 주석
+  (`[ RUN      ]` 시작, `[       OK ]` 통과, 실제/기대값이 담긴 `file:line: Failure`),
+  그리고 검토 순서가 추가되었습니다: 마지막 `[  PASSED  ]` / `[  FAILED  ]` 요약을 먼저 읽기,
+  모든 `[ RUN      ]`에 판정 줄이 짝지어지는지 확인(짝이 없으면 해당 항목이 프로세스를
+  크래시시킨 것), 실패의 `file:line`을 수정 지점으로 열기, `--gtest_filter=Suite.Test`를
+  실행 명령에 붙여 실패 항목만 다시 실행
+  (`common/skills/tizen-gtest/SKILL.md`, `common/agents/tizen-gtest.md`,
+  `docs/SKILLS_REFERENCE.en.md`, `docs/SKILLS_REFERENCE.md`).
+
 - **`tizen-build-project`가 Apple Silicon 툴체인 결함을 사전 확인하고 `toolchain_host_libs_missing`를
   보고합니다.** ARM Mac에서 Tizen SDK의 Intel `gcc-14.2` 툴체인은 로드 커맨드에 Intel Homebrew 경로
   (`/usr/local/opt/isl/lib/libisl.23.dylib`, `/usr/local/opt/zstd/lib/libzstd.1.dylib`)를 하드코딩한

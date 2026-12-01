@@ -62,9 +62,35 @@ node "$CLI" create --type native --template gtest --parent-path "<absolute-paren
 
 ## Reading the gtest output
 
-- `[  PASSED  ] N tests.` = all green. `[  FAILED  ] TestSuite.test` lines name the failing tests
-  and the `file:line` of each assertion failure — report them verbatim. A failed test is a test
-  result, not a tool failure.
+The test items are simply the `TEST(Suite, Name)` / `TEST_F(Fixture, Name)` declarations in
+`src/*_test.cpp` — the framework discovers and registers them automatically. You relay an output
+like this to the user:
+
+```
+[==========] Running 2 tests from 1 test suite.
+[ RUN      ] Suite.Test01          ← item starts
+[       OK ] Suite.Test01 (0 ms)   ← passed
+[ RUN      ] Suite.Test02
+../src/foo_test.cpp:31: Failure    ← failing file:line + actual/expected values
+[  FAILED  ] Suite.Test02
+[==========] 2 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 1 test.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] Suite.Test02
+```
+
+Review it in this order:
+
+- **Tail first** — `[  PASSED  ] N test(s).` / `[  FAILED  ] M tests, listed below:` is the verdict;
+  the names under it are the complete failure list. A `[ RUN      ]` line with no following
+  `[       OK ]`/`[  FAILED  ]` means that item crashed the process.
+- **Open the failure's `file:line`** — each `[  FAILED  ]` item is preceded by a
+  `../src/foo_test.cpp:31: Failure` block with the assertion and the actual/expected values; that
+  is the fix site. `EXPECT_*` failures let the item continue; `ASSERT_*` aborts at the first one.
+- A test failure is a test **result**, not a tool failure — report it verbatim.
+- Rerun only the failures by appending `--gtest_filter=Suite.Test02` to the step-4 run command
+  (no rebuild needed). The value accepts wildcards — `--gtest_filter='Suite.*'` reruns a whole
+  suite when several items failed.
 - EFL/Wayland `ERR` lines before the gtest banner are the UI shell without a display — harmless.
 - No gtest banner at all → the binary did not start: wrong arch (check `uname -m` on the target vs
   the package arch) or a full `/opt` (`df -h /opt`). Route crashes to `tizen-dlog-analyzer`.

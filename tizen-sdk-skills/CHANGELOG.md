@@ -16,6 +16,18 @@ below use those release tags.
 
 ### Added
 
+- **`tizen-gtest` docs: how to review the gtest results.** The `tizen-gtest` skill/agent
+  docs now explain that the test items are simply the `TEST(Suite, Name)` /
+  `TEST_F(Fixture, Name)` declarations in `src/*_test.cpp` (the framework discovers and
+  registers them automatically), annotate the agent's result output line by line
+  (`[ RUN      ]` start, `[       OK ]` pass, `file:line: Failure` with the
+  actual/expected values), and give a review order: read the `[  PASSED  ]` /
+  `[  FAILED  ]` tail first, pair every `[ RUN      ]` with its verdict (a `[ RUN      ]`
+  without one means the item crashed the process), open each failure's `file:line` as the
+  fix site, and rerun only the failures with `--gtest_filter=Suite.Test` appended to the
+  run command (`common/skills/tizen-gtest/SKILL.md`, `common/agents/tizen-gtest.md`,
+  `docs/SKILLS_REFERENCE.en.md`, `docs/SKILLS_REFERENCE.md`).
+
 - **`tizen-build-project` preflights the Apple Silicon toolchain defect and reports
   `toolchain_host_libs_missing`.** On an ARM Mac the Tizen SDK's Intel `gcc-14.2`
   toolchains are `x86_64` Mach-O binaries whose load commands hard-code Intel-Homebrew
