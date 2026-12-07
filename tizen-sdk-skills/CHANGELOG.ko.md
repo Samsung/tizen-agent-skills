@@ -19,7 +19,10 @@
   새 `common/lib/core/sanitizer.js` 엔진과 `common/lib/cli/sanitizer-cli.js` 러너에
   `start` / `stop` / `analyze` 액션을 추가했습니다: 하드 전제 조건(네이티브 프로젝트, Debug
   빌드, `gcc`/`llvm` 컴파일러와 플랫폼 규칙 gcc ≥ 10.0 / llvm ≤ 9.0), `tizen_native_project.yaml`
-  의 `cflags`/`ldflags`에 샌타이저 플래그 임시 주입(주입 → 빌드 → 설치 → 되돌리기),
+  의 `cflags`/`ldflags`에 샌타이저 플래그 임시 주입(주입 → 빌드 → 설치 → 되돌리기)에는 스테일
+  실행 복구가 포함됩니다 — 주입 전 내용은 플래그를 쓰기 전에 프로젝트 안의 `0o600` 마커 파일에
+  보관되고, 다음 `start`는 (YAML이 여전히 그 내용에 이 모듈의 sanitizer 플래그가 더해진 상태일
+  때만) 그 내용을 먼저 복원하므로 빌드 도중 죽은 실행이 플래그를 남기지 않습니다,
   `sdb launch_app <pkgId> "__AUL_SDK__ ASAN ASAN_OPTIONS=…"`로 계측 앱 실행, 디바이스 측
   로그를 `reportASAN.txt`로 취합(GCC의 PID별 로그), 프로젝트로 `sdb pull`, 디바이스 정리 및
   패키지 제거, 리포트 파싱(오류·제목·부제목·스택 프레임·사용자 코드 `file:line:column` 위치)을
@@ -86,17 +89,6 @@
   (`common/scripts/tizen-create-project/create-project-app.ps1`,
   `common/scripts/tizen-create-project/create-project-app.sh`,
   `tests/tc/project/list-templates.happy.yaml`, `tests/tc/project/list-templates.by-type.yaml`).
-
-
-- **`tizen-sanitizer` start가 빌드 중간에 죽은 실행이 남긴 sanitizer 플래그를
-  정리합니다.** 주입된 플래그는 inject → build → restore 창 동안만
-  `tizen_native_project.yaml`에 머무르지만, 프로세스가 빌드 도중 죽으면 다음
-  `start` 실행이 플래그가 이미 들어간 YAML을 스냅샷으로 찍고 그 내용을 그대로
-  복원해 스테일 플래그가 재실행마다 남았습니다(코드 주석의 주장과 달리). 이제
-  `start`는 플래그를 쓰기 전에 정확한 주입 전 내용을 마커 파일에 저장하고,
-  다음 실행 시작 시 그 내용으로 복원하며(`recoverFromStaleSession`) 복원 사실을
-  경고로 알립니다. 마커는 깨끗한 내용이 디스크에 돌아온 뒤에만
-  제거됩니다(`common/lib/core/sanitizer.js`).
 
 ## [1.11.0] — 2026-11-27
 

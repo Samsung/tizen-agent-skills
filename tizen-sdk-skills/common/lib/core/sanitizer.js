@@ -320,17 +320,21 @@ function restoreYamlSnapshot(yamlPath, snapshot, sanitizerType, compiler) {
 // ─── Stale-run recovery ──────────────────────────────────────────────────────
 
 /**
- * One marker file per project directory, in the OS temp dir. It holds the
- * exact pre-injection YAML content across the inject → build → restore
- * window of a running `start` action. The session file cannot serve this
- * purpose: it is written only after a successful launch, so a process that
- * dies mid-build leaves nothing behind — while the injected flags stay in
- * the project YAML (and a naive rerun would snapshot that already-flagged
- * content and "restore" it unchanged).
+ * Marker file for one project directory, holding the exact pre-injection
+ * YAML content across the inject → build → restore window of a running
+ * `start` action. It lives next to the YAML inside the project — never in
+ * the shared OS temp dir, where another local user could pre-create the
+ * predictable path and have the next `start` inject chosen cflags/ldflags
+ * into the build — and is created with mode 0o600. The session file cannot
+ * serve this purpose: it is written only after a successful launch, so a
+ * process that dies mid-build leaves nothing behind — while the injected
+ * flags stay in the project YAML (and a naive rerun would snapshot that
+ * already-flagged content and "restore" it unchanged).
  */
+const YAML_MARKER_FILE = ".tizen-sanitizer-yaml.json";
+
 function yamlMarkerPath(projectDir) {
-  const hash = crypto.createHash("sha1").update(projectDir).digest("hex");
-  return path.join(os.tmpdir(), `tizen-sanitizer-yaml-${hash}.json`);
+  return path.join(projectDir, YAML_MARKER_FILE);
 }
 
 function saveYamlMarker(projectDir, yamlPath, content) {
@@ -338,6 +342,7 @@ function saveYamlMarker(projectDir, yamlPath, content) {
     fs.writeFileSync(
       yamlMarkerPath(projectDir),
       JSON.stringify({ yamlPath, content }),
+      { mode: 0o600 },
     );
   } catch (_e) {
     // Without the marker a rerun cannot auto-recover; the subtractive
@@ -347,7 +352,9 @@ function saveYamlMarker(projectDir, yamlPath, content) {
 
 function loadYamlMarker(projectDir) {
   try {
-    return JSON.parse(fs.readFileSync(yamlMarkerPath(projectDir), "utf8"));
+    return JSON.parse(
+      fs.readFileSync(yamlMarkerPath(projectDir), { encoding: "utf8" }),
+    );
   } catch (_e) {
     return null;
   }
@@ -368,12 +375,45 @@ function deleteYamlMarker(projectDir) {
  * content first, so the rerun starts from a clean YAML instead of
  * snapshotting and preserving the stale flags.
  *
+ * The marker is only applied while the current YAML is still the recorded
+ * content — either as-is or with exactly the sanitizer flags this module
+ * injects on top. Anything else means the user edited the YAML after the
+ * stale run, and a blind restore would revert those edits; the marker is
+ * discarded instead.
+ *
  * @returns {boolean} true when a stale marker existed and was applied
  */
-function recoverFromStaleSession(projectDir, yamlPath) {
+function recoverFromStaleSession(projectDir, yamlPath, compiler) {
   const marker = loadYamlMarker(projectDir);
   if (!marker || typeof marker.content !== "string") return false;
   if (marker.yamlPath && marker.yamlPath !== yamlPath) return false;
+  let current;
+  try {
+    current = fs.readFileSync(yamlPath, "utf8");
+  } catch (_e) {
+    return false;
+  }
+  const normalize = (s) => s.replace(/\r\n/g, "\n");
+  const clean = normalize(marker.content);
+  const candidates = [clean];
+  const flagSets = SANITIZER_FLAGS[compiler] || {};
+  for (const type of ["asan", "lsan"]) {
+    if (Array.isArray(flagSets[type])) {
+      candidates.push(
+        normalize(
+          updateYamlFlagsLines(
+            clean.split(/\r?\n/),
+            flagSets[type],
+            false,
+          ).join("\n"),
+        ),
+      );
+    }
+  }
+  if (!candidates.includes(normalize(current))) {
+    deleteYamlMarker(projectDir);
+    return false;
+  }
   try {
     fs.writeFileSync(yamlPath, marker.content);
   } catch (_e) {
@@ -943,7 +983,7 @@ async function startSanitizer(opts) {
     }
 
     const warnings = [];
-    if (recoverFromStaleSession(projectDir, yamlPath)) {
+    if (recoverFromStaleSession(projectDir, yamlPath, compiler)) {
       warnings.push(
         `Recovered from a stale sanitizer run — sanitizer flags left in ` +
           `${NATIVE_YAML_FILE} by an earlier start that died mid-build were removed.`,

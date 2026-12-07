@@ -26,6 +26,7 @@ const {
   updateSanitizerFlags,
   snapshotYaml,
   restoreYamlSnapshot,
+  yamlMarkerPath,
   saveYamlMarker,
   loadYamlMarker,
   deleteYamlMarker,
@@ -230,6 +231,10 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
   // A start run that died mid-build leaves the injected flags in the YAML.
   // The marker written before injection lets a rerun restore the exact
   // pre-injection content instead of snapshotting the flagged YAML.
+  check(
+    "marker lives inside the project dir",
+    yamlMarkerPath(tmp) === path.join(tmp, ".tizen-sanitizer-yaml.json"),
+  );
   const staleYaml = path.join(
     tmp,
     "..",
@@ -247,28 +252,54 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
 
   check(
     "recovery is a no-op without a marker",
-    recoverFromStaleSession(tmp, staleYaml) === false &&
+    recoverFromStaleSession(tmp, staleYaml, "gcc") === false &&
       fs.readFileSync(staleYaml, "utf8") !== original,
   );
 
   saveYamlMarker(tmp, staleYaml, original);
   check("marker round-trips", loadYamlMarker(tmp).content === original);
   check(
+    "marker is created user-only (0600)",
+    (fs.statSync(yamlMarkerPath(tmp)).mode & 0o777) === 0o600,
+  );
+  check(
     "recovery restores the pre-injection content",
-    recoverFromStaleSession(tmp, staleYaml) === true &&
+    recoverFromStaleSession(tmp, staleYaml, "gcc") === true &&
       fs.readFileSync(staleYaml, "utf8") === original,
   );
   check(
     "recovery consumed the marker",
     loadYamlMarker(tmp) === null &&
-      recoverFromStaleSession(tmp, staleYaml) === false,
+      recoverFromStaleSession(tmp, staleYaml, "gcc") === false,
   );
+
+  // Stale flags injected with the other sanitizer type are recovered too.
+  updateSanitizerFlags(staleYaml, "lsan", "gcc", false);
+  saveYamlMarker(tmp, staleYaml, original);
+  check(
+    "recovery also matches the lsan flag set",
+    recoverFromStaleSession(tmp, staleYaml, "gcc") === true &&
+      fs.readFileSync(staleYaml, "utf8") === original,
+  );
+
+  // The marker must never revert edits the user made after the stale run:
+  // a leftover marker (died after restore, before deleteYamlMarker) with a
+  // since-edited YAML is discarded without touching the file.
+  const edited = original + "# user edit\nldflags:\n  - -lm\n";
+  fs.writeFileSync(staleYaml, edited);
+  saveYamlMarker(tmp, staleYaml, original);
+  check(
+    "recovery refuses to overwrite user edits",
+    recoverFromStaleSession(tmp, staleYaml, "gcc") === false &&
+      fs.readFileSync(staleYaml, "utf8") === edited,
+  );
+  check("refused marker is discarded", loadYamlMarker(tmp) === null);
 
   // A marker recorded for a different YAML path must not be applied.
   saveYamlMarker(tmp, path.join(tmp, "other.yaml"), original);
   check(
     "recovery ignores a marker for another yaml path",
-    recoverFromStaleSession(tmp, staleYaml) === false,
+    recoverFromStaleSession(tmp, staleYaml, "gcc") === false,
   );
   deleteYamlMarker(tmp);
   check("deleteYamlMarker clears it", loadYamlMarker(tmp) === null);

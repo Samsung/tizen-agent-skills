@@ -21,7 +21,11 @@ below use those release tags.
   `start` / `stop` / `analyze` actions: hard preconditions (native project, Debug build,
   compiler `gcc`/`llvm` with the platform rule gcc ≥ 10.0 / llvm ≤ 9.0), temporary sanitizer
   flag injection into `tizen_native_project.yaml` `cflags`/`ldflags` (inject → build →
-  install → revert), instrumented launch via `sdb launch_app <pkgId> "__AUL_SDK__ ASAN
+  install → revert), with stale-run recovery — the pre-injection content is kept in a
+  `0o600` marker file inside the project before the flags are written and the next
+  `start` restores it first (only while the YAML is still that content plus this
+  module's own sanitizer flags), so a run that dies mid-build never leaves the flags
+  behind, instrumented launch via `sdb launch_app <pkgId> "__AUL_SDK__ ASAN
 ASAN_OPTIONS=…"`, device-side report collation into `reportASAN.txt` (per-PID GCC logs),
   `sdb pull` into the project, device cleanup + package uninstall, and on-device-format
   report parsing (errors, titles, subtitles, stack frames, user-code `file:line:column`
@@ -95,17 +99,6 @@ ASAN_OPTIONS=…"`, device-side report collation into `reportASAN.txt` (per-PID 
   (`common/scripts/tizen-create-project/create-project-app.ps1`,
   `common/scripts/tizen-create-project/create-project-app.sh`,
   `tests/tc/project/list-templates.happy.yaml`, `tests/tc/project/list-templates.by-type.yaml`).
-
-- **`tizen-sanitizer` start clears sanitizer flags left by a run that died
-  mid-build.** The injected flags touch `tizen_native_project.yaml` only for
-  the inject → build → restore window, but if the process died mid-build a
-  rerun of `start` snapshotted the already-flagged YAML and restored that
-  same content, so the stale flags survived every rerun — contrary to what
-  the code comment claimed. `start` now persists the exact pre-injection
-  content in a marker file before writing the flags and restores from it at
-  the beginning of the next run (`recoverFromStaleSession`), reporting the
-  recovery as a warning; the marker is dropped only after the clean content
-  is back on disk (`common/lib/core/sanitizer.js`).
 
 ## [1.11.0] — 2026-11-27
 
