@@ -261,11 +261,18 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
       fs.readFileSync(staleYaml, "utf8") !== original,
   );
 
+  // mkdirSync only applies the mode on creation: pre-create the state dir
+  // with loose permissions and require saveYamlMarker to tighten it.
+  fs.mkdirSync(stateDir, { recursive: true, mode: 0o777 });
   saveYamlMarker(tmp, staleYaml, original);
   check("marker round-trips", loadYamlMarker(tmp).content === original);
   check(
     "marker is created user-only (0600)",
     (fs.statSync(yamlMarkerPath(tmp)).mode & 0o777) === 0o600,
+  );
+  check(
+    "pre-existing state dir is tightened to 0700",
+    (fs.statSync(stateDir).mode & 0o777) === 0o700,
   );
   check(
     "recovery restores the pre-injection content",

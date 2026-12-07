@@ -342,6 +342,9 @@ function yamlMarkerPath(projectDir) {
 function saveYamlMarker(projectDir, yamlPath, content) {
   try {
     fs.mkdirSync(sanitizerStateDir(), { recursive: true, mode: 0o700 });
+    // mkdirSync only applies the mode when it creates the dir — tighten a
+    // pre-existing one too.
+    fs.chmodSync(sanitizerStateDir(), 0o700);
     const markerPath = yamlMarkerPath(projectDir);
     fs.writeFileSync(markerPath, JSON.stringify({ yamlPath, content }), {
       mode: 0o600,

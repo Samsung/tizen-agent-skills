@@ -148,6 +148,11 @@ Warnings to surface: `llvm-symbolizer was not found on device …` — the repor
 unsymbolized unless the `tizen-sanitizer` on-demand package (which ships llvm-symbolizer)
 is installed on the device.
 
+Troubleshooting: if a `start` run died mid-build, the next `start` auto-recovers and
+warns. The recovery marker lives in `~/.tizen-sdk-skills/sanitizer/` (never in the
+project); moving or renaming the project directory between runs orphans the old
+hash-named marker, which is never applied again — it is safe to delete.
+
 Known limitations: GCC log collation uses a 2 s flush heuristic; report parsing is regex-based
 on ASan/LSan text formats (unusual frames fall back to a coarse word-split); emulator and
 web/.NET projects are not supported.
