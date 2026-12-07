@@ -70,10 +70,36 @@ $TZ_TYPE = @{
 # Resolved in the main block once $TZ_TOOL is known (Detect-TzProfile).
 $TZ_PROFILE = if ($TzProfile) { $TzProfile } elseif ($env:TIZEN_TZ_PROFILE) { $env:TIZEN_TZ_PROFILE } else { '' }
 
+# One `tz list templates` run, shared by every reader below. A run takes several
+# seconds, and list mode used to start five of them here (profile, discovery,
+# TV profile, TV table, PROFILES= line; up to seven in the .sh, which listed
+# once per type), so list-templates took about 50 s on
+# Windows and overran the 30 s test-case timeout. Discover-Templates clears the
+# cache when Sync-CustomTemplates added a template (SYNC_CHANGED_LISTING), so an
+# up-to-date SDK is listed once per run and a fresh sync twice.
+# 1:1 with load_tz_list / tz_list_templates in the .sh.
+$script:TzListCache = $null
+$script:SYNC_CHANGED_LISTING = $false
+
+function Get-TzTemplateList {
+    # @{ All = stdout + stderr lines; Out = stdout lines only; ExitCode = tz exit code }
+    if ($null -eq $script:TzListCache) {
+        $all = @(& $TZ_TOOL list templates 2>&1)
+        $code = $LASTEXITCODE
+        $script:TzListCache = @{
+            All      = $all
+            Out      = @($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+            ExitCode = $code
+        }
+    }
+    return $script:TzListCache
+}
+
 function Get-TzProfileSections {
     # Profile section headers of `tz list templates`, e.g. "tizen-10.0".
-    $output = & $TZ_TOOL list templates 2>$null
-    if ($LASTEXITCODE -ne 0) { return @() }
+    $list = Get-TzTemplateList
+    if ($list.ExitCode -ne 0) { return @() }
+    $output = $list.Out
     $sections = @()
     foreach ($line in @($output)) {
         if ("$line" -match '^(\S.*):\s*$') { $sections += $matches[1].Trim() }
@@ -157,8 +183,9 @@ function Detect-TvProfile {
     # -StrictProfile (the user asked for a platform version) only the TV
     # profile of that version qualifies. Mirrors detect_tv_profile in
     # create-project-app.sh.
-    $output = & $TZ_TOOL list templates 2>$null
-    if ($LASTEXITCODE -ne 0) { return $null }
+    $list = Get-TzTemplateList
+    if ($list.ExitCode -ne 0) { return $null }
+    $output = $list.Out
 
     $profiles = @()
     foreach ($line in $output) {
@@ -199,8 +226,9 @@ function Get-TvTemplateTable {
     $tvProfile = Detect-TvProfile
     if (-not $tvProfile) { return $null }
 
-    $output = & $TZ_TOOL list templates 2>&1
-    if ($LASTEXITCODE -ne 0) { return $null }
+    $list = Get-TzTemplateList
+    if ($list.ExitCode -ne 0) { return $null }
+    $output = $list.All
 
     $web = @(); $dotnet = @()
     $inProfile = $false
@@ -255,7 +283,7 @@ function Get-TvTemplateTzType {
     $tvProfile = Detect-TvProfile
     if (-not $tvProfile) { return 'web' }
 
-    $output = & $TZ_TOOL list templates 2>&1
+    $output = (Get-TzTemplateList).All
     $inProfile = $false
     foreach ($line in $output) {
         if ($line -match '^\S.*:\s*$') {
@@ -378,6 +406,7 @@ function Sync-CustomTemplates {
                         New-Item -ItemType Directory -Path $sdkSampleTypePath -Force -ErrorAction Stop | Out-Null
                     }
                     Copy-Item -Path $folder.FullName -Destination $destPath -Recurse -Force -ErrorAction Stop
+                    $script:SYNC_CHANGED_LISTING = $true
                     Write-Host "[INFO] Synced custom template '$templateName' to SDK: $destPath"
                 } catch {
                     # Keep the reason ("Access is denied"): it tells a read-only
@@ -404,6 +433,7 @@ function Sync-CustomTemplates {
                         $yamlContent = $yamlContent -replace ("(" + [regex]::Escape($TZ_PROFILE) + ":\s*\n)"), "`$1$newEntry"
                         try {
                             Set-Content -Path $sdkTemplateYaml -Value $yamlContent -Encoding UTF8 -NoNewline -ErrorAction Stop
+                            $script:SYNC_CHANGED_LISTING = $true
                             Write-Host "[INFO] Registered '$templateName' in templates.yaml"
                         } catch {
                             # Read-only SDK dir / sandboxed shell: listing must still work.
@@ -444,12 +474,16 @@ function Discover-Templates {
     } catch {
         Write-Host "[WARN] Custom template sync skipped: $_"
     }
+    # A sync that copied a template or registered one in templates.yaml changed
+    # what tz lists: list again, once. An up-to-date SDK keeps the cached list.
+    if ($script:SYNC_CHANGED_LISTING) { $script:TzListCache = $null }
 
     # Capture both stdout and stderr so we can detect 'tz list templates' failures.
     # The previous version used 2>$null which silently swallowed errors, causing
     # an empty template list that downstream code interpreted as "SDK not installed".
-    $output = & $TZ_TOOL list templates 2>&1
-    $tzExitCode = $LASTEXITCODE
+    $list = Get-TzTemplateList
+    $output = $list.All
+    $tzExitCode = $list.ExitCode
     if ($tzExitCode -ne 0) {
         $errDetail = ($output | Out-String).Trim()
         Write-Host "Error: 'tz list templates' failed (exit $tzExitCode)."

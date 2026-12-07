@@ -44,6 +44,21 @@ below use those release tags.
   `suggested_fix.command` carries the confirm command. Platform (GBS) and Web/DotNET builds
   skip the probe; non-macOS hosts are unaffected (`common/lib/core/project.js`).
 
+### Fixed
+
+- **`list-templates` runs `tz list templates` once instead of up to seven times.** The
+  `tizen-create-project` script ran `tz list templates` (several seconds each) separately
+  for the profile, every type, the TV profile, the TV list and the `PROFILES=` line, so a
+  plain `list-templates` took about 50 s on Windows and overran the 30 s test-case
+  timeout. Both scripts now keep one listing per run and list again only when the
+  custom-template sync actually copied or registered a template; the output is unchanged.
+  On a Windows PC the script went from 51 s to 21 s and both `list-templates` CLI TCs pass
+  (about 24 s). Their `timeout_sec` is raised to 60 for slow PCs and the first run after an
+  install, which still lists twice
+  (`common/scripts/tizen-create-project/create-project-app.ps1`,
+  `common/scripts/tizen-create-project/create-project-app.sh`,
+  `tests/tc/project/list-templates.happy.yaml`, `tests/tc/project/list-templates.by-type.yaml`).
+
 ## [1.11.0] — 2026-11-27
 
 ### Fixed

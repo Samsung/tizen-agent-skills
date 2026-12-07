@@ -15,7 +15,9 @@ requires:
 lanes:
   cli:
     argv: ["tizen-sdk", "list-templates", "--type", "native"]
-    timeout_sec: 30
+    # One `tz list templates` run takes ~7 s on a slow Windows PC, plus ~7 s of
+    # PowerShell start-up; the first run after a plugin install lists twice.
+    timeout_sec: 60
     expect:
       status: success
       jsonpath:

@@ -52,9 +52,46 @@ TZ_PROFILE="${TIZEN_TZ_PROFILE:-}"
 # so TV detection may not fall back to another version (detect_tv_profile).
 STRICT_PROFILE=false
 
+# One `tz list templates` run, shared by every reader below. A run takes several
+# seconds, and list mode used to start up to seven of them (profile, one per
+# type, TV profile, TV list, PROFILES= line; five in the .ps1, which listed all
+# types at once), so list-templates overran the 30 s
+# test-case timeout. main() fills the cache in the main shell, so the $(...)
+# subshells that read it inherit it: before detect_tz_profile (unless the
+# profile is pinned), and again after sync_custom_templates only when the sync
+# added a template (SYNC_CHANGED_LISTING). An up-to-date SDK is listed once.
+# 1:1 with Get-TzTemplateList in the .ps1.
+SYNC_CHANGED_LISTING=false
+TZ_LIST_LOADED=false
+TZ_LIST_OUT=""
+TZ_LIST_ERR=""
+TZ_LIST_RC=0
+
+load_tz_list() {
+    local errfile
+    errfile="$(mktemp)"
+    TZ_LIST_RC=0
+    TZ_LIST_OUT="$("$TZ_TOOL" list templates 2>"$errfile")" || TZ_LIST_RC=$?
+    TZ_LIST_ERR="$(cat "$errfile")"
+    rm -f "$errfile"
+    TZ_LIST_LOADED=true
+}
+
+# Same streams and exit code as `"$TZ_TOOL" list templates`: stdout on stdout,
+# stderr on stderr, so callers keep their own 2>/dev/null or 2>&1.
+tz_list_templates() {
+    if [ "$TZ_LIST_LOADED" != true ]; then
+        "$TZ_TOOL" list templates
+        return
+    fi
+    if [ -n "$TZ_LIST_OUT" ]; then printf '%s\n' "$TZ_LIST_OUT"; fi
+    if [ -n "$TZ_LIST_ERR" ]; then printf '%s\n' "$TZ_LIST_ERR" >&2; fi
+    return "$TZ_LIST_RC"
+}
+
 _tz_profile_sections() {
     # Profile section headers of `tz list templates`, e.g. "tizen-10.0", one per line.
-    "$TZ_TOOL" list templates 2>/dev/null | awk '/^[^[:space:]].+:[[:space:]]*$/ { sub(/:[[:space:]]*$/,""); print }' || true
+    tz_list_templates 2>/dev/null | awk '/^[^[:space:]].+:[[:space:]]*$/ { sub(/:[[:space:]]*$/,""); print }' || true
 }
 
 detect_tz_profile() {
@@ -132,7 +169,7 @@ declare -A TYPE_YAML_TOKEN=(
 # create a tv-samsung-10.0 project for "--platform-version 9.0".
 detect_tv_profile() {
     local tz_output candidates p ver
-    tz_output="$("$TZ_TOOL" list templates 2>/dev/null)" || return 1
+    tz_output="$(tz_list_templates 2>/dev/null)" || return 1
     candidates=$(echo "$tz_output" | awk '/^tv-samsung-/ { sub(/:[[:space:]]*$/,""); print }' | sort -rV)
     if [ "$STRICT_PROFILE" = true ]; then
         candidates=$(echo "$candidates" | grep -xF "tv-samsung-${TZ_PROFILE#tizen-}" || true)
@@ -195,7 +232,7 @@ TV_LIST_OUTPUT=""
 collect_tv_info() {
     TV_PROFILE_DETECTED="$(detect_tv_profile)" || TV_PROFILE_DETECTED=""
     [ -n "$TV_PROFILE_DETECTED" ] || return 0
-    TV_LIST_OUTPUT="$("$TZ_TOOL" list templates 2>/dev/null)" || TV_LIST_OUTPUT=""
+    TV_LIST_OUTPUT="$(tz_list_templates 2>/dev/null)" || TV_LIST_OUTPUT=""
 }
 
 # Machine lines for the Node runner (list mode only): the installed TV SDK
@@ -341,6 +378,7 @@ sync_custom_templates() {
             # escalated re-run (issue #72).
             local cp_err=""
             if cp_err=$(cp -r "$folder" "$dest_path" 2>&1); then
+                SYNC_CHANGED_LISTING=true
                 echo "[INFO] Synced custom template '$template_name' to SDK: $dest_path" >&2
             else
                 cp_err=$(printf '%s' "$cp_err" | head -n 1)
@@ -360,8 +398,10 @@ sync_custom_templates() {
                 local new_entry="    - name: ${template_name}\n      type: ${yaml_type}\n      path: templates/native/${TZ_PROFILE}/${template_name}\n"
                 if grep -q "${TZ_PROFILE}:" "$sdk_template_yaml" 2>/dev/null; then
                     # Insert after the profile header line
-                    sed -i "/${TZ_PROFILE}:/a\\${new_entry}" "$sdk_template_yaml" 2>/dev/null && \
-                        echo "[INFO] Registered '$template_name' in templates.yaml" >&2 || true
+                    if sed -i "/${TZ_PROFILE}:/a\\${new_entry}" "$sdk_template_yaml" 2>/dev/null; then
+                        SYNC_CHANGED_LISTING=true
+                        echo "[INFO] Registered '$template_name' in templates.yaml" >&2
+                    fi
                 fi
             fi
         fi
@@ -430,7 +470,7 @@ get_tv_templates() {
     # `|| rc=$?`, never a bare `rc=$?` after the assignment: under `set -e` a
     # failing command substitution aborts the script before the error branch.
     local tz_output tz_exit_code=0
-    tz_output="$("$TZ_TOOL" list templates 2>&1)" || tz_exit_code=$?
+    tz_output="$(tz_list_templates 2>&1)" || tz_exit_code=$?
     if [ "$tz_exit_code" -ne 0 ]; then
         echo "Error: 'tz list templates' failed (exit $tz_exit_code)." >&2
         echo "  tz output: $tz_output" >&2
@@ -464,7 +504,7 @@ get_templates_for_type() {
     # failing command substitution aborts the script before the error branch,
     # which made everything below unreachable dead code.
     local tz_output tz_exit_code=0
-    tz_output="$("$TZ_TOOL" list templates 2>&1)" || tz_exit_code=$?
+    tz_output="$(tz_list_templates 2>&1)" || tz_exit_code=$?
     if [ "$tz_exit_code" -ne 0 ]; then
         echo "Error: 'tz list templates' failed (exit $tz_exit_code)." >&2
         echo "  tz output: $tz_output" >&2
@@ -665,7 +705,7 @@ create_tizen_project() {
                 echo "Error: No TV SDK (tv-samsung-*) profile found. Install TV SDK extension first." >&2
                 exit 1
             }
-            tv_tz_output="$("$TZ_TOOL" list templates 2>&1)"
+            tv_tz_output="$(tz_list_templates 2>&1)"
             # Check if template appears as [dotnet_app] under the tv profile
             if filter_tv_templates "$tv_profile" dotnet_app <<< "$tv_tz_output" | grep -qxF -- "$template"; then
                 tz_type="dotnet"
@@ -818,6 +858,9 @@ main() {
         exit 1
     fi
 
+    # Fill the tz listing cache here, in the main shell: detect_tz_profile runs
+    # in $(...) and could not keep what it listed. A pinned profile needs no list.
+    if [ -z "$TZ_PROFILE" ]; then load_tz_list; fi
     TZ_PROFILE="$(detect_tz_profile)"
     echo "[INFO] Using profile: $TZ_PROFILE" >&2
 
@@ -825,6 +868,10 @@ main() {
     # shell. get_templates_for_type is always called through $(...), and a
     # subshell cannot hand SYNC_FAILURE_REASON back to report_empty_type.
     sync_custom_templates
+    # List (again) only when nothing is cached yet or the sync changed the list.
+    if [ "$TZ_LIST_LOADED" != true ] || [ "$SYNC_CHANGED_LISTING" = true ]; then
+        load_tz_list
+    fi
 
     # Validate --name early: the name is later spliced into sed replacements
     # and filesystem paths, so reject unsafe characters up front.

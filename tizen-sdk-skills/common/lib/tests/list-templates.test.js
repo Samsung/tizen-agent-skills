@@ -65,6 +65,16 @@ check(
   ),
   "Use `tz_output=$(…) || tz_exit_code=$?` so the error branch is reachable",
 );
+// The script layer below counts the .sh's tz calls; the .ps1 twin must keep
+// its single run inside Get-TzTemplateList and read the cache everywhere else.
+check(
+  "create-project-app.ps1 runs `tz list templates` only in Get-TzTemplateList",
+  (PS_SRC.match(/&\s*\$TZ_TOOL\s+list\s+templates/g) || []).length === 1 &&
+    /&\s*\$TZ_TOOL\s+list\s+templates/.test(
+      PS_SRC.split("function Get-TzTemplateList")[1]?.split("\nfunction ")[0] ??
+        "",
+    ),
+);
 check(
   "ps1 list mode survives a failed custom-template sync",
   /try\s*\{\s*Sync-CustomTemplates\s*\}\s*catch/.test(PS_SRC),
@@ -134,6 +144,7 @@ if (!BASH) {
 
   const STUB_TZ = `#!/usr/bin/env bash
 # Stub tz — see list-templates.test.js.
+if [ -n "\${STUB_TZ_LOG:-}" ]; then echo "$*" >> "$STUB_TZ_LOG"; fi
 if [ "\${STUB_TZ_FAILS:-0}" = "1" ]; then
   echo 'Exception in thread "main" java.lang.UnsatisfiedLinkError: libtizen-core.so' >&2
   exit 1
@@ -256,6 +267,61 @@ exit 0
       /UnsatisfiedLinkError/.test(tzFails.stderr),
     `exit ${tzFails.code}\n${tzFails.stdout}\n${tzFails.stderr}`.slice(-800),
   );
+
+  // One `tz list templates` per run: list mode used to start up to seven of
+  // them, which overran the 30 s list-templates TC timeout on Windows. The
+  // first run syncs the custom templates into the SDK and lists again; a run
+  // against the synced SDK lists once, pinned profile or not.
+  {
+    const fx = makeFixture();
+    const log = path.join(fx.root, "tz-calls.log");
+    const listRun = (extraEnv = {}) => {
+      fs.writeFileSync(log, "");
+      const env = { ...process.env };
+      delete env.TIZEN_TZ_PROFILE;
+      Object.assign(env, {
+        HOME: fx.home,
+        TIZEN_SDK_PATH: fx.sdk,
+        STUB_TZ_LOG: log,
+        ...extraEnv,
+      });
+      const r = spawnSync(BASH, [SH_APP, "--list-templates"], {
+        encoding: "utf8",
+        timeout: 60000,
+        env,
+      });
+      const calls = fs
+        .readFileSync(log, "utf8")
+        .split("\n")
+        .filter((l) => l === "list templates").length;
+      return { code: r.status, stdout: r.stdout || "", calls };
+    };
+    const fresh = listRun();
+    const synced = listRun();
+    const pinned = listRun({ TIZEN_TZ_PROFILE: "tizen-10.0" });
+    fs.rmSync(fx.root, { recursive: true, force: true });
+    check(
+      "first run (sync copies templates) lists tz twice: before and after the sync",
+      fresh.code === 0 && fresh.calls === 2,
+      `exit ${fresh.code}, ${fresh.calls} tz list templates call(s)`,
+    );
+    check(
+      "synced SDK: one `tz list templates` per --list-templates run",
+      synced.code === 0 && synced.calls === 1,
+      `exit ${synced.code}, ${synced.calls} tz list templates call(s)`,
+    );
+    check(
+      "synced SDK with a pinned profile: one `tz list templates` per run",
+      pinned.code === 0 && pinned.calls === 1,
+      `exit ${pinned.code}, ${pinned.calls} tz list templates call(s)`,
+    );
+    check(
+      "the cached listing prints the same output as the fresh one",
+      synced.stdout === fresh.stdout &&
+        /^native:\n {2}BasicUI/m.test(synced.stdout),
+      `--- fresh\n${fresh.stdout}--- synced\n${synced.stdout}`.slice(-900),
+    );
+  }
 
   // Issue #72: the profile is detected, not hardcoded to tizen-10.0.
   const only11 = runApp(["--list-templates", "--type=webapp"], {
