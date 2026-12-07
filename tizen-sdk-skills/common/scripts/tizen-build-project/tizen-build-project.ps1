@@ -18,6 +18,13 @@ param(
     [Alias('s')]
     [string]$SignProfile = '',
 
+    # -A / -Arch : Native only (Windows has no GBS path). Written to
+    # tizen_native_project.yaml before tz build; empty keeps the yaml's arch.
+    [Parameter(Mandatory=$false)]
+    [Alias('A')]
+    [ValidateSet('armv7l', 'aarch64', 'i586', 'x86_64')]
+    [string]$Arch = '',
+
     # -c / -Clean : remove previous build output before building (full rebuild)
     [Parameter(Mandatory=$false)]
     [Alias('c')]
@@ -41,6 +48,11 @@ Options:
   -ProjectPath <path>   Project directory (required)
   -BuildType <type>     Build type: Debug (default), Release, Test
   -SignProfile <name>   Signing profile name (optional)
+  -Arch <arch>          Native only: x86_64 (emulator), i586, armv7l (32-bit
+                        ARM), aarch64 (64-bit ARM). Written to
+                        tizen_native_project.yaml (armv7l -> arm, i586 -> x86)
+                        before tz build; without it the yaml's arch is used.
+                        Ignored for DotNET/WebApp/RPK.
   -Clean                Remove previous build output before building
                         (forces a full, non-incremental rebuild)
   -Help                 Show this help message
@@ -57,6 +69,9 @@ Examples:
 
   # Force a full clean rebuild
   .\tizen-build-project.ps1 -ProjectPath "C:\path\to\project" -Clean
+
+  # Native project for a 64-bit ARM device
+  .\tizen-build-project.ps1 -ProjectPath "C:\path\to\project" -Arch aarch64
 "@
     exit 0
 }
@@ -241,6 +256,61 @@ function Build-Project {
     }
 }
 
+# -Arch on a Native project. tz build has no arch flag: it builds the arch: of
+# tizen_native_project.yaml, so write it there first with `tz set -A`, in tz's
+# names (armv7l -> arm, i586 -> x86). tz set exits 0 for a value it does not
+# know and leaves the file unchanged, so read the value back. The previous value
+# is kept in $script:PrevNativeArch so a failed build can put it back.
+# 1:1 with set_native_arch in the .sh.
+$script:PrevNativeArch = ''
+function Get-NativeYamlArch {
+    param([string]$ProjectPath)
+    $line = Select-String -Path (Join-Path $ProjectPath 'tizen_native_project.yaml') -Pattern '^arch:\s*"?([A-Za-z0-9_]*)' | Select-Object -First 1
+    if ($line) { return $line.Matches[0].Groups[1].Value }
+    return ''
+}
+
+function Set-NativeArch {
+    param([string]$TzPath, [string]$ProjectPath, [string]$Arch)
+
+    $tzArch = switch ($Arch) { 'armv7l' { 'arm' } 'i586' { 'x86' } default { $Arch } }
+    $yaml = Join-Path $ProjectPath 'tizen_native_project.yaml'
+    if (-not (Test-Path $yaml)) {
+        Write-Err "-Arch needs tizen_native_project.yaml; this project has none (Tizen Studio project_def.prop layout)"
+        return $false
+    }
+
+    Write-Section "Setting native build architecture: $tzArch (-Arch $Arch)"
+    $script:PrevNativeArch = Get-NativeYamlArch $ProjectPath
+    $result = & $TzPath set -A $tzArch -w $ProjectPath 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Err "tz set -A $tzArch failed"
+        Write-Host $result
+        return $false
+    }
+    $current = Get-NativeYamlArch $ProjectPath
+    if ($current -ne $tzArch) {
+        $shown = if ($current) { $current } else { '<none>' }
+        Write-Err "tz set -A $tzArch did not change tizen_native_project.yaml (arch: $shown); this platform may not support $tzArch"
+        return $false
+    }
+    Write-Success "tizen_native_project.yaml arch: $tzArch"
+    return $true
+}
+
+# A build that failed under the new arch (e.g. no rootstrap for it) must not
+# leave the project set to it: put the previous arch back.
+function Restore-NativeArch {
+    param([string]$TzPath, [string]$ProjectPath)
+    if (-not $script:PrevNativeArch) { return }
+    $null = & $TzPath set -A $script:PrevNativeArch -w $ProjectPath 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        Write-Warn "Build failed: tizen_native_project.yaml arch restored to $($script:PrevNativeArch)"
+    } else {
+        Write-Warn "Build failed and tizen_native_project.yaml arch could not be restored to $($script:PrevNativeArch)"
+    }
+}
+
 function Pack-Project {
     param([string]$TzPath, [string]$ProjectPath)
 
@@ -419,7 +489,13 @@ if ($Clean) {
 if ($projectType -eq "RPK") {
     if (-not (Pack-RpkProject $tizenIdeCli $project)) { exit 1 }
 } else {
-    if (-not (Build-Project $tzTool $project $BuildType)) { exit 1 }
+    if ($projectType -eq 'Native' -and $Arch) {
+        if (-not (Set-NativeArch $tzTool $project $Arch)) { exit 1 }
+    }
+    if (-not (Build-Project $tzTool $project $BuildType)) {
+        Restore-NativeArch $tzTool $project
+        exit 1
+    }
     if (-not (Pack-Project $tzTool $project)) { exit 1 }
 }
 

@@ -24,6 +24,11 @@ requires:
 # ~/GBS-ROOT; tizen-build-project.ps1 has no GBS path (fails 'Could not detect project type').
 # Not runnable on the Windows host of this pass; stays draft.
 # NOTE (2026-09-28): out of scope of the installer pass on this Windows host — stays draft.
+# NOTE (2026-12-07): the "silent no-op" above is fixed: on a Native project --arch is now
+# written to tizen_native_project.yaml (armv7l -> arm, i586 -> x86) before tz build and
+# the .tpk is built for it (common/lib/tests/build-project-arch.test.js). This TC stays
+# on the Platform path; a Native --arch run would leave the shared MyNativeApp fixture
+# set to ARM for the emulator TCs that follow it.
 lanes:
   cli:
     argv: ["tizen-sdk", "build-project", "--project", "/tmp/tizen-apps/MyPlatformApp01", "--arch", "armv7l"]

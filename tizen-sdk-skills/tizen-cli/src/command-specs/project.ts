@@ -186,9 +186,9 @@ export const PROJECT_SPECS: CommandSpec[] = [
       { flags: "--sign-profile <name>", description: "Signing profile name" },
       {
         flags: "--arch <arch>",
-        description: "Target architecture (for GBS/platform builds)",
+        description:
+          "Target architecture (Native and Platform projects). Native: written to tizen_native_project.yaml (armv7l → arm, i586 → x86); default keeps the yaml's arch. Platform (GBS): default x86_64",
         choices: ["armv7l", "aarch64", "i586", "x86_64"],
-        default: "x86_64",
       },
       {
         flags: "--clean",

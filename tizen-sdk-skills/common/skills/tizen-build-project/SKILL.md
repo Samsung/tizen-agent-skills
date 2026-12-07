@@ -34,7 +34,7 @@ metadata:
 > If there is no Agent tool (e.g., Cline), go to the "CLI Runner" section below.
 
 1. Call the `tizen-build-project` agent with the Agent tool (personal deployment or `tizen-sdk-skills:tizen-build-project`)
-2. Pass the collected inputs (project path, build type, profile, and `--arch` for Platform projects) in the prompt
+2. Pass the collected inputs (project path, build type, profile, and `--arch` for Native or Platform projects) in the prompt
 3. Pass the subagent's JSON Envelope to the user as-is — follow the "Result reporting" rules below
    (include the original text in a fenced `json` block, with only a 1–2 line summary below it)
 
@@ -107,10 +107,11 @@ with escalated permissions; do not retry inside the sandbox and do not fall back
    warning list is needed (incremental builds skip unchanged files, so their
    warnings do NOT reappear). Do NOT `rm -rf Debug/` yourself — the project lives
    on the SDK host, and deleting a local path is a silent no-op for remote clients.
-5. **`--arch <arch>`** (optional, **Platform/GBS projects only**, default `x86_64`) — the
-   `gbs build -A` target: `x86_64` | `armv7l` | `aarch64` | `i586`. See
-   "Platform (GBS) target architecture" below. Ignored for Native/DotNET/WebApp/RPK
-   projects (a non-default value adds a warning).
+5. **`--arch <arch>`** (optional, **Native and Platform projects**) — `x86_64` | `armv7l` |
+   `aarch64` | `i586`. Native: written to `tizen_native_project.yaml` before `tz build`
+   (default: the yaml's own `arch:`) — see "Native (.tpk) target architecture" below.
+   Platform: the `gbs build -A` target (default `x86_64`) — see "Platform (GBS) target
+   architecture" below. Ignored with a warning for DotNET/WebApp/RPK projects.
 
 Exit code: `0` = success envelope (with `result.artifacts`), `1` = failure/error envelope.
 
@@ -179,6 +180,38 @@ execution path was used (subagent delegation or direct CLI Runner run)**:
 > for Platform projects.** A Native/DotNET/WebApp/RPK build never runs GBS — `tizen-manifest.xml`
 > is present in every Native app and is not a Platform marker. A native build that takes a
 > minute is `tz build` compiling, not GBS; do not describe it as a GBS build.
+
+## Native (.tpk) target architecture
+
+`tz build` has no architecture flag: it builds the `arch:` of `tizen_native_project.yaml`
+(new projects: `x86_64`, the emulator). With `--arch` the build script first writes the
+matching value there with `tz set -A`, so the `.tpk` comes out for that CPU
+(`org.example.myapp-1.0.0-arm.tpk`):
+
+| `--arch` | `arch:` written | Runs on |
+|---|---|---|
+| `x86_64` | `x86_64` | emulator |
+| `armv7l` | `arm` | 32-bit ARM device |
+| `aarch64` | `aarch64` | 64-bit ARM device |
+| `i586` | `x86` | 32-bit x86 image (platforms ≤ 9.0 only) |
+
+```bash
+node "$CLI" build --project "<native-project>" --build-type Debug --arch aarch64
+```
+
+- Map the user's words with the same table as Platform projects below, and pick the
+  device's architecture the same way (`uname -m; ls -d /usr/lib*`).
+- The value **stays in the yaml**: later builds without `--arch` build the same
+  architecture, and the success envelope says so in a warning. To go back to the emulator,
+  build with `--arch x86_64`.
+- When the platform has no rootstrap for that architecture (for example `i586` on
+  tizen-10.0), the build fails with `rootstrap for tizen-10.0 (x86) is not found` and the
+  script puts the previous `arch:` back.
+- Without `--arch` nothing is written: the yaml's own `arch:` is built.
+- A Tizen Studio project (`project_def.prop`, no `tizen_native_project.yaml`) cannot take
+  `--arch`; the build fails with a message saying so.
+- DotNET, WebApp and RPK packages do not depend on the CPU: `--arch` is ignored with a
+  warning.
 
 ## Platform (GBS) target architecture
 

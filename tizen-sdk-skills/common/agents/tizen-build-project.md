@@ -178,8 +178,15 @@ When the Bash tool is used on Windows, it runs through Git Bash/MSYS2. This caus
    > without it → `--arch armv7l` (any ARM) / `--arch i586` (x86). `uname -m` alone names
    > the kernel and says `aarch64` on a 64-bit kernel with a 32-bit userspace.
    > Only these four names are accepted — `arm`, `arm64` or `armv7` fail with
-   > `invalid_parameters` before GBS runs. `--arch` is ignored for
-   > Native/DotNET/WebApp/RPK projects (a non-default value adds a warning).
+   > `invalid_parameters` before GBS runs.
+
+   > **Native (.tpk) target architecture:** for a Native project (`tizen_native_project.yaml`)
+   > `--arch` uses the same names and mapping. The build script writes the value into the
+   > yaml with `tz set -A` (`armv7l` → `arm`, `i586` → `x86`) before `tz build`, so the
+   > `.tpk` is built for that CPU. The value stays in the yaml for later builds (the
+   > envelope warns about this), and a build that fails under it puts the previous value
+   > back. Without `--arch` the yaml's own `arch:` is built. `--arch` is ignored, with a
+   > warning, for DotNET/WebApp/RPK projects.
 
 4. **Return the envelope** — one verbatim fenced `json` block, nothing else (see
    "Final message — envelope JSON ONLY" below; the caller writes the user-facing summary).
