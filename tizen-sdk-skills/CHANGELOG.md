@@ -22,10 +22,13 @@ below use those release tags.
   compiler `gcc`/`llvm` with the platform rule gcc ≥ 10.0 / llvm ≤ 9.0), temporary sanitizer
   flag injection into `tizen_native_project.yaml` `cflags`/`ldflags` (inject → build →
   install → revert), with stale-run recovery — the pre-injection content is kept in a
-  `0o600` marker file inside the project before the flags are written and the next
-  `start` restores it first (only while the YAML is still that content plus this
-  module's own sanitizer flags), so a run that dies mid-build never leaves the flags
-  behind, instrumented launch via `sdb launch_app <pkgId> "__AUL_SDK__ ASAN
+  `0o600` marker file in the per-user `~/.tizen-sdk-skills/sanitizer/` state dir (never
+  the project, where a leftover marker holding a YAML copy could be committed, and
+  never the shared temp dir) before the flags are written, and the next `start` restores
+  it first (only while the YAML is still that content plus this module's own sanitizer
+  flags; a marker that no longer matches is discarded with a warning that the
+  interrupted run may have left sanitizer flags to review), so a run that dies mid-build
+  never leaves the flags behind, instrumented launch via `sdb launch_app <pkgId> "__AUL_SDK__ ASAN
 ASAN_OPTIONS=…"`, device-side report collation into `reportASAN.txt` (per-PID GCC logs),
   `sdb pull` into the project, device cleanup + package uninstall, and on-device-format
   report parsing (errors, titles, subtitles, stack frames, user-code `file:line:column`

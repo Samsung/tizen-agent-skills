@@ -27,6 +27,7 @@ const {
   snapshotYaml,
   restoreYamlSnapshot,
   yamlMarkerPath,
+  sanitizerStateDir,
   saveYamlMarker,
   loadYamlMarker,
   deleteYamlMarker,
@@ -228,12 +229,16 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
 // ─── stale-run recovery (marker file) ────────────────────────────────────────
 
 {
-  // A start run that died mid-build leaves the injected flags in the YAML.
-  // The marker written before injection lets a rerun restore the exact
-  // pre-injection content instead of snapshotting the flagged YAML.
+  // The marker lives in a per-user state dir (overridable for tests) — never
+  // inside the project, where a leftover marker holding a copy of the YAML
+  // could be picked up by `git add -A`, and never the shared temp dir, where
+  // another user could pre-create a predictable path.
+  const stateDir = path.join(tmp, "..", "sanitizer-state");
+  process.env.TIZEN_SANITIZER_STATE_DIR = stateDir;
+  check("state dir override works", sanitizerStateDir() === stateDir);
   check(
-    "marker lives inside the project dir",
-    yamlMarkerPath(tmp) === path.join(tmp, ".tizen-sanitizer-yaml.json"),
+    "marker lives in the per-user state dir",
+    yamlMarkerPath(tmp).startsWith(stateDir + path.sep),
   );
   const staleYaml = path.join(
     tmp,
@@ -252,7 +257,7 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
 
   check(
     "recovery is a no-op without a marker",
-    recoverFromStaleSession(tmp, staleYaml, "gcc") === false &&
+    recoverFromStaleSession(tmp, staleYaml, "gcc").markerFound === false &&
       fs.readFileSync(staleYaml, "utf8") !== original,
   );
 
@@ -264,13 +269,13 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
   );
   check(
     "recovery restores the pre-injection content",
-    recoverFromStaleSession(tmp, staleYaml, "gcc") === true &&
+    recoverFromStaleSession(tmp, staleYaml, "gcc").applied === true &&
       fs.readFileSync(staleYaml, "utf8") === original,
   );
   check(
     "recovery consumed the marker",
     loadYamlMarker(tmp) === null &&
-      recoverFromStaleSession(tmp, staleYaml, "gcc") === false,
+      recoverFromStaleSession(tmp, staleYaml, "gcc").markerFound === false,
   );
 
   // Stale flags injected with the other sanitizer type are recovered too.
@@ -278,19 +283,23 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
   saveYamlMarker(tmp, staleYaml, original);
   check(
     "recovery also matches the lsan flag set",
-    recoverFromStaleSession(tmp, staleYaml, "gcc") === true &&
+    recoverFromStaleSession(tmp, staleYaml, "gcc").applied === true &&
       fs.readFileSync(staleYaml, "utf8") === original,
   );
 
   // The marker must never revert edits the user made after the stale run:
   // a leftover marker (died after restore, before deleteYamlMarker) with a
-  // since-edited YAML is discarded without touching the file.
+  // since-edited YAML is discarded without touching the file — and reported
+  // (markerFound, applied:false) so start can warn that a stale run may
+  // still have left sanitizer flags behind.
   const edited = original + "# user edit\nldflags:\n  - -lm\n";
   fs.writeFileSync(staleYaml, edited);
   saveYamlMarker(tmp, staleYaml, original);
+  const discarded = recoverFromStaleSession(tmp, staleYaml, "gcc");
   check(
     "recovery refuses to overwrite user edits",
-    recoverFromStaleSession(tmp, staleYaml, "gcc") === false &&
+    discarded.markerFound === true &&
+      discarded.applied === false &&
       fs.readFileSync(staleYaml, "utf8") === edited,
   );
   check("refused marker is discarded", loadYamlMarker(tmp) === null);
@@ -299,10 +308,11 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
   saveYamlMarker(tmp, path.join(tmp, "other.yaml"), original);
   check(
     "recovery ignores a marker for another yaml path",
-    recoverFromStaleSession(tmp, staleYaml, "gcc") === false,
+    recoverFromStaleSession(tmp, staleYaml, "gcc").applied === false,
   );
   deleteYamlMarker(tmp);
   check("deleteYamlMarker clears it", loadYamlMarker(tmp) === null);
+  delete process.env.TIZEN_SANITIZER_STATE_DIR;
 }
 
 // ─── preconditions ───────────────────────────────────────────────────────────
