@@ -39,8 +39,6 @@
   서명된 `tz`/`ninja`가 `DYLD_FALLBACK_LIBRARY_PATH`를 제거한다는 안내). Platform(GBS)과 Web/DotNET
   빌드는 이 탐지를 건너뛰고, macOS가 아닌 호스트는 영향이 없습니다(`common/lib/core/project.js`).
 
-## [1.11.0] — 2026-11-27
-
 ### 수정
 
 - **`list-templates`가 `tz list templates`를 최대 일곱 번이 아니라 한 번만 실행합니다.**
@@ -54,6 +52,10 @@
   (`common/scripts/tizen-create-project/create-project-app.ps1`,
   `common/scripts/tizen-create-project/create-project-app.sh`,
   `tests/tc/project/list-templates.happy.yaml`, `tests/tc/project/list-templates.by-type.yaml`).
+
+## [1.11.0] — 2026-11-27
+
+### 수정
 
 - **`TIZEN_SDK_PATH`가 이제 `~/.tizen.sdk.path.config`를 따릅니다.** 러너는
   설정 파일에서만 SDK 경로를 읽기 때문에, 이전 설치가 남긴 `TIZEN_SDK_PATH`가

@@ -54,7 +54,8 @@ STRICT_PROFILE=false
 
 # One `tz list templates` run, shared by every reader below. A run takes several
 # seconds, and list mode used to start up to seven of them (profile, one per
-# type, TV profile, TV list, PROFILES= line), so list-templates overran the 30 s
+# type, TV profile, TV list, PROFILES= line; five in the .ps1, which listed all
+# types at once), so list-templates overran the 30 s
 # test-case timeout. main() fills the cache in the main shell, so the $(...)
 # subshells that read it inherit it: before detect_tz_profile (unless the
 # profile is pinned), and again after sync_custom_templates only when the sync

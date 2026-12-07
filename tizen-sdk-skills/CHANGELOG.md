@@ -44,8 +44,6 @@ below use those release tags.
   `suggested_fix.command` carries the confirm command. Platform (GBS) and Web/DotNET builds
   skip the probe; non-macOS hosts are unaffected (`common/lib/core/project.js`).
 
-## [1.11.0] — 2026-11-27
-
 ### Fixed
 
 - **`list-templates` runs `tz list templates` once instead of up to seven times.** The
@@ -60,6 +58,10 @@ below use those release tags.
   (`common/scripts/tizen-create-project/create-project-app.ps1`,
   `common/scripts/tizen-create-project/create-project-app.sh`,
   `tests/tc/project/list-templates.happy.yaml`, `tests/tc/project/list-templates.by-type.yaml`).
+
+## [1.11.0] — 2026-11-27
+
+### Fixed
 
 - **`TIZEN_SDK_PATH` now follows `~/.tizen.sdk.path.config`.** Runners read
   the SDK path from the config file only, so a `TIZEN_SDK_PATH` left by an

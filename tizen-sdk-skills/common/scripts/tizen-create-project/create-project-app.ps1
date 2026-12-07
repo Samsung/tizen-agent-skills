@@ -71,8 +71,9 @@ $TZ_TYPE = @{
 $TZ_PROFILE = if ($TzProfile) { $TzProfile } elseif ($env:TIZEN_TZ_PROFILE) { $env:TIZEN_TZ_PROFILE } else { '' }
 
 # One `tz list templates` run, shared by every reader below. A run takes several
-# seconds, and list mode used to start five of them (profile, discovery, TV
-# profile, TV table, PROFILES= line), so list-templates took about 50 s on
+# seconds, and list mode used to start five of them here (profile, discovery,
+# TV profile, TV table, PROFILES= line; up to seven in the .sh, which listed
+# once per type), so list-templates took about 50 s on
 # Windows and overran the 30 s test-case timeout. Discover-Templates clears the
 # cache when Sync-CustomTemplates added a template (SYNC_CHANGED_LISTING), so an
 # up-to-date SDK is listed once per run and a fresh sync twice.
