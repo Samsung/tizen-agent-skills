@@ -4,7 +4,7 @@
 
 `tizen-sdk-skills` 저장소 전체를 한눈에 보여주는 다이어그램 모음입니다. AI 코딩 어시스턴트(Claude Code, Cline, Codex CLI, Gemini CLI, VS Code 확장)와 독립 실행형 `tizen-sdk` CLI가 **하나의 `common/`** 을 어떻게 공유하고, 자연어 요청이 어떤 계층을 거쳐 실제 Tizen SDK 도구(`tizen`/`tz`, `sdb`, `em-cli`, `dotnet`, `gbs`)까지 도달하는지, 그 결과가 어떻게 Standard JSON Envelope로 돌아오는지를 그림으로 설명합니다.
 
-> 다이어그램의 개수(스킬 33, 에이전트 27, 커맨드 37, 에러 코드 67, TC 301)는 공개 배포 트리 기준이며 [README.md](../README.md)의 "Project at a Glance"(v1.11.0) 표와 같습니다. 다시 측정하려면 그 표의 마지막 열에 있는 명령을 쓰세요.
+> 다이어그램의 개수(스킬 34, 에이전트 28, 커맨드 37, 에러 코드 68, TC 301)는 공개 배포 트리 기준이며 [README.md](../README.md)의 "Project at a Glance"(v1.12.0) 표와 같습니다. 다시 측정하려면 그 표의 마지막 열에 있는 명령을 쓰세요.
 
 ---
 
@@ -26,8 +26,8 @@ graph TB
     end
 
     subgraph COMMON["common/ — 단일 진실 공급원"]
-        SKILLS["skills/<br/>33개 SKILL.md<br/>(트리거 문구 + 러너 호출법)"]
-        AGENTS["agents/<br/>27개 agent .md<br/>(서브에이전트 위임용)"]
+        SKILLS["skills/<br/>34개 SKILL.md<br/>(트리거 문구 + 러너 호출법)"]
+        AGENTS["agents/<br/>28개 agent .md<br/>(서브에이전트 위임용)"]
         HOOKS["hooks/<br/>3개 가드 스크립트 + 13개 규칙"]
         LIB["lib/<br/>cli/ → core/ → envelope/"]
         SCRIPTS["scripts/<br/>tizen-*/ .ps1 + .sh 기능 스크립트"]
@@ -177,7 +177,7 @@ graph LR
         ERRS["errors[]"]
     end
 
-    ERRS --> E1["error_code<br/>TIZEN_SDK_*_E###<br/>(레지스트리 67개)"]
+    ERRS --> E1["error_code<br/>TIZEN_SDK_*_E###<br/>(레지스트리 68개)"]
     ERRS --> E2["error_category<br/>device_not_found · build_failed<br/>sdk_path_not_set · invalid_argument ..."]
     ERRS --> E3["message"]
     ERRS --> E4["suggested_fix<br/>{ command, auto_fixable, description }"]

@@ -6,12 +6,19 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 
 ## [Unreleased]
 
+## [1.12.0] — 2026-12-07
+
 The extension version tracks the updated skill and agent asset tree. **(skills)** New
 `tizen-sanitizer` skill and agent run ASan/LSan memory-error profiling for native Tizen apps
 on a real device: instrumented build (flags injected into `tizen_native_project.yaml` and
 reverted), launch via sdb, report collection into the project, and the parsed report returned
 in the runner envelope — the agent presents the errors and user-code fix sites instead of a
-webview panel. See the project CHANGELOG for details.
+webview panel. `build-project --arch` now builds Native `.tpk` projects for that
+architecture; on an Apple Silicon Mac a Native build stops early with
+`toolchain_host_libs_missing` when the SDK's Intel gcc toolchain cannot start;
+`list-templates` runs `tz list templates` once instead of up to seven times; every skill
+document starts with an H1 title; and the `tizen-gtest` docs explain how to review the test
+results. See the project CHANGELOG for details.
 
 ## [1.11.0] — 2026-11-27
 
