@@ -23,6 +23,8 @@ const {
   parseSanitizerReport,
   summarizeReport,
   findNativeYaml,
+  snapshotYaml,
+  restoreYamlSnapshot,
   sessionPath,
 } = require("../core/sanitizer");
 
@@ -161,6 +163,60 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
   const empty = "cflags: []\nldflags: []\n";
   const out2 = updateYamlFlagsLines(empty.split("\n"), flags, false).join("\n");
   check("inline [] expands", out2.includes("cflags:\n  - -fsanitize=address"));
+}
+
+// ─── YAML snapshot / restore (exact revert) ─────────────────────────────────
+
+{
+  // A project that ALREADY carries a sanitizer flag in its cflags: injection
+  // must stay idempotent (no duplicate), and the snapshot restore must bring
+  // the file back byte-identical instead of dropping the user's own flag —
+  // which the subtractive revert would do.
+  const withUserFlag =
+    "build_type: Debug\ncompiler: gcc\ncflags:\n  - -fsanitize=address\n  - -O1\nldflags:\n  - -lm\n";
+  const userYaml = path.join(
+    tmp,
+    "..",
+    "user-flag",
+    "tizen_native_project.yaml",
+  );
+  fs.mkdirSync(path.dirname(userYaml), { recursive: true });
+  fs.writeFileSync(userYaml, withUserFlag);
+
+  const snapshot = snapshotYaml(userYaml);
+  check("snapshot captures the content", snapshot === withUserFlag);
+
+  const injected = updateYamlFlagsLines(
+    fs.readFileSync(userYaml, "utf8").split(/\r?\n/),
+    SANITIZER_FLAGS.gcc.asan,
+    false,
+  ).join("\n");
+  const cflagsBlock = (injected.match(/cflags:\n(\s+- .*\n?)+/) || [""])[0];
+  check(
+    "inject is idempotent for an existing flag",
+    (cflagsBlock.match(/-fsanitize=address/g) || []).length === 1,
+  );
+  fs.writeFileSync(userYaml, injected);
+
+  check(
+    "restore from snapshot is byte-identical",
+    restoreYamlSnapshot(userYaml, snapshot, "asan", "gcc") === true &&
+      fs.readFileSync(userYaml, "utf8") === withUserFlag,
+  );
+
+  // Fallback: with no snapshot, restore falls back to the subtractive revert.
+  const plainYaml = path.join(
+    tmp,
+    "..",
+    "fallback",
+    "tizen_native_project.yaml",
+  );
+  fs.mkdirSync(path.dirname(plainYaml), { recursive: true });
+  fs.writeFileSync(plainYaml, "cflags:\n  - -O1\nldflags:\n  - -lm\n");
+  check(
+    "fallback revert removes injected flags",
+    restoreYamlSnapshot(plainYaml, null, "asan", "gcc") === true,
+  );
 }
 
 // ─── preconditions ───────────────────────────────────────────────────────────

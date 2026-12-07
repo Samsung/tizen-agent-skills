@@ -143,7 +143,7 @@ ends.
    (returns immediately, prints the PID). Dropping the arguments means the `--zip-path`/`--force`/`--sdk-path` requests are not applied:
 
    ```bash
-   nohup bash "<installer-script>" --sdk-path=… [--force] > /tmp/tizen-tv-sdk-install-from-zip.log 2>&1 & \
+   nohup <suggested_fix.command> > /tmp/tizen-tv-sdk-install-from-zip.log 2>&1 & \
    jobs -p
    ```
 

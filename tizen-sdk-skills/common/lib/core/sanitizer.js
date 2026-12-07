@@ -278,6 +278,45 @@ function updateSanitizerFlags(yamlPath, sanitizerType, compiler, remove) {
   return flags;
 }
 
+/**
+ * Snapshot the YAML content before the sanitizer flags are injected.
+ * Restoring from this snapshot is exact — it can never drop flags the
+ * project already carried (which a subtractive revert would).
+ *
+ * @returns {string|null} the file content, or null when it could not be read
+ */
+function snapshotYaml(yamlPath) {
+  try {
+    return fs.readFileSync(yamlPath, "utf8");
+  } catch (_e) {
+    return null;
+  }
+}
+
+/**
+ * Restore a snapshot taken by snapshotYaml(). Falls back to a subtractive
+ * revert (the inverse of updateSanitizerFlags' inject step) when no snapshot
+ * exists — e.g. when the pre-injection read failed.
+ *
+ * @returns {boolean} true when the YAML was written back
+ */
+function restoreYamlSnapshot(yamlPath, snapshot, sanitizerType, compiler) {
+  if (typeof snapshot === "string") {
+    try {
+      fs.writeFileSync(yamlPath, snapshot);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+  try {
+    updateSanitizerFlags(yamlPath, sanitizerType, compiler, true);
+    return true;
+  } catch (_e) {
+    return false;
+  }
+}
+
 // ─── Preconditions ───────────────────────────────────────────────────────────
 
 /**
@@ -841,9 +880,13 @@ async function startSanitizer(opts) {
     checkSymbolizer(sdbPath, serial, warnings);
 
     // Inject → build → install → revert: the flags touch the project YAML
-    // only long enough to produce the instrumented build. (Known limitation:
-    // if the install step fails mid-way, the YAML keeps the flags — a rerun
-    // of start with the same type is idempotent, and `stop` also reverts.)
+    // only long enough to produce the instrumented build. The YAML is
+    // restored from an exact pre-injection snapshot right after the build —
+    // before install — so a failed build or install never leaves the flags
+    // behind, and sanitizer flags the project already carried survive. If
+    // the process dies mid-build, a rerun of start is idempotent and its
+    // inject → restore cycle clears the stale flags.
+    const yamlSnapshot = snapshotYaml(yamlPath);
     const injectedFlags = updateSanitizerFlags(
       yamlPath,
       sanitizerType,
@@ -861,8 +904,8 @@ async function startSanitizer(opts) {
         "tizen-sdk sanitizer build",
       );
     } finally {
-      // Revert immediately after the build (install not needed to revert).
-      updateSanitizerFlags(yamlPath, sanitizerType, compiler, true);
+      // Restore immediately after the build (install not needed to revert).
+      restoreYamlSnapshot(yamlPath, yamlSnapshot, sanitizerType, compiler);
     }
     if (build.status !== "success") {
       return build;
@@ -1113,6 +1156,8 @@ module.exports = {
   readNativeYamlInfo,
   updateYamlFlagsLines,
   updateSanitizerFlags,
+  snapshotYaml,
+  restoreYamlSnapshot,
   checkPreConditions,
   parseStackTraceLine,
   parseSanitizerReport,
