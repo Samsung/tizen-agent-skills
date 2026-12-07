@@ -24,7 +24,7 @@ The plugin moved by a minor version, so the release does too.
     on a device — sanitizer flags are injected into `tizen_native_project.yaml` for one
     instrumented build and reverted (also after an interrupted run), the app is launched
     with `ASAN_OPTIONS`, and the parsed report (errors, stack frames, user-code
-    `file:line:column`) comes back in the envelope.
+    `file:line:column`) comes back in the envelope (#180).
   - `build-project --arch` now builds Native `.tpk` projects for that architecture: the value
     is written into `tizen_native_project.yaml` with `tz set -A` (`armv7l` → `arm`,
     `i586` → `x86`), and a failed build restores the previous `arch:` (#179).
@@ -33,8 +33,8 @@ The plugin moved by a minor version, so the release does too.
     `internal compiler error: Abort trap: 6`.
   - `list-templates` runs `tz list templates` once instead of up to seven times (51 s → 21 s
     on a Windows PC) (#178).
-  - Every `common/skills/` SKILL.md starts with an H1 title, and the `tizen-gtest` docs
-    explain how to review the test results (#172).
+  - Every `common/skills/` SKILL.md starts with an H1 title (#180), and the `tizen-gtest`
+    docs explain how to review the test results (#172).
 
   See [tizen-sdk-skills/CHANGELOG.md](tizen-sdk-skills/CHANGELOG.md) for details. The release
   assets stamped with the plugin version are therefore `tizen-sdk-v1.12.0.zip`,
