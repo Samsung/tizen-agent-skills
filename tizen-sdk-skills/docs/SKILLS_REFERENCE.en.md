@@ -21,7 +21,7 @@ All skills return responses in **Standard JSON Envelope** format, ensuring consi
 ## Features
 
 - ✅ **One-command SDK setup** — Node.js check → disk space check → SDK install, fully automated
-- ✅ **33 skills** covering the full Tizen development lifecycle (build, deploy, debug, screenshot capture, log analysis, platform/rootstrap install)
+- ✅ **34 skills** covering the full Tizen development lifecycle (build, deploy, debug, screenshot capture, log analysis, platform/rootstrap install)
 
 - ✅ **Cross-platform** — Windows (PowerShell/cmd), Linux, macOS
 - ✅ **Multi-harness support** — Claude Code, Cline, Codex CLI, Gemini CLI, tizen-cli (one shared `common/`; per-harness setup is `common/setup/setup.{sh,ps1} --harness <name>`)
@@ -1564,6 +1564,42 @@ actual/expected values — the fix site. A `[ RUN      ]` without a matching `[ 
 
 ---
 
+### 33. tizen-sanitizer
+
+**Description:** Runs AddressSanitizer (ASan) / LeakSanitizer (LSan) memory-error profiling for a **native** Tizen app on a **real device**: instrumented build, launch, device-side report collection and parsed results in the runner envelope.
+
+**Use Case:** "Profile my app for memory errors", "run asan/lsan", "메모리 누수 검사", "find memory leaks".
+
+**Parameters:**
+
+| Parameter    | Type   | Default      | Description                                                |
+| ------------ | ------ | ------------ | ---------------------------------------------------------- |
+| projectDir   | string | _(required)_ | Native project dir (`tizen_native_project.yaml`)            |
+| sanitizerType| string | _(required)_ | `asan` (address) or `lsan` (leak); `address`/`leak` accepted |
+| deviceSerial | string | `null`       | Target device serial (auto-select if omitted)               |
+
+**CLI Runner:**
+
+```
+node <plugin>/lib/cli/sanitizer-cli.js start   --project <projectDir> --type <asan|lsan> [--device <serial>]
+node <plugin>/lib/cli/sanitizer-cli.js stop    --project <projectDir>
+node <plugin>/lib/cli/sanitizer-cli.js analyze --report <projectDir>/reportASAN.txt
+```
+
+**Automated Steps:**
+
+1. Preconditions: native project, `build_type: Debug`, compiler `gcc`/`llvm`, platform rule (gcc ≥ 10.0, llvm ≤ 9.0)
+2. `start`: inject `-fsanitize=address`/`-fsanitize=leak` flags into `cflags`+`ldflags`, build + install, revert the YAML, launch via `sdb launch_app <pkgId> "__AUL_SDK__ ASAN ASAN_OPTIONS=…"`
+3. The user exercises the app — errors are logged on device under `<sdk_toolpath>/sanitizer-logs/`
+4. `stop`: collate per-PID GCC logs into `reportASAN.txt`, pull it into the project, clean up the device, uninstall the instrumented package
+5. The envelope carries the parsed report: `error_count`, per-error titles/subtitles/stack frames and user-code `file:line:column` fix sites; `analyze` re-parses any existing report without a device
+
+**Reading results:** `report_generated: false` means no errors were found (success, not failure). System frames (`/lib/libc.so.6+0x1df54`) are context; the user-code locations are the fix sites. A `llvm-symbolizer was not found on device` warning means the `tizen-sanitizer` on-demand package is missing and the report arrives unsymbolized.
+
+**Dependencies:** `tizen-build-project` (same build pipeline), `tizen-install-app` (same install pipeline), `tizen-device-manager` (device listing), `tizen-dlog-analyzer` (live problem reports are routed there, not here)
+
+---
+
 ## Skill Dependency Flow
 
 ```
@@ -1664,6 +1700,7 @@ actual/expected values — the fix site. A `[ RUN      ]` without a matching `[ 
 | 30  | `tizen-ecp`              | `runEcpCommand()`     | `ecp-cli.js`              | Run one Emulator Control Panel request on a running emulator |
 | 31  | `tizen-guide`            | —                     | — (docs guide only)       | Answer how-to questions from the published docs (`llms.txt`) |
 | 32  | `tizen-gtest`            | `buildProject()` / `installApp()` | `project-manager-cli.js`  | Build (`--build-type Test`), install and run native gtest tests |
+| 33  | `tizen-sanitizer`        | `buildProject()` / `installApp()` / `runSdb()` | `sanitizer-cli.js` | ASan/LSan instrumented build + launch, report collection and parsing |
 
 ---
 

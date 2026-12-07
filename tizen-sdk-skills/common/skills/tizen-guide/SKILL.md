@@ -12,6 +12,7 @@ metadata:
     - 가이드
     - 사용법
 ---
+# Tizen Guide
 
 ## What this is
 

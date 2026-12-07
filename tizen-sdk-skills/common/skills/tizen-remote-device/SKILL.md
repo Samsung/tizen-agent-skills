@@ -1,6 +1,6 @@
 ---
 name: tizen-remote-device
-description: Tizen remote device search, 원격 디바이스 검색, 네트워크 스캔, network scan, find Tizen TV on network, connect to <ip>, connect to 192.168.x.x, connect device by IP, connect 192.168.1.100, sdb connect, sdb connect over wifi, IP로 연결, 디바이스 연결 <ip>, 원격 디바이스 연결, remote device connect, disconnect remote device, disconnect 192.168.x.x, scan for Tizen devices, bookmark remote device, save remote device, 원격 디바이스 저장, remote device list add remove edit, rename remote device, 원격 디바이스 이름 변경. Use this skill to search the local network for Tizen devices (TCP sweep of SDB port 26101), connect/disconnect them via sdb over the network instead of USB, and to add/edit/remove/list bookmarked devices in Tizen Studio Device Manager's remote device list. Any "connect to <IP address>" request ROUTES HERE — run the runner's `connect` action; NEVER locate sdb or type `sdb connect` yourself.
+description: Tizen remote device search, 원격 디바이스 검색, 네트워크 스캔, network scan, find Tizen TV on network, connect to [ip], connect to 192.168.x.x, connect device by IP, connect 192.168.1.100, sdb connect, sdb connect over wifi, IP로 연결, 디바이스 연결 [ip], 원격 디바이스 연결, remote device connect, disconnect remote device, disconnect 192.168.x.x, scan for Tizen devices, bookmark remote device, save remote device, 원격 디바이스 저장, remote device list add remove edit, rename remote device, 원격 디바이스 이름 변경. Use this skill to search the local network for Tizen devices (TCP sweep of SDB port 26101), connect/disconnect them via sdb over the network instead of USB, and to add/edit/remove/list bookmarked devices in Tizen Studio Device Manager's remote device list. Any "connect to an IP address" request ROUTES HERE — run the runner's `connect` action; NEVER locate sdb or type `sdb connect` yourself.
 metadata:
   author: Samsung Electronics
   last-updated: "2026-07-27"
@@ -15,6 +15,7 @@ metadata:
     - 네트워크 스캔
     - 디바이스 검색
 ---
+# Search / Connect Tizen Devices Over the Network
 
 ### Claude Code (subagent delegation)
 
@@ -124,7 +125,7 @@ Exit code: `0` = success envelope, `1` = failure/error envelope (JSON on stdout)
 **Success result (list):** `result.devices` = `[{ device_serial, ip, port, status }]` (`status`: `connected`, or the sdb state such as `offline`), `result.device_count` (all remote entries) and `result.online_count` (entries in the `device` state, the only ones a command can target).
 **Success result (list-saved):** `result.devices` = `[{ name, ip, port }]`.
 
-**Note:** The device must have developer mode enabled and be on the same network. If scan finds nothing, ask the user for the device's IP and run the runner's `connect <ip>` action with it (never a raw `sdb connect`). Bookmarking (add/remove/edit/list-saved) is independent of sdb connection state — it only edits Device Manager's saved list, it does not connect/disconnect anything. To rename an existing bookmark, prefer `edit` over remove+add — it keeps the entry's position in the list.
+**Note:** The device must have developer mode turned on and be on the same network. If scan finds nothing, ask the user for the device's IP and run the runner's `connect <ip>` action with it (never a raw `sdb connect`). Bookmarking (add/remove/edit/list-saved) is independent of sdb connection state — it only edits Device Manager's saved list, it does not connect/disconnect anything. To rename an existing bookmark, prefer `edit` over remove+add — it keeps the entry's position in the list.
 
 ## Result reporting — the envelope MUST be shown to the user
 

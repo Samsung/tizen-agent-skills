@@ -16,6 +16,35 @@ below use those release tags.
 
 ### Added
 
+- **`tizen-sanitizer` skill and agent — ASan/LSan memory-error profiling for native apps.**
+  New `common/lib/core/sanitizer.js` engine and `common/lib/cli/sanitizer-cli.js` runner with
+  `start` / `stop` / `analyze` actions: hard preconditions (native project, Debug build,
+  compiler `gcc`/`llvm` with the platform rule gcc ≥ 10.0 / llvm ≤ 9.0), temporary sanitizer
+  flag injection into `tizen_native_project.yaml` `cflags`/`ldflags` (inject → build →
+  install → revert), with stale-run recovery — the pre-injection content is kept in a
+  `0o600` marker file in the per-user `~/.tizen-sdk-skills/sanitizer/` state dir (never
+  the project, where a leftover marker holding a YAML copy could be committed, and
+  never the shared temp dir) before the flags are written, and the next `start` restores
+  it first (only while the YAML is still that content plus this module's own sanitizer
+  flags; a marker that no longer matches is discarded with a warning that the
+  interrupted run may have left sanitizer flags to review), so a run that dies mid-build
+  never leaves the flags behind, instrumented launch via `sdb launch_app <pkgId> "__AUL_SDK__ ASAN
+ASAN_OPTIONS=…"`, device-side report collation into `reportASAN.txt` (per-PID GCC logs),
+  `sdb pull` into the project, device cleanup + package uninstall, and on-device-format
+  report parsing (errors, titles, subtitles, stack frames, user-code `file:line:column`
+  locations) returned in the Standard JSON Envelope — the parsed structure replaces the VS
+  Code extension's sanitizer webview; there is no server/client layer
+  (`common/skills/tizen-sanitizer/SKILL.md`, `common/agents/tizen-sanitizer.md`,
+  `common/lib/tests/sanitizer.test.js`).
+
+- **Skill titles (H1) added to all `tizen-sdk-skills` SKILL.md files.** The 28 skill
+  documents under `common/skills/` that started directly with the subagent/runner
+  instructions now begin with a single H1 title as their first content heading, matching
+  the docs convention (one H1 per hand-written document) and reusing the titles already
+  used by the `tizen-cli/` copies (e.g. `# Build Tizen Project`, `# Tizen Create Emulator`,
+  `# Tizen Handoff Notes`); `tizen-gtest`, `tizen-guide` and `tizen-handoff` get new
+  matching titles (`common/skills/*/SKILL.md`).
+
 - **`tizen-gtest` docs: how to review the gtest results.** The `tizen-gtest` skill/agent
   docs now explain that the test items are simply the `TEST(Suite, Name)` /
   `TEST_F(Fixture, Name)` declarations in `src/*_test.cpp` (the framework discovers and

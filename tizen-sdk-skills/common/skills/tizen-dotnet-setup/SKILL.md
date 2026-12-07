@@ -11,6 +11,7 @@ metadata:
     - 타이젠 닷넷 설정
     - 닷넷 워크로드
 ---
+# Tizen .NET Setup
 
 ### Claude Code (subagent delegation)
 

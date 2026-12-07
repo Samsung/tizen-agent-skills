@@ -20,6 +20,7 @@ metadata:
     - Samsung TV emulator
     - TV emulator
 ---
+# Tizen Device Manager
 
 ## Not this skill: problem reports go to `tizen-dlog-analyzer`
 
@@ -80,13 +81,13 @@ Detecting an already-connected device takes seconds, but a `timeoutSec` wait for
 still booting (default 300) or a stop sequence (several `sleep 2` retries) can pass Codex's 30 s
 per tool call, after which only the runner's header comes back (issue #48). For those add
 **`--background`** and poll `node "<same lib/cli dir>/job-cli.js" wait --id <job_id>` (≤ 25 s
-per call) until `job.state` is `done` — that response **is** this runner's envelope.
+per call) until the job state is `done` — that response **is** this runner's envelope.
 
 **Codex sandbox (guard rule 12).** Run this runner — and its `--background` form — **with escalated
 permissions**: sdb needs a localhost TCP socket (port 26099) and em-cli writes under `<sdk>-data`, and Codex's default `workspace-write` sandbox blocks TCP sockets, writes
 outside the workspace and (Linux) kills detached jobs when the call ends. An envelope with
 `error_category: sandbox_blocked` / `sandbox_job_lost`, or a warning starting "Running inside Codex's
-sandbox", means exactly that — re-run `suggested_fix.command` (the same command line, `escalate: true`)
+sandbox", means exactly that — re-run the `command` named by `suggested_fix` (the same command line, `escalate: true`)
 with escalated permissions; do not retry inside the sandbox and do not fall back to raw tools.
 
 ## Arguments
@@ -110,7 +111,7 @@ Example (list all): `node "$CLI" list` — "show all connected devices", "sdb de
 
 `list` result: `result.devices[]` = `{ serial, state, device_type }` (`state`: `device` / `offline` / `locked` / `unauthorized`, or another sdb state such as `no permissions` / `unknown` / `host`; a line it does not recognise becomes a warning; `device_type`: `emulator` / `usb` / `remote`), plus `device_count` and `online_count`. Zero devices is still a success envelope (with a warning pointing to `tizen-create-emulator` / `tizen-launch-emulator`).
 
-Exit code: `0` = success envelope (with `result.device_serial` for start, `result.devices` for list, `result.emulators_stopped` for stop), `1` = failure/error envelope.
+Exit code: `0` = success envelope (with `device_serial`, `devices` or `emulators_stopped` under `result`), `1` = failure/error envelope.
 
 > **Important:** The `start` action **only finds connected devices** via sdb. It does **not** create or launch emulators. If no device is found, the envelope returns `device_not_found` and directs the user to `tizen-create-emulator` (to create a VM) and `tizen-launch-emulator` (to launch a VM). This removes the ambiguity between device-manager, create-emulator, and launch-emulator.
 
@@ -135,7 +136,7 @@ Exit code: `0` = success envelope (with `result.device_serial` for start, `resul
 > - If the user wants to **launch/start/boot** an emulator VM → use `tizen-launch-emulator`.
 > - If the user wants to **create AND launch** an emulator → use `tizen-create-emulator` with `--launch` (or `launch=true`), or run `tizen-create-emulator` then `tizen-launch-emulator`.
 > - If the user just needs **any connected device** (e.g. for build, install, debug) → use `tizen-device-manager` (it finds connected devices via sdb; if none, it suggests creating+launching an emulator via the dedicated skills).
-> - If the user wants to **stop/shut down** emulators → use `tizen-device-manager` with the `stop` action (`node "$CLI" stop`, or `--action stop` via tizen-cli).
+> - If the user wants to **stop/shut down** emulators → use `tizen-device-manager` with the `stop` action, or `--action stop` via tizen-cli.
 > - If the user wants to **restart / reboot** an emulator (or `tizen-sdb-helper` handed off an `emulator-restart` intent) → run the `stop` action here, then `tizen-launch-emulator` for the same VM. **Never** answer this with a guest `sdb shell reboot`: on Windows the emulator runs under WHPX and the vCPU reset kills the QEMU process (`WHPX: Unexpected VP exit code 4 / Failed to emulate MMIO access`) — the VM window dies and sdb never sees the device again.
 > - If the user reports a **problem** (crash, error, freeze, high CPU, video not playing, "investigate") — even one that mentions the emulator → use `tizen-dlog-analyzer`, never this skill.
 

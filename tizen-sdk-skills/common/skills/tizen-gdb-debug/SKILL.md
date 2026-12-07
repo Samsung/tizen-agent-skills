@@ -13,6 +13,7 @@ metadata:
     - tizen gdb debug
     - sdb port forwarding
 ---
+# Tizen Native GDB Debug (setup-only)
 
 ## Do NOT use for Web apps (IMPORTANT)
 

@@ -15,6 +15,31 @@
 
 ### 추가
 
+- **`tizen-sanitizer` 스킬·에이전트 — 네이티브 앱 ASan/LSan 메모리 오류 프로파일링.**
+  새 `common/lib/core/sanitizer.js` 엔진과 `common/lib/cli/sanitizer-cli.js` 러너에
+  `start` / `stop` / `analyze` 액션을 추가했습니다: 하드 전제 조건(네이티브 프로젝트, Debug
+  빌드, `gcc`/`llvm` 컴파일러와 플랫폼 규칙 gcc ≥ 10.0 / llvm ≤ 9.0), `tizen_native_project.yaml`
+  의 `cflags`/`ldflags`에 샌타이저 플래그 임시 주입(주입 → 빌드 → 설치 → 되돌리기)에는 스테일
+  실행 복구가 포함됩니다 — 주입 전 내용은 플래그를 쓰기 전에 사용자별
+  `~/.tizen-sdk-skills/sanitizer/` 상태 디렉터리의 `0o600` 마커 파일에(프로젝트 안이나 공유
+  temp 디렉터리가 아니며, 프로젝트에 남은 마커가 커밋될 수 없습니다) 보관되고, 다음 `start`는
+  (YAML이 여전히 그 내용에 이 모듈의 sanitizer 플래그가 더해진 상태일 때만 — 맞지 않는 마커는
+  중단된 실행이 플래그를 남겼을 수 있음을 알리는 경고와 함께 버려짐) 그 내용을 먼저 복원하므로
+  빌드 도중 죽은 실행이 플래그를 남기지 않습니다,
+  `sdb launch_app <pkgId> "__AUL_SDK__ ASAN ASAN_OPTIONS=…"`로 계측 앱 실행, 디바이스 측
+  로그를 `reportASAN.txt`로 취합(GCC의 PID별 로그), 프로젝트로 `sdb pull`, 디바이스 정리 및
+  패키지 제거, 리포트 파싱(오류·제목·부제목·스택 프레임·사용자 코드 `file:line:column` 위치)을
+  Standard JSON Envelope로 반환 — 파싱된 구조가 VS Code 확장의 샌타이저 웹뷰를 대체하며
+  서버/클라이언트 계층은 없습니다 (`common/skills/tizen-sanitizer/SKILL.md`,
+  `common/agents/tizen-sanitizer.md`, `common/lib/tests/sanitizer.test.js`).
+
+- **모든 `tizen-sdk-skills` SKILL.md 파일에 스킬 제목(H1) 추가.** `common/skills/` 아래에서
+  프런트매터 바로 다음 서브에이전트/러너 안내로 바로 시작하던 28개 스킬 문서가 이제 문서
+  컨벤션(손으로 쓴 문서에는 H1 하나)에 맞춰 H1 제목을 첫 콘텐츠 헤딩으로 시작합니다.
+  `tizen-cli/` 사본이 이미 쓰던 제목을 그대로 재사용했고(예: `# Build Tizen Project`,
+  `# Tizen Create Emulator`, `# Tizen Handoff Notes`), `tizen-gtest`, `tizen-guide`,
+  `tizen-handoff`에는 새로 맞는 제목을 붙였습니다 (`common/skills/*/SKILL.md`).
+
 - **`tizen-gtest` 문서: gtest 결과 검토 방법.** `tizen-gtest` 스킬/에이전트 문서에
   테스트 항목이 `src/*_test.cpp`의 `TEST(Suite, Name)` / `TEST_F(Fixture, Name)` 선언이며
   프레임워크가 자동으로 찾아 등록한다는 설명, 에이전트가 보여 주는 결과 출력의 줄별 주석

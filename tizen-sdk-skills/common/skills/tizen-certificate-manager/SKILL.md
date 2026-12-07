@@ -21,6 +21,7 @@ metadata:
     - 삼성 인증서
     - Samsung Account login
 ---
+# Tizen Certificate Manager
 
 ### Claude Code (subagent delegation)
 
@@ -41,7 +42,7 @@ Never ask a user to type, select, paste, or confirm a certificate password in Cl
 
 **Claude Code:** its Bash tool and sub-agents have no interactive TTY. After collecting all non-secret inputs, offer exactly these two choices before running a password-protected action:
 
-1. **Run a command personally.** Give the user one complete copy-paste-ready command with the actual resolved CLI path and every known non-secret value already filled in. Use the matching `--prompt-...` flag. Do **not** give the user `<name>`, `<path>`, `<file>`, or any other placeholder to fill in. Tell them to prefix that exact command with `!` in Claude Code, or run it in another terminal; they press Enter, type the hidden password, and the command completes. **Windows path rule:** on Windows the Bash locate block returns an MSYS path (`/c/Users/...`) that only Git Bash understands; pasted into cmd.exe or PowerShell, Node resolves it as `C:\c\Users\...` and fails with `MODULE_NOT_FOUND`. Before placing the path in the user-facing command, convert it with `cygpath -w "$CLI"` and hand over the result in double quotes, i.e. `node "C:\Users\...\cert-manager-cli.js" ...`; that form works in cmd.exe, PowerShell, and Git Bash (`!` mode) alike. Never hand over the `/c/Users/...` form.
+1. **Run a command personally.** Give the user one complete copy-paste-ready command with the actual resolved CLI path and every known non-secret value already filled in. Use the matching `--prompt-...` flag. Do **not** give the user `<name>`, `<path>`, `<file>`, or any other placeholder to fill in. Tell them to prefix that exact command with `!` in Claude Code, or run it in another terminal; they press Enter, type the hidden password, and the command completes. **Windows path rule:** on Windows the Bash locate block returns an MSYS path (`/c/Users/...`) that only Git Bash understands; pasted into cmd.exe or PowerShell, Node resolves it as `C:\c\Users\...` and fails with `MODULE_NOT_FOUND`. Before placing the path in the user-facing command, convert it with `cygpath -w "$CLI"` and hand over the result in double quotes, i.e. `node "C:\path\to\cert-manager-cli.js" ...`; that form works in cmd.exe, PowerShell, and Git Bash (`!` mode) alike. Never hand over the `/c/Users/...` form.
 2. **Use a protected environment file.** Ask: **“Would you like me to create an empty protected password-file template? If yes, what absolute file location do you prefer?”** If the user agrees, create and lock down the file at that exact location with the required variable name followed by `=` and **no password**. Tell the user to open it locally, enter the password after `=`, save it, and reply only that it is ready. **Once the user says it is ready, do not read, open, inspect, edit, overwrite, or otherwise modify that file for any reason.** The agent must never read, print, or ask for the file contents. It may receive and use only the file path with the matching `--...-password-file` option.
 
 For a normal certificate password, the agent-created template is `TIZEN_CERTIFICATE_PASSWORD=` and the final file format is `TIZEN_CERTIFICATE_PASSWORD=<password>`. On Linux/macOS, create it with `umask 077` and apply `chmod 600 <file>`; on Windows, restrict the file ACL to the current user. The matching formats are:
@@ -63,7 +64,7 @@ Hidden-terminal flags:
 - `--prompt-distributor-password` for a distributor certificate
 - `--prompt-distributor2-password` for distributor key 2
 
-For a local author certificate, ask for the author name only. In Cline, run `generate-author --name <name> --prompt-password`. In Claude Code, offer the two choices above. For option 1, supply the resolved CLI path and actual author name in the command (for example, on Linux/macOS `! node "/home/alex/.claude/plugins/cache/tizen-platform/tizen-sdk-skills/1.0.0/lib/cli/cert-manager-cli.js" generate-author --name "Eden" --prompt-password`; on Windows, where `cygpath -w` turns `/c/Users/alex/.claude/.../cert-manager-cli.js` into `C:\Users\alex\.claude\...\cert-manager-cli.js`, `! node "C:\Users\alex\.claude\plugins\cache\tizen-platform\tizen-sdk-skills\1.0.0\lib\cli\cert-manager-cli.js" generate-author --name "Eden" --prompt-password` — the same command without the `!` prefix runs in cmd.exe or PowerShell), never placeholders. For option 2, offer to create the empty template, ask for the preferred absolute location, then run `generate-author --name <name> --password-file <path>` only after the user says the locally completed file is ready. The terminal input and password-file contents must never be written to chat, command arguments, or an agent response.
+For a local author certificate, ask for the author name only. In Cline, run `generate-author --name <name> --prompt-password`. In Claude Code, offer the two choices above. For option 1, supply the resolved CLI path and actual author name in the command (for example, on Linux/macOS `! node "$HOME/.claude/plugins/cache/tizen-platform/tizen-sdk-skills/<VERSION>/lib/cli/cert-manager-cli.js" generate-author --name "Eden" --prompt-password`; on Windows, where `cygpath -w` turns the Git-Bash form of the runner path into a `%USERPROFILE%\.claude\...` path, `! node "%USERPROFILE%\.claude\plugins\cache\tizen-platform\tizen-sdk-skills\<VERSION>\lib\cli\cert-manager-cli.js" generate-author --name "Eden" --prompt-password` — the same command without the `!` prefix runs in cmd.exe or PowerShell), never placeholders. For option 2, offer to create the empty template, ask for the preferred absolute location, then run `generate-author --name <name> --password-file <path>` only after the user says the locally completed file is ready. The terminal input and password-file contents must never be written to chat, command arguments, or an agent response.
 
 ## Samsung certificates — TV targets only (mandatory)
 
@@ -253,7 +254,7 @@ by Samsung's online CA, requires a Samsung Account, and lands under
 `<tizen-sdk-data>/keystore/samsung/<profileName>/` — never under `keystore/author/`.
 
 11. **generate-samsung-author** — generates an RSA key pair and PKCS#10 CSR with OpenSSL, obtains a
-    Samsung Account access token (opens the system browser for login; reuses a cached token while it
+    Samsung Account sign-in session (opens the system browser for login; reuses a cached session while it
     is still valid), submits the CSR to Samsung `/apis/v3/authors`, and packages the returned
     certificate plus the bundled Samsung VD Author CA into
     `<tizen-sdk-data>/keystore/samsung/<profileName>/author.p12`. The password is stored encrypted
@@ -262,7 +263,7 @@ by Samsung's online CA, requires a Samsung Account, and lands under
     `generate-author`. Requires `--identity` (becomes the certificate `CN`). Never overwrites: an
     existing `author.p12` for that profile name returns `cert_already_exists`.
 12. **generate-samsung-distributor** — generates an RSA key pair and a distributor CSR that includes
-    DUIDs as subjectAltName URN entries, obtains a Samsung Account access token, submits the CSR to
+    DUIDs as subjectAltName URN entries, obtains a Samsung Account sign-in session, submits the CSR to
     Samsung `/apis/v1/distributors` (and `/apis/v3/distributors` for VD mode), and packages the
     returned certificate plus the appropriate Samsung VD CA (public2 or partner2 based on privilege)
     into `<tizen-sdk-data>/keystore/samsung/<profileName>/distributor.p12`. Requires `--duid-list`

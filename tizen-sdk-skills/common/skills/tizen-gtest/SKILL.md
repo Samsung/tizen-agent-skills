@@ -20,6 +20,7 @@ metadata:
     - test_runner
     - run unit tests
 ---
+# Tizen GTest
 
 > **Handoff notes:** Claude Code and Codex CLI may share this project. Before you start, run
 > `handoff-cli.js show` (see the `tizen-handoff` skill) to catch up on what the other agent did.

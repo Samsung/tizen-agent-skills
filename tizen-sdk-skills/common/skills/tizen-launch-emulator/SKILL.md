@@ -14,6 +14,7 @@ metadata:
     - start emulator
     - emulator boot
 ---
+# Tizen Launch Emulator
 
 ### Claude Code (subagent delegation)
 

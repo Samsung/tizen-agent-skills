@@ -20,6 +20,7 @@ metadata:
     - delete emulator
     - TV 에뮬레이터
 ---
+# Tizen Create Emulator
 
 ## Step 1 (create only): ask the user which screen size — MANDATORY
 
@@ -249,9 +250,9 @@ answers "y" so the command does not hang.
 > was not applied.
 
 > **⚠️ Partial VM cleanup:** If `em-cli create` fails, the script automatically attempts
-> to delete the partial VM (`em-cli delete -n <vmName>`) before exiting. This prevents
+> to delete the partial VM (`em-cli delete -n my-vm`) before exiting. This prevents
 > stale "VM already exists" errors on retry. If the automatic cleanup fails, run
-> `em-cli delete -n <vmName>` manually before retrying.
+> `em-cli delete -n my-vm` manually before retrying.
 
 ```bash
 # List available platforms (default profile: tizen)
@@ -329,15 +330,15 @@ The create/modify envelopes include a `vm_detail` object read back from em-cli
 *after* the change. Report that rather than the requested values — it is the
 observed result, so it is the honest answer to "did my size actually apply?".
 
-> **⚠️ `reset` is destructive.** `node "$CLI" reset --vm-name my-vm` formats the VM's
-> disk image and deletes every app installed on it. Without `--confirm` it fails with
-> `user_input_required` on purpose: **ask the user first**, then re-run with `--confirm`.
-> Never add `--confirm` on your own initiative.
+**Warning: the reset action is destructive.** `reset --vm-name my-vm` formats the VM's
+  disk image and deletes every app installed on it. Without `--confirm` it fails with
+  `user_input_required` on purpose: **ask the user first**, then re-run with `--confirm`.
+  Never add `--confirm` on your own initiative.
 
 Exit code: `0` = success envelope, `1` = failure/error envelope.
 
-> **Note:** With `--launch`, the runner waits up to 300s (default; `--timeout <seconds>`, 1–540) for the emulator to boot and connect via sdb. A fresh image's first boot can take longer than 300s on a slow host — pass e.g. `--timeout 480` rather than reporting a boot failure. Claude Code: set the Bash tool timeout to 600000ms. Codex CLI: add `--background` and poll with `job-cli.js wait` (see "Codex CLI" above). sdb is located in {TIZEN_SDK}/tools.
-> If the emulator never connects, the envelope is still `status: "success"` (the VM exists) but `result.launched` is `false`, `result.status` is `created_launch_timeout`, and a warning tells you to relaunch — do not report it as launched.
+> **Note:** With `--launch`, the runner waits up to 300s (default; `--timeout`, 1–540 seconds) for the emulator to boot and connect via sdb. A fresh image's first boot can take longer than 300s on a slow host — pass e.g. `--timeout 480` rather than reporting a boot failure. Claude Code: set the Bash tool timeout to 600000ms. Codex CLI: add `--background` and poll with `job-cli.js wait` (see "Codex CLI" above). sdb is located in the SDK install's tools directory.
+> If the emulator never connects, the envelope is still a success envelope (the VM exists) but `result.launched` is `false`, `result.status` is `created_launch_timeout`, and a warning tells you to relaunch — do not report it as launched.
 
 ## Envelope Output
 

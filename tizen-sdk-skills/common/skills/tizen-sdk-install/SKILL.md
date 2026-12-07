@@ -20,6 +20,7 @@ metadata:
     - 저장소 목록
     - 다운로드 URL
 ---
+# Tizen SDK Install
 
 ### Claude Code (subagent delegation)
 
@@ -352,7 +353,7 @@ consume tens of thousands of tokens.
    <suggested_fix.command> -Detach
    ```
 
-   Output: `PID=12345 LOG=C:\Users\...\Temp\tizen-sdk-install.log`
+   Output: `PID=12345 LOG=%TEMP%\tizen-sdk-install.log`
 
 2. Poll with `Start-Sleep 25; -Status`, adding an attempt number (prints the status after a 25-second wait; `#N` increments by 1 on each call):
 

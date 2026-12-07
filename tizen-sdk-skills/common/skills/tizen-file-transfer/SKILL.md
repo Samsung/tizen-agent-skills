@@ -15,6 +15,7 @@ metadata:
     - copy from device
     - 디바이스 파일 복사
 ---
+# Push / Pull Files Between Host and Tizen Device
 
 ### Claude Code (subagent delegation)
 
@@ -73,10 +74,10 @@ restores `/opt/usr/apps/x`, and says so in `warnings`. So:
   second slash (`//opt/...`) and do **not** set `MSYS_NO_PATHCONV=1` — the latter also stops
   `$CLI` (`/c/Users/...`) from being converted, and Windows `node` cannot open that spelling.
   A `//opt/...` that arrives anyway is collapsed to `/opt/...` with a warning.
-- A **genuine** Windows path in the remote slot (`C:/Users/me/x`) is refused with
+- A **genuine** Windows drive path in the remote slot (`C:/...`) is refused with
   `invalid_parameters` — a device path is always POSIX. Only when the install root is unusual
   (the error names `EXEPATH`) fall back to `//opt/...` or to the PowerShell form.
-- The **local** path is unaffected: MSYS turning `/c/Users/me/out` into `C:\Users\me\out` is
+- The **local** path is unaffected: MSYS turning a mounted-drive path (`/c/...`) into a Windows drive path (`C:\...`) is
   exactly what the host-side `sdb pull` needs.
 
 ### Codex CLI — large transfers as a job (one exec call waits ≤ 30 s)

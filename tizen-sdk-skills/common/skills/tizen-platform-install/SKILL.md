@@ -17,6 +17,7 @@ metadata:
     - 설치된 플랫폼
     - 설치된 버전 목록
 ---
+# Tizen Platform Package Install
 
 ### Claude Code (subagent delegation)
 

@@ -20,7 +20,7 @@
 ## 주요 기능
 
 - ✅ **원커맨드 SDK 설정** — Node.js 체크 → 디스크 공간 체크 → SDK 설치, 완전 자동화
-- ✅ **33개 스킬**로 Tizen 개발 전체 라이프사이클 커버 (빌드, 배포, 디버깅, 스크린샷 캡처, 로그 분석, 플랫폼/루트스트랩 설치)
+- ✅ **34개 스킬**로 Tizen 개발 전체 라이프사이클 커버 (빌드, 배포, 디버깅, 스크린샷 캡처, 로그 분석, 플랫폼/루트스트랩 설치)
 
 - ✅ **크로스 플랫폼** — Windows (PowerShell/cmd), Linux, macOS
 - ✅ **멀티 하네스 지원** — Claude Code, Cline, Codex CLI, Gemini CLI, tizen-cli (하나의 `common/`을 공유, 하네스별 setup은 `common/setup/setup.{sh,ps1} --harness <이름>`)
@@ -1545,6 +1545,45 @@ node <plugin>/lib/cli/project-manager-cli.js install --package <test.tpk> --run
 
 ---
 
+### 33. tizen-sanitizer
+
+**설명:** **네이티브** Tizen 앱(`tizen_native_project.yaml`)을 **실기기**에서 AddressSanitizer(ASan)/LeakSanitizer(LSan)로 메모리 오류 프로파일링합니다: 계측 빌드 → 실행 → 디바이스 측 리포트 수집 → 러너 Envelope로 파싱된 결과 반환.
+
+**사용 사례:** "메모리 오류 검사해줘", "asan 돌려줘", "메모리 누수 찾아줘", "profile memory errors".
+
+**파라미터:**
+
+| 파라미터      | 타입   | 기본값       | 설명                                             |
+| ------------- | ------ | ------------ | ------------------------------------------------ |
+| projectDir    | string | _(필수)_     | 네이티브 프로젝트 디렉터리                        |
+| sanitizerType | string | _(필수)_     | `asan`(address) 또는 `lsan`(leak)                 |
+| deviceSerial  | string | `null`       | 대상 디바이스 시리얼 (생략 시 자동 선택)          |
+
+**CLI 러너:**
+
+```
+node <plugin>/lib/cli/sanitizer-cli.js start   --project <projectDir> --type <asan|lsan> [--device <serial>]
+node <plugin>/lib/cli/sanitizer-cli.js stop    --project <projectDir>
+node <plugin>/lib/cli/sanitizer-cli.js analyze --report <projectDir>/reportASAN.txt
+```
+
+**자동화 단계:**
+
+1. 전제 조건: 네이티브 프로젝트, `build_type: Debug`, `gcc`/`llvm` 컴파일러, 플랫폼 규칙(gcc ≥ 10.0, llvm ≤ 9.0)
+2. `start`: `cflags`+`ldflags`에 `-fsanitize=address`/`-fsanitize=leak` 주입 → 빌드·설치 → YAML 되돌리기 → `sdb launch_app <pkgId> "__AUL_SDK__ ASAN ASAN_OPTIONS=…"`로 실행
+3. 사용자가 앱을 조작하는 동안 오류는 디바이스의 `<sdk_toolpath>/sanitizer-logs/`에 기록
+4. `stop`: GCC의 PID별 로그를 `reportASAN.txt`로 취합 → 프로젝트로 pull → 디바이스 정리 및 계측 패키지 제거
+5. Envelope에 파싱된 리포트가 담깁니다: `error_count`, 오류별 제목/부제목/스택 프레임, 사용자 코드 `file:line:column` 수정 지점. `analyze`는 디바이스 없이 기존 리포트를 다시 파싱
+
+**결과 검토:** `report_generated: false`는 오류가 없다는 뜻(실패 아님). 시스템 프레임
+(`/lib/libc.so.6+0x1df54`)은 맥락이고 사용자 코드 위치가 수정 지점입니다. `llvm-symbolizer was
+not found on device` 경고는 `tizen-sanitizer` 온디맨드 패키지가 없어 리포트가 심볼 없이
+도착한다는 뜻입니다.
+
+**의존성:** `tizen-build-project` (같은 빌드 파이프라인), `tizen-install-app` (같은 설치 파이프라인), `tizen-device-manager` (디바이스 목록), `tizen-dlog-analyzer` (실시간 문제 보고는 이쪽)
+
+---
+
 ## 스킬 의존성 흐름
 
 
@@ -1646,6 +1685,7 @@ node <plugin>/lib/cli/project-manager-cli.js install --package <test.tpk> --run
 | 30  | `tizen-ecp`              | `runEcpCommand()`     | `ecp-cli.js`              | 실행 중인 에뮬레이터에 Emulator Control Panel 요청 하나 실행 |
 | 31  | `tizen-guide`            | —                     | — (문서 안내 전용)        | 공개 문서(`llms.txt`) 기반 사용법 질문 응답        |
 | 32  | `tizen-gtest`            | `buildProject()` / `installApp()` | `project-manager-cli.js`  | 네이티브 gtest 빌드(`--build-type Test`)·설치·실행 |
+| 33  | `tizen-sanitizer`        | `buildProject()` / `installApp()` / `runSdb()` | `sanitizer-cli.js` | ASan/LSan 계측 빌드·실행, 리포트 수집·파싱 |
 
 ---
 

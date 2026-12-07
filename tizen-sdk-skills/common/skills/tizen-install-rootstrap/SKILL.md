@@ -12,6 +12,7 @@ metadata:
     - cross-compilation
     - toolchain
 ---
+# Tizen Install Rootstrap
 
 ### Claude Code (subagent delegation)
 
