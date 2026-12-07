@@ -43,6 +43,18 @@
 
 ### 수정
 
+- **`list-templates`가 `tz list templates`를 최대 일곱 번이 아니라 한 번만 실행합니다.**
+  `tizen-create-project` 스크립트가 프로필, 유형별 목록, TV 프로필, TV 목록, `PROFILES=` 줄마다
+  `tz list templates`(한 번에 수 초)를 따로 실행해, Windows에서 `list-templates` 한 번에 약 50초가
+  걸려 TC 제한 30초를 넘었습니다. 이제 두 스크립트 모두 실행당 목록을 한 번만 받아 재사용하고,
+  커스텀 템플릿 동기화가 실제로 템플릿을 복사하거나 등록했을 때만 다시 받습니다. 출력은 같습니다.
+  Windows PC에서 스크립트 실행 시간이 51초에서 21초로 줄었고 `list-templates` CLI TC 두 개가
+  약 24초로 통과합니다. 느린 PC와 설치 직후 첫 실행(여전히 두 번 받음)을 위해 두 TC의
+  `timeout_sec`를 60으로 올렸습니다
+  (`common/scripts/tizen-create-project/create-project-app.ps1`,
+  `common/scripts/tizen-create-project/create-project-app.sh`,
+  `tests/tc/project/list-templates.happy.yaml`, `tests/tc/project/list-templates.by-type.yaml`).
+
 - **`TIZEN_SDK_PATH`가 이제 `~/.tizen.sdk.path.config`를 따릅니다.** 러너는
   설정 파일에서만 SDK 경로를 읽기 때문에, 이전 설치가 남긴 `TIZEN_SDK_PATH`가
   셸(그리고 직접 입력한 `sdb`)을 다른 SDK로 계속 가리켰고 모든 러너가
