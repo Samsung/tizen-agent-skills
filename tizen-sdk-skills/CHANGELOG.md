@@ -96,6 +96,17 @@ ASAN_OPTIONS=…"`, device-side report collation into `reportASAN.txt` (per-PID 
   `common/scripts/tizen-create-project/create-project-app.sh`,
   `tests/tc/project/list-templates.happy.yaml`, `tests/tc/project/list-templates.by-type.yaml`).
 
+- **`tizen-sanitizer` start clears sanitizer flags left by a run that died
+  mid-build.** The injected flags touch `tizen_native_project.yaml` only for
+  the inject → build → restore window, but if the process died mid-build a
+  rerun of `start` snapshotted the already-flagged YAML and restored that
+  same content, so the stale flags survived every rerun — contrary to what
+  the code comment claimed. `start` now persists the exact pre-injection
+  content in a marker file before writing the flags and restores from it at
+  the beginning of the next run (`recoverFromStaleSession`), reporting the
+  recovery as a warning; the marker is dropped only after the clean content
+  is back on disk (`common/lib/core/sanitizer.js`).
+
 ## [1.11.0] — 2026-11-27
 
 ### Fixed

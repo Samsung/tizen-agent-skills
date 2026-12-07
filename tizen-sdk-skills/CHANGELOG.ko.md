@@ -87,6 +87,17 @@
   `common/scripts/tizen-create-project/create-project-app.sh`,
   `tests/tc/project/list-templates.happy.yaml`, `tests/tc/project/list-templates.by-type.yaml`).
 
+
+- **`tizen-sanitizer` start가 빌드 중간에 죽은 실행이 남긴 sanitizer 플래그를
+  정리합니다.** 주입된 플래그는 inject → build → restore 창 동안만
+  `tizen_native_project.yaml`에 머무르지만, 프로세스가 빌드 도중 죽으면 다음
+  `start` 실행이 플래그가 이미 들어간 YAML을 스냅샷으로 찍고 그 내용을 그대로
+  복원해 스테일 플래그가 재실행마다 남았습니다(코드 주석의 주장과 달리). 이제
+  `start`는 플래그를 쓰기 전에 정확한 주입 전 내용을 마커 파일에 저장하고,
+  다음 실행 시작 시 그 내용으로 복원하며(`recoverFromStaleSession`) 복원 사실을
+  경고로 알립니다. 마커는 깨끗한 내용이 디스크에 돌아온 뒤에만
+  제거됩니다(`common/lib/core/sanitizer.js`).
+
 ## [1.11.0] — 2026-11-27
 
 ### 수정

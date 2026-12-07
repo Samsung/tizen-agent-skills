@@ -317,6 +317,72 @@ function restoreYamlSnapshot(yamlPath, snapshot, sanitizerType, compiler) {
   }
 }
 
+// ─── Stale-run recovery ──────────────────────────────────────────────────────
+
+/**
+ * One marker file per project directory, in the OS temp dir. It holds the
+ * exact pre-injection YAML content across the inject → build → restore
+ * window of a running `start` action. The session file cannot serve this
+ * purpose: it is written only after a successful launch, so a process that
+ * dies mid-build leaves nothing behind — while the injected flags stay in
+ * the project YAML (and a naive rerun would snapshot that already-flagged
+ * content and "restore" it unchanged).
+ */
+function yamlMarkerPath(projectDir) {
+  const hash = crypto.createHash("sha1").update(projectDir).digest("hex");
+  return path.join(os.tmpdir(), `tizen-sanitizer-yaml-${hash}.json`);
+}
+
+function saveYamlMarker(projectDir, yamlPath, content) {
+  try {
+    fs.writeFileSync(
+      yamlMarkerPath(projectDir),
+      JSON.stringify({ yamlPath, content }),
+    );
+  } catch (_e) {
+    // Without the marker a rerun cannot auto-recover; the subtractive
+    // fallback in restoreYamlSnapshot and a manual revert remain available.
+  }
+}
+
+function loadYamlMarker(projectDir) {
+  try {
+    return JSON.parse(fs.readFileSync(yamlMarkerPath(projectDir), "utf8"));
+  } catch (_e) {
+    return null;
+  }
+}
+
+function deleteYamlMarker(projectDir) {
+  try {
+    fs.unlinkSync(yamlMarkerPath(projectDir));
+  } catch (_e) {
+    // already gone
+  }
+}
+
+/**
+ * Recover from a stale `start` run: when a previous start died mid-build,
+ * the injected sanitizer flags may still sit in the project YAML. If the
+ * marker left by that run exists, restore the recorded pre-injection
+ * content first, so the rerun starts from a clean YAML instead of
+ * snapshotting and preserving the stale flags.
+ *
+ * @returns {boolean} true when a stale marker existed and was applied
+ */
+function recoverFromStaleSession(projectDir, yamlPath) {
+  const marker = loadYamlMarker(projectDir);
+  if (!marker || typeof marker.content !== "string") return false;
+  if (marker.yamlPath && marker.yamlPath !== yamlPath) return false;
+  try {
+    fs.writeFileSync(yamlPath, marker.content);
+  } catch (_e) {
+    return false;
+  }
+  deleteYamlMarker(projectDir);
+  return true;
+}
+
 // ─── Preconditions ───────────────────────────────────────────────────────────
 
 /**
@@ -877,16 +943,25 @@ async function startSanitizer(opts) {
     }
 
     const warnings = [];
+    if (recoverFromStaleSession(projectDir, yamlPath)) {
+      warnings.push(
+        `Recovered from a stale sanitizer run — sanitizer flags left in ` +
+          `${NATIVE_YAML_FILE} by an earlier start that died mid-build were removed.`,
+      );
+    }
     checkSymbolizer(sdbPath, serial, warnings);
 
     // Inject → build → install → revert: the flags touch the project YAML
     // only long enough to produce the instrumented build. The YAML is
     // restored from an exact pre-injection snapshot right after the build —
     // before install — so a failed build or install never leaves the flags
-    // behind, and sanitizer flags the project already carried survive. If
-    // the process dies mid-build, a rerun of start is idempotent and its
-    // inject → restore cycle clears the stale flags.
+    // behind, and sanitizer flags the project already carried survive. The
+    // pre-injection content is also persisted in a marker file before the
+    // flags are written, so if the process dies mid-build a rerun of start
+    // restores the clean YAML first (recoverFromStaleSession above) and the
+    // stale flags never survive the crash.
     const yamlSnapshot = snapshotYaml(yamlPath);
+    saveYamlMarker(projectDir, yamlPath, yamlSnapshot);
     const injectedFlags = updateSanitizerFlags(
       yamlPath,
       sanitizerType,
@@ -905,7 +980,13 @@ async function startSanitizer(opts) {
       );
     } finally {
       // Restore immediately after the build (install not needed to revert).
-      restoreYamlSnapshot(yamlPath, yamlSnapshot, sanitizerType, compiler);
+      // The recovery marker is only dropped once the clean content is back
+      // on disk — it must survive a failed restore for the next rerun.
+      if (
+        restoreYamlSnapshot(yamlPath, yamlSnapshot, sanitizerType, compiler)
+      ) {
+        deleteYamlMarker(projectDir);
+      }
     }
     if (build.status !== "success") {
       return build;
@@ -1158,6 +1239,11 @@ module.exports = {
   updateSanitizerFlags,
   snapshotYaml,
   restoreYamlSnapshot,
+  yamlMarkerPath,
+  saveYamlMarker,
+  loadYamlMarker,
+  deleteYamlMarker,
+  recoverFromStaleSession,
   checkPreConditions,
   parseStackTraceLine,
   parseSanitizerReport,

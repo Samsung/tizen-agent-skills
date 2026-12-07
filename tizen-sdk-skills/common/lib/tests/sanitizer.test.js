@@ -23,8 +23,13 @@ const {
   parseSanitizerReport,
   summarizeReport,
   findNativeYaml,
+  updateSanitizerFlags,
   snapshotYaml,
   restoreYamlSnapshot,
+  saveYamlMarker,
+  loadYamlMarker,
+  deleteYamlMarker,
+  recoverFromStaleSession,
   sessionPath,
 } = require("../core/sanitizer");
 
@@ -217,6 +222,56 @@ check("findNativeYaml finds the yaml", findNativeYaml(tmp) === yamlPath);
     "fallback revert removes injected flags",
     restoreYamlSnapshot(plainYaml, null, "asan", "gcc") === true,
   );
+}
+
+// ─── stale-run recovery (marker file) ────────────────────────────────────────
+
+{
+  // A start run that died mid-build leaves the injected flags in the YAML.
+  // The marker written before injection lets a rerun restore the exact
+  // pre-injection content instead of snapshotting the flagged YAML.
+  const staleYaml = path.join(
+    tmp,
+    "..",
+    "stale-run",
+    "tizen_native_project.yaml",
+  );
+  fs.mkdirSync(path.dirname(staleYaml), { recursive: true });
+  const original = "build_type: Debug\ncompiler: gcc\ncflags:\n  - -O1\n";
+  fs.writeFileSync(staleYaml, original);
+  updateSanitizerFlags(staleYaml, "asan", "gcc", false);
+  check(
+    "stale fixture carries injected flags",
+    fs.readFileSync(staleYaml, "utf8") !== original,
+  );
+
+  check(
+    "recovery is a no-op without a marker",
+    recoverFromStaleSession(tmp, staleYaml) === false &&
+      fs.readFileSync(staleYaml, "utf8") !== original,
+  );
+
+  saveYamlMarker(tmp, staleYaml, original);
+  check("marker round-trips", loadYamlMarker(tmp).content === original);
+  check(
+    "recovery restores the pre-injection content",
+    recoverFromStaleSession(tmp, staleYaml) === true &&
+      fs.readFileSync(staleYaml, "utf8") === original,
+  );
+  check(
+    "recovery consumed the marker",
+    loadYamlMarker(tmp) === null &&
+      recoverFromStaleSession(tmp, staleYaml) === false,
+  );
+
+  // A marker recorded for a different YAML path must not be applied.
+  saveYamlMarker(tmp, path.join(tmp, "other.yaml"), original);
+  check(
+    "recovery ignores a marker for another yaml path",
+    recoverFromStaleSession(tmp, staleYaml) === false,
+  );
+  deleteYamlMarker(tmp);
+  check("deleteYamlMarker clears it", loadYamlMarker(tmp) === null);
 }
 
 // ─── preconditions ───────────────────────────────────────────────────────────
