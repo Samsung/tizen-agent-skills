@@ -1561,7 +1561,7 @@ node <plugin>/lib/cli/handoff-cli.js init --project "<project-dir>"
 | 6   | `tizen-create-project`   | `createProject()`     | `project-manager-cli.js`  | Create project from template                              |
 | 6a  |                          | `listTemplates()`     | `project-manager-cli.js`  | List available templates                                  |
 | 6b  |                          | `deleteProject()`     | `project-manager-cli.js`  | Delete a project (`delete` action — refuses paths without Tizen project markers) |
-| 7   | `tizen-build-project`    | `buildProject()`      | `project-manager-cli.js`  | Build project (Debug/Release, `--clean`, GBS `--arch`)    |
+| 7   | `tizen-build-project`    | `buildProject()`      | `project-manager-cli.js`  | Build project (Debug/Release, `--clean`, Native/GBS `--arch`) |
 | 8   | `tizen-certificate-manager` | `generateAuthorCertificate()` etc. | `cert-manager-cli.js` | Manage certificates/signing profiles (local + Samsung online-CA) |
 | 9   | `tizen-device-manager`   | `manageDevice()`      | `device-manager-cli.js`   | Find/create/launch device or emulator                     |
 | 10  | `tizen-create-emulator`  | `createEmulator()`    | `emulator-manager-cli.js` | Create a custom emulator VM (size/platform/profile)       |

@@ -45,7 +45,7 @@ tizen-cli tizen-sdk build-project --project <path>
 | `--project <path>`      | **yes**  | —        | Project root directory                                           |
 | `--build-type <type>`   | no       | `Debug`  | `Debug` \| `Release` \| `Test`                                   |
 | `--sign-profile <name>` | no       | —        | Signing profile name                                             |
-| `--arch <arch>`         | no       | `x86_64` | GBS platform builds: `armv7l` \| `aarch64` \| `i586` \| `x86_64` — see "Target architecture" below |
+| `--arch <arch>`         | no       | see text | Native and Platform builds: `armv7l` \| `aarch64` \| `i586` \| `x86_64` — see "Target architecture" below |
 | `--clean`               | no       | off      | Remove previous build output on the SDK host before building — forces a full, non-incremental rebuild |
 
 Builds can take a while — set the Bash tool timeout to 600000 ms.
@@ -144,8 +144,14 @@ A Platform build produces RPMs for **one** CPU architecture. Without `--arch` it
   without it → `--arch armv7l` (any ARM) / `--arch i586` (x86). Check both: `uname -m`
   names the kernel, which is `aarch64` even under a 32-bit userspace.
 - **Only these four names are accepted** — `arm`, `arm64` or `armv7` are rejected by the
-  option's choices; map them as in the table. `--arch` has no effect on Native/DotNET/WebApp/RPK
-  projects.
+  option's choices; map them as in the table.
+- **Native projects take `--arch` too.** The build writes it into `tizen_native_project.yaml`
+  with `tz set -A` (`armv7l` → `arm`, `i586` → `x86`) before `tz build`, so the `.tpk` is built
+  for that CPU (`…-1.0.0-aarch64.tpk`). The value stays in the yaml for later builds (the
+  envelope warns about this; build with `--arch x86_64` to return to the emulator), and a
+  build that fails under it, such as `i586` on tizen-10.0 with no x86 rootstrap, puts the
+  previous value back. Without `--arch` a Native build uses the yaml's own `arch:`.
+- `--arch` is ignored, with a warning, for DotNET/WebApp/RPK projects.
 
 ### DALi projects require C++17
 

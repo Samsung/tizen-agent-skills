@@ -41,6 +41,21 @@
 
 ### 수정
 
+- **`build-project --arch`가 이제 네이티브 `.tpk` 프로젝트도 해당 아키텍처로 빌드합니다.**
+  이전에는 Platform 프로젝트의 GBS 대상만 골랐기 때문에, 네이티브 프로젝트에 `--arch armv7l`을
+  줘도 x86_64 `.tpk`가 나왔습니다(tizen-cli가 기본값 `x86_64`를 항상 넘겨 "무시됨" 경고도 나오지
+  않았습니다). `tz build`에는 arch 옵션이 없으므로, 빌드 스크립트가 `--arch`를
+  `tizen_native_project.yaml`에 `tz set -A`로 기록하고(`armv7l` → `arm`, `i586` → `x86`) 다시
+  읽어 확인합니다. `tz set`은 모르는 값에도 0으로 끝나기 때문입니다. 이후 빌드가 실패하면
+  (예: x86 rootstrap이 없는 tizen-10.0에서 `i586`) 이전 `arch:`로 되돌립니다. 기록한 값은 이후
+  빌드에도 유지되며 Envelope 경고로 알립니다. `--arch`는 지정했을 때만 스크립트로 전달되고
+  (Windows는 `-Arch`), Platform 빌드는 여전히 기본 `x86_64`, `--arch` 없는 네이티브 빌드는
+  yaml의 arch를 그대로 쓰며, tizen-cli는 더 이상 기본값을 넘기지 않습니다. DotNET/WebApp/RPK는
+  계속 경고와 함께 무시합니다
+  (`common/scripts/tizen-build-project/tizen-build-project.{sh,ps1}`,
+  `common/lib/core/project.js`, `tizen-cli/src/command-specs/project.ts`, build-project
+  스킬/에이전트 문서, `common/lib/tests/build-project-arch.test.js`).
+
 - **`list-templates`가 `tz list templates`를 최대 일곱 번이 아니라 한 번만 실행합니다.**
   `tizen-create-project` 스크립트가 프로필, 유형별 목록, TV 프로필, TV 목록, `PROFILES=` 줄마다
   `tz list templates`(한 번에 수 초)를 따로 실행해, Windows에서 `list-templates` 한 번에 약 50초가

@@ -46,6 +46,21 @@ below use those release tags.
 
 ### Fixed
 
+- **`build-project --arch` now builds Native `.tpk` projects for that architecture.** It
+  used to select only the GBS target of Platform projects: `--arch armv7l` on a Native
+  project still produced an x86_64 `.tpk` (tizen-cli always passed its `x86_64` default, so
+  the "ignored" warning never appeared). `tz build` has no arch flag, so the build scripts
+  now write `--arch` into `tizen_native_project.yaml` with `tz set -A` (`armv7l` → `arm`,
+  `i586` → `x86`) and read it back, because `tz set` exits 0 for a value it does not know.
+  A build that then fails, such as `i586` on tizen-10.0 with no x86 rootstrap, puts the
+  previous `arch:` back. The value stays for later builds and the envelope warns about it.
+  `--arch` reaches the scripts only when it is given (Windows gets `-Arch`): Platform
+  builds still default to `x86_64`, Native builds without it keep the yaml's arch, and
+  tizen-cli no longer passes a default. DotNET/WebApp/RPK still ignore it, with a warning
+  (`common/scripts/tizen-build-project/tizen-build-project.{sh,ps1}`,
+  `common/lib/core/project.js`, `tizen-cli/src/command-specs/project.ts`, build-project
+  skill/agent docs, `common/lib/tests/build-project-arch.test.js`).
+
 - **`list-templates` runs `tz list templates` once instead of up to seven times.** The
   `tizen-create-project` script ran `tz list templates` (several seconds each) separately
   for the profile, every type, the TV profile, the TV list and the `PROFILES=` line, so a

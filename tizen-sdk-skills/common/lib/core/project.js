@@ -266,12 +266,14 @@ function gbsOutputDirs(projectPath, output) {
 }
 
 /**
- * Target architectures for `gbs build -A` on Platform projects — the same list
- * the tizen-cli `--arch` option accepts. x86_64 (default) and i586 run on the
- * emulator; armv7l is 32-bit ARM and aarch64 is 64-bit ARM hardware.
+ * Target architectures for --arch — the same list the tizen-cli `--arch` option
+ * accepts. x86_64 and i586 run on the emulator; armv7l is 32-bit ARM and
+ * aarch64 is 64-bit ARM hardware. Platform projects pass it to `gbs build -A`
+ * (default x86_64); Native projects get it written to tizen_native_project.yaml
+ * by the build script (armv7l → arm, i586 → x86), otherwise the yaml's arch is
+ * kept. DotNET/WebApp/RPK packages are architecture-independent.
  */
-const GBS_ARCHES = ["armv7l", "aarch64", "i586", "x86_64"];
-const DEFAULT_GBS_ARCH = "x86_64";
+const BUILD_ARCHES = ["armv7l", "aarch64", "i586", "x86_64"];
 
 /** tizen-build-project.sh exits 6 when neither a tizen-cli GBS plugin nor `gbs` is found. */
 const GBS_NOT_FOUND_EXIT = 6;
@@ -1692,9 +1694,10 @@ function detectBrokenMacToolchain(sdkPath, platform = process.platform) {
  * @param {string} projectPath - project root (absolute path recommended)
  * @param {string} buildType - Debug (default) | Release | Test
  * @param {string} [signProfile] - signing profile (optional)
- * @param {string} [arch] - target architecture for GBS/platform builds: armv7l |
- *   aarch64 | i586 | x86_64 (default x86_64). Ignored for Native/DotNET/WebApp/RPK
- *   projects, with a warning when a non-default value was given.
+ * @param {string} [arch] - target architecture: armv7l | aarch64 | i586 | x86_64.
+ *   Platform: the `gbs build -A` target (default x86_64). Native: written to
+ *   tizen_native_project.yaml before `tz build` (default: the yaml's arch).
+ *   Ignored with a warning for DotNET/WebApp/RPK projects.
  * @param {boolean} [clean] - remove previous build output on the SDK host before
  *   building (forces a full, non-incremental rebuild — compiler warnings reappear)
  * @returns {object} Standard JSON Envelope — result.artifacts = [{path, format, size_bytes}]
@@ -1788,18 +1791,18 @@ async function buildProject(
         startTime,
       );
     }
-    // Only the names gbs knows: a near miss such as "arm" or "arm64" would
-    // otherwise reach `gbs build -A` and fail minutes into the build.
-    if (arch && !GBS_ARCHES.includes(arch)) {
+    // Only the four accepted names: a near miss such as "arm" or "arm64" would
+    // otherwise reach `gbs build -A` and fail minutes into the build, or reach
+    // `tz set -A`, which exits 0 and leaves the yaml unchanged.
+    if (arch && !BUILD_ARCHES.includes(arch)) {
       return formatError(
         command,
         "invalid_parameters",
-        `Invalid architecture "${arch}". Must be one of: ${GBS_ARCHES.join(", ")} (32-bit ARM → armv7l, 64-bit ARM / arm64 → aarch64, emulator → x86_64).`,
+        `Invalid architecture "${arch}". Must be one of: ${BUILD_ARCHES.join(", ")} (32-bit ARM → armv7l, 64-bit ARM / arm64 → aarch64, emulator → x86_64).`,
         null,
         startTime,
       );
     }
-    const gbsArch = arch || DEFAULT_GBS_ARCH;
 
     // So is the project path itself (-w "<path>").
     const unsafeProject = checkShellSafe(
@@ -1855,12 +1858,16 @@ async function buildProject(
       const winPath = normalizedProjectPath.replace(/\\/g, "/");
       const profileArgWin = signProfile ? ` -s "${signProfile}"` : "";
       const profileArgUnix = signProfile ? ` -s "${signProfile}"` : "";
-      const archArgUnix = ` --arch="${gbsArch}"`;
+      // Only a given --arch reaches the script: without it a Platform build
+      // uses x86_64 and a Native build keeps the arch of its yaml. The .ps1
+      // has no GBS path, so -Arch there is for Native projects only.
+      const archArgWin = arch ? ` -Arch ${arch}` : "";
+      const archArgUnix = arch ? ` --arch="${arch}"` : "";
       const cleanArgWin = clean ? " -Clean" : "";
       const cleanArgUnix = clean ? " --clean" : "";
       output = execPluginScript(
         resolved.scriptPath,
-        `-w "${winPath}" -b ${normalizedType}${profileArgWin}${cleanArgWin}`,
+        `-w "${winPath}" -b ${normalizedType}${profileArgWin}${archArgWin}${cleanArgWin}`,
         `-w "${normalizedProjectPath}" -b ${normalizedType}${profileArgUnix}${archArgUnix}${cleanArgUnix}`,
       );
     } catch (error) {
@@ -1966,12 +1973,23 @@ async function buildProject(
 
     const warnings = summarizeBuildOutput(output);
     if (sdkInfoNote) warnings.push(sdkInfoNote);
-    // Only a non-default value is worth a warning: tizen-cli always passes its
-    // --arch default (x86_64), so an untouched option must stay silent.
-    if (arch && arch !== DEFAULT_GBS_ARCH && !platformProject) {
-      warnings.push(
-        `--arch ${arch} was ignored: it selects the GBS target and applies only to Platform projects (CMakeLists.txt + packaging/*.spec). This project was built with its own toolchain settings.`,
+    if (arch && !platformProject) {
+      const yaml = path.join(
+        normalizedProjectPath,
+        "tizen_native_project.yaml",
       );
+      if (fs.existsSync(yaml)) {
+        // The build script wrote it into the yaml (it checked the value), so
+        // later builds without --arch keep this architecture: say so.
+        const tzArch = { armv7l: "arm", i586: "x86" }[arch] || arch;
+        warnings.push(
+          `--arch ${arch}: tizen_native_project.yaml now has arch: ${tzArch}, so later builds without --arch also build ${tzArch}.`,
+        );
+      } else {
+        warnings.push(
+          `--arch ${arch} was ignored: it applies to Native projects (tizen_native_project.yaml) and Platform projects (CMakeLists.txt + packaging/*.spec). DotNET, WebApp and RPK packages do not depend on the CPU architecture.`,
+        );
+      }
     }
     if (usingDefaultCertificates) {
       warnings.push(

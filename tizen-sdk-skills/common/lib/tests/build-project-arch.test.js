@@ -2,15 +2,18 @@
 // Copyright 2026 Samsung Electronics Co., Ltd.
 
 /**
- * buildProject() --arch: the GBS target architecture of a Platform project.
+ * buildProject() --arch: the target architecture of a Platform or Native build.
  *
  *   - armv7l / aarch64 / i586 / x86_64 reach the build script as --arch="<arch>"
- *   - no --arch builds x86_64 (the emulator target)
+ *     (and as -Arch <arch> on Windows)
+ *   - no --arch passes nothing: the script builds x86_64 for Platform and the
+ *     yaml's arch for Native
  *   - a near miss ("arm", "arm64", "armv7") is rejected with
  *     invalid_parameters before the script runs, and the message names the
  *     accepted values
- *   - a non-default --arch on a non-Platform project is ignored with a
- *     warning; the x86_64 default (which tizen-cli always passes) is silent
+ *   - a Native project (tizen_native_project.yaml) gets a note that the yaml
+ *     now carries the arch; a DotNET/WebApp/RPK project gets an "ignored"
+ *     warning
  *   - a Platform build whose script exits 6 (GBS missing) reports
  *     gbs_not_found with the install command; exit 1 stays build_failed
  *
@@ -80,6 +83,10 @@ fs.mkdirSync(native);
 fs.writeFileSync(path.join(native, "tizen_native_project.yaml"), "");
 
 const archOf = (call) => (/--arch="([^"]*)"/.exec(call.unixArgs) || [])[1];
+const winArchOf = (call) => (/-Arch (\S+)/.exec(call.winArgs) || [])[1];
+const web = path.join(root, "MyWebApp0001");
+fs.mkdirSync(web);
+fs.writeFileSync(path.join(web, "config.xml"), "");
 
 (async () => {
   try {
@@ -99,9 +106,9 @@ const archOf = (call) => (/--arch="([^"]*)"/.exec(call.unixArgs) || [])[1];
     let r = await buildProject(platform, "Debug");
     check("platform, no --arch: success", r.status, "success");
     check(
-      "platform, no --arch: script gets the x86_64 default",
+      "platform, no --arch: no --arch reaches the script (it defaults to x86_64)",
       calls[0] && archOf(calls[0]),
-      "x86_64",
+      undefined,
     );
     check(
       "platform, no --arch: no arch warning",
@@ -155,33 +162,57 @@ const archOf = (call) => (/--arch="([^"]*)"/.exec(call.unixArgs) || [])[1];
     scriptFailure = null;
 
     outputDir = native;
-    calls.length = 0;
-    r = await buildProject(native, "Debug", undefined, "armv7l");
-    check("native --arch armv7l: success", r.status, "success");
-    check(
-      "native --arch armv7l: warns that --arch was ignored",
-      (r.warnings || []).some((w) => /--arch armv7l was ignored/.test(w)),
-      true,
-    );
+    for (const [arch, tzArch] of [
+      ["armv7l", "arm"],
+      ["aarch64", "aarch64"],
+      ["i586", "x86"],
+      ["x86_64", "x86_64"],
+    ]) {
+      calls.length = 0;
+      r = await buildProject(native, "Debug", undefined, arch);
+      check(`native --arch ${arch}: success`, r.status, "success");
+      check(
+        `native --arch ${arch}: script gets --arch="${arch}"`,
+        calls[0] && archOf(calls[0]),
+        arch,
+      );
+      check(
+        `native --arch ${arch}: Windows script gets -Arch ${arch}`,
+        calls[0] && winArchOf(calls[0]),
+        arch,
+      );
+      check(
+        `native --arch ${arch}: notes the yaml now builds ${tzArch}`,
+        (r.warnings || []).some((w) => w.includes(`now has arch: ${tzArch},`)),
+        true,
+      );
+      check(
+        `native --arch ${arch}: not reported as ignored`,
+        (r.warnings || []).some((w) => w.includes("was ignored")),
+        false,
+      );
+    }
     calls.length = 0;
     r = await buildProject(native, "Debug");
+    check(
+      "native, no --arch: no arch passed to either script",
+      calls[0] && [archOf(calls[0]), winArchOf(calls[0])].join(","),
+      ",",
+    );
     check(
       "native, no --arch: no arch warning",
       (r.warnings || []).some((w) => w.includes("--arch")),
       false,
     );
-    // tizen-cli always passes its --arch default, so x86_64 must stay silent.
+
+    outputDir = web;
     calls.length = 0;
-    r = await buildProject(native, "Debug", undefined, "x86_64");
+    r = await buildProject(web, "Debug", undefined, "armv7l");
+    check("webapp --arch armv7l: success", r.status, "success");
     check(
-      "native --arch x86_64 (tizen-cli default): success",
-      r.status,
-      "success",
-    );
-    check(
-      "native --arch x86_64 (tizen-cli default): no arch warning",
-      (r.warnings || []).some((w) => w.includes("--arch")),
-      false,
+      "webapp --arch armv7l: warns that --arch was ignored",
+      (r.warnings || []).some((w) => /--arch armv7l was ignored/.test(w)),
+      true,
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

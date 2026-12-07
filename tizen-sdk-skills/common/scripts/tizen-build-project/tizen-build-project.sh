@@ -14,7 +14,9 @@ source "$SCRIPT_DIR/../lib/common.sh"
 PROJECT_PATH=""
 BUILD_TYPE="Debug"
 SIGN_PROFILE=""
-ARCH="x86_64"
+# Empty = not given: Platform builds default to x86_64, Native builds keep the
+# arch: in tizen_native_project.yaml.
+ARCH=""
 CLEAN="false"
 
 HELP_TEXT=""
@@ -69,9 +71,13 @@ Options:
   -w, --proj-dir <path>     Project directory (required)
   -b, --build-type <type>   Build type: Debug (default), Release, Test
   -s, --sign-profile <name> Signing profile name (optional)
-  -A, --arch <arch>         GBS target architecture for Platform projects:
-                            x86_64 (default, emulator), i586, armv7l (32-bit
-                            ARM), aarch64 (64-bit ARM). Ignored otherwise.
+  -A, --arch <arch>         Target architecture: x86_64 (emulator), i586,
+                            armv7l (32-bit ARM), aarch64 (64-bit ARM).
+                            Platform: the GBS target (default x86_64).
+                            Native: written to tizen_native_project.yaml
+                            (armv7l -> arm, i586 -> x86) before tz build;
+                            without it the yaml's arch is used.
+                            Ignored for DotNET/WebApp/RPK.
   -c, --clean               Remove previous build output before building
                             (forces a full, non-incremental rebuild)
   -h, --help                Show this help message
@@ -91,6 +97,9 @@ Examples:
 
   # Platform (GBS) project for a 32-bit ARM device
   ./tizen-build-project.sh -w /path/to/platform-project -A armv7l
+
+  # Native project for a 64-bit ARM device
+  ./tizen-build-project.sh -w /path/to/native-project -A aarch64
 EOF
     exit 0
 fi
@@ -106,8 +115,8 @@ if [[ ! "$BUILD_TYPE" =~ ^(Debug|Release|Test)$ ]]; then
     exit 1
 fi
 
-# Validate the GBS architecture (same list as buildProject() in lib/core/project.js)
-if [[ ! "$ARCH" =~ ^(armv7l|aarch64|i586|x86_64)$ ]]; then
+# Validate the architecture (same list as buildProject() in lib/core/project.js)
+if [[ -n "$ARCH" && ! "$ARCH" =~ ^(armv7l|aarch64|i586|x86_64)$ ]]; then
     echo "Error: Invalid architecture '$ARCH'. Must be armv7l, aarch64, i586, or x86_64 (32-bit ARM -> armv7l, 64-bit ARM -> aarch64)" >&2
     exit 1
 fi
@@ -584,6 +593,62 @@ build_project() {
     fi
 }
 
+# --arch on a Native project. tz build has no arch flag: it builds the arch: of
+# tizen_native_project.yaml, so write it there first with `tz set -A`, in tz's
+# names (armv7l -> arm, i586 -> x86). tz set exits 0 for a value it does not
+# know and leaves the file unchanged, so read the value back. The previous value
+# is kept in PREV_NATIVE_ARCH so a failed build can put it back.
+# 1:1 with Set-NativeArch in the .ps1.
+PREV_NATIVE_ARCH=""
+native_yaml_arch() {
+    sed -n 's/^arch:[[:space:]]*"\{0,1\}\([A-Za-z0-9_]*\).*/\1/p' "$1/tizen_native_project.yaml" | head -n1
+}
+
+set_native_arch() {
+    local tz_path="$1"
+    local project_path="$2"
+    local arch="$3"
+    local yaml="$project_path/tizen_native_project.yaml"
+    local tz_arch current
+
+    case "$arch" in
+        armv7l) tz_arch="arm" ;;
+        i586)   tz_arch="x86" ;;
+        *)      tz_arch="$arch" ;;
+    esac
+
+    if [[ ! -f "$yaml" ]]; then
+        log_error "--arch needs tizen_native_project.yaml; this project has none (Tizen Studio project_def.prop layout)"
+        return 1
+    fi
+
+    log_section "Setting native build architecture: $tz_arch (--arch $arch)"
+    PREV_NATIVE_ARCH="$(native_yaml_arch "$project_path")"
+    if ! "$tz_path" set -A "$tz_arch" -w "$project_path"; then
+        log_error "tz set -A $tz_arch failed"
+        return 1
+    fi
+    current="$(native_yaml_arch "$project_path")"
+    if [[ "$current" != "$tz_arch" ]]; then
+        log_error "tz set -A $tz_arch did not change tizen_native_project.yaml (arch: ${current:-<none>}); this platform may not support $tz_arch"
+        return 1
+    fi
+    log_ok "tizen_native_project.yaml arch: $tz_arch"
+}
+
+# A build that failed under the new arch (e.g. no rootstrap for it) must not
+# leave the project set to it: put the previous arch back.
+restore_native_arch() {
+    local tz_path="$1"
+    local project_path="$2"
+    [[ -n "$PREV_NATIVE_ARCH" ]] || return 0
+    if "$tz_path" set -A "$PREV_NATIVE_ARCH" -w "$project_path" >/dev/null 2>&1; then
+        log_warn "Build failed: tizen_native_project.yaml arch restored to $PREV_NATIVE_ARCH"
+    else
+        log_warn "Build failed and tizen_native_project.yaml arch could not be restored to $PREV_NATIVE_ARCH"
+    fi
+}
+
 pack_project() {
     local tz_path="$1"
     local project_path="$2"
@@ -632,11 +697,13 @@ find_package_file() {
 
     # .tpk (Native/DotNET), .wgt (WebApp), and .rpk (Resource Package) are produced in the build-type
     # directory (e.g. Debug/ or Release/). WebApp's .wgt lands there too, not in root.
-    package=$(find "$project_path/$build_type" \( -name "*.tpk" -o -name "*.wgt" -o -name "*.rpk" \) 2>/dev/null | head -n1)
+    # Newest first: a Native project built for several --arch values keeps one
+    # .tpk per architecture there (…-x86_64.tpk, …-arm.tpk). 1:1 with Find-PackageFile.
+    package=$(find "$project_path/$build_type" \( -name "*.tpk" -o -name "*.wgt" -o -name "*.rpk" \) -exec ls -t {} + 2>/dev/null | head -n1 || true)
 
     # Fallback: anywhere under the project (covers unusual layouts).
     if [[ -z "$package" ]]; then
-        package=$(find "$project_path" \( -name "*.tpk" -o -name "*.wgt" -o -name "*.rpk" \) 2>/dev/null | head -n1)
+        package=$(find "$project_path" \( -name "*.tpk" -o -name "*.wgt" -o -name "*.rpk" \) -exec ls -t {} + 2>/dev/null | head -n1 || true)
     fi
 
     if [[ -n "$package" ]]; then
@@ -686,7 +753,7 @@ if [[ "$PROJECT_TYPE" == "Platform" ]]; then
     GBS_BUILD_LOG=$(mktemp)
 
     # Build with GBS
-    build_platform_project "$PROJECT" "$ARCH" || { rm -f "$BUILD_TIMESTAMP_FILE" "$GBS_BUILD_LOG"; exit 1; }
+    build_platform_project "$PROJECT" "${ARCH:-x86_64}" || { rm -f "$BUILD_TIMESTAMP_FILE" "$GBS_BUILD_LOG"; exit 1; }
 
     # Find and report package
     log_section "Locating generated package"
@@ -699,7 +766,7 @@ if [[ "$PROJECT_TYPE" == "Platform" ]]; then
         echo "📦 Build Summary:" >&2
         echo "  Project: $PROJECT" >&2
         echo "  Type: $PROJECT_TYPE (GBS)" >&2
-        echo "  Architecture: $ARCH" >&2
+        echo "  Architecture: ${ARCH:-x86_64}" >&2
         echo "  Package: $PACKAGE_FILE" >&2
         echo ""
         exit 0
@@ -722,7 +789,10 @@ fi
 if [[ "$PROJECT_TYPE" == "RPK" ]]; then
     pack_rpk_project "$PROJECT" || exit 1
 else
-    build_project "$TZ_TOOL" "$PROJECT" "$BUILD_TYPE" || exit 1
+    if [[ "$PROJECT_TYPE" == "Native" && -n "$ARCH" ]]; then
+        set_native_arch "$TZ_TOOL" "$PROJECT" "$ARCH" || exit 1
+    fi
+    build_project "$TZ_TOOL" "$PROJECT" "$BUILD_TYPE" || { restore_native_arch "$TZ_TOOL" "$PROJECT"; exit 1; }
     pack_project "$TZ_TOOL" "$PROJECT" || exit 1
 fi
 

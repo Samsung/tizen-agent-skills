@@ -33,7 +33,8 @@
  *     --project <path>        (required) Project root directory
  *     --build-type <type>     (optional) Debug (default) | Release | Test
  *     --sign-profile <name>   (optional) Signing profile name
- *     --arch <arch>           (optional) Target architecture (armv7l|aarch64|i586|x86_64), default x86_64
+ *     --arch <arch>           (optional) Target architecture (armv7l|aarch64|i586|x86_64): Platform
+ *                             default x86_64; Native default is the arch in tizen_native_project.yaml
  *     --clean                 (optional) Remove previous build output before building (full rebuild)
  *
  *   create:
