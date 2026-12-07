@@ -84,7 +84,7 @@ Exit code: `0` = success (sufficient space), `1` = failure (insufficient space o
   "command": "tizen-sdk check-disk-space",
   "status": "success",
   "result": {
-    "path": "C:/Users/<username>/tizen-sdk",
+    "path": "%USERPROFILE%/tizen-sdk",
     "total_bytes": 536870912000,
     "free_bytes": 214748364800,
     "used_bytes": 322122547200,

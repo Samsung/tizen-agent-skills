@@ -13,13 +13,13 @@ inputs:
   - name: symptoms
     description: For investigate only. The user's own symptom words, e.g. "300% cpu, video not playing". Selects the probe bundles to run.
   - name: pattern
-    description: For search only (required there). One or more texts to look for, passed positionally after `search` (any one matches unless --all); add --regex for a Python regular expression. Case-insensitive unless --case-sensitive. Narrow with --category <app-id|_general|_unparsed> (comma-separate several), --priority <V|D|I|W|E|F>, --since/--until, --tag; widen the view with --context <n> (whole entries before and after each match); --count gives only per-category totals; --format json adds total_matches / returned / truncated; --max-matches (default 100) caps the matches returned.
+    description: For search only (required there). One or more texts to look for, passed positionally after `search` (any one matches unless --all); add --regex for a Python regular expression. Case-insensitive unless --case-sensitive. Narrow with --category [app-id|_general|_unparsed] (comma-separate several), --priority [V|D|I|W|E|F], --since/--until, --tag; widen the view with --context [n] (whole entries before and after each match); --count gives only per-category totals; --format json adds total_matches / returned / truncated; --max-matches (default 100) caps the matches returned.
   - name: format
     description: For error-analyze only. One of summary (summary lines only), details (detail entries only), or omit for both.
   - name: serial
     description: Optional sdb device serial, passed positionally in the `[serial]` slot of each command (not as a `--serial` flag). Defaults to the only attached device. Required when multiple devices are connected — the runner returns a `multiple_devices` error with a device listing if omitted.
   - name: filter
-    description: For log-dump only. dlog filterspecs <tag>[:<V|D|I|W|E|F|S>], space- or comma-separated, e.g. "*:E" (errors and fatals only) or "E20:W CHROMIUM". Omit for everything.
+    description: For log-dump only. dlog filterspecs [tag]:[V|D|I|W|E|F|S], space- or comma-separated, e.g. "*:E" (errors and fatals only) or "E20:W CHROMIUM". Omit for everything.
   - name: lines
     description: For log-dump only. Number of trailing lines returned in the envelope (default 200, 0 = all). The complete dump is always written to a file.
   - name: output

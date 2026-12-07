@@ -15,6 +15,18 @@
 
 ### 추가
 
+- **`tizen-sanitizer` 스킬·에이전트 — 네이티브 앱 ASan/LSan 메모리 오류 프로파일링.**
+  새 `common/lib/core/sanitizer.js` 엔진과 `common/lib/cli/sanitizer-cli.js` 러너에
+  `start` / `stop` / `analyze` 액션을 추가했습니다: 하드 전제 조건(네이티브 프로젝트, Debug
+  빌드, `gcc`/`llvm` 컴파일러와 플랫폼 규칙 gcc ≥ 10.0 / llvm ≤ 9.0), `tizen_native_project.yaml`
+  의 `cflags`/`ldflags`에 샌타이저 플래그 임시 주입(주입 → 빌드 → 설치 → 되돌리기),
+  `sdb launch_app <pkgId> "__AUL_SDK__ ASAN ASAN_OPTIONS=…"`로 계측 앱 실행, 디바이스 측
+  로그를 `reportASAN.txt`로 취합(GCC의 PID별 로그), 프로젝트로 `sdb pull`, 디바이스 정리 및
+  패키지 제거, 리포트 파싱(오류·제목·부제목·스택 프레임·사용자 코드 `file:line:column` 위치)을
+  Standard JSON Envelope로 반환 — 파싱된 구조가 VS Code 확장의 샌타이저 웹뷰를 대체하며
+  서버/클라이언트 계층은 없습니다 (`common/skills/tizen-sanitizer/SKILL.md`,
+  `common/agents/tizen-sanitizer.md`, `common/lib/tests/sanitizer.test.js`).
+
 - **모든 `tizen-sdk-skills` SKILL.md 파일에 스킬 제목(H1) 추가.** `common/skills/` 아래에서
   프런트매터 바로 다음 서브에이전트/러너 안내로 바로 시작하던 28개 스킬 문서가 이제 문서
   컨벤션(손으로 쓴 문서에는 H1 하나)에 맞춰 H1 제목을 첫 콘텐츠 헤딩으로 시작합니다.

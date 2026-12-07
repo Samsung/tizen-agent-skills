@@ -50,7 +50,7 @@ metadata:
 ```bash
 BASE="$HOME/.cline"; [ -z "${CODEX_THREAD_ID:-}${CODEX_SANDBOX_NETWORK_DISABLED:-}${CODEX_SANDBOX:-}${CODEX_VERSION:-}" ] || BASE="$HOME/.codex"; [ -z "${GEMINI_CLI:-}" ] || BASE="$HOME/.gemini"; [ -z "${CLAUDECODE:-}" ] || BASE="$HOME/.claude"
 _tz_o=; [ -z "${ZSH_VERSION:-}" ] || { [[ ! -o nomatch ]] || _tz_o=1; unsetopt nomatch; }; _tz_s=; CLI=; for _tz_d in "$BASE" "$HOME"/.claude "$HOME"/.cline "$HOME"/.codex "$HOME"/.gemini; do [ "$_tz_d" != "$BASE" ] || [ -z "$_tz_s" ] || continue; _tz_s=1; for _tz_f in "$_tz_d"/plugins/cache/tizen-platform/tizen-sdk-skills/*/lib/cli/project-manager-cli.js; do [ -f "$_tz_f" ] || continue; _tz_v=${_tz_f#"$_tz_d"/plugins/cache/tizen-platform/tizen-sdk-skills/}; _tz_v=${_tz_v%%/*}; case $_tz_v in *[!0-9.]*|.*|*.|*..*|*.*.*.*) continue ;; *.*.*) ;; *) continue ;; esac; _tz_a=${_tz_v%%.*}; _tz_c=${_tz_v##*.}; _tz_b=${_tz_v#*.}; _tz_b=${_tz_b%.*}; if [ -z "$CLI" ] || [ "$_tz_a" -gt "$_tz_A" ] || { [ "$_tz_a" -eq "$_tz_A" ] && { [ "$_tz_b" -gt "$_tz_B" ] || { [ "$_tz_b" -eq "$_tz_B" ] && [ "$_tz_c" -gt "$_tz_C" ]; }; }; }; then CLI=$_tz_f; _tz_A=$_tz_a; _tz_B=$_tz_b; _tz_C=$_tz_c; fi; done; [ -z "$CLI" ] || break; done; unset _tz_s _tz_d _tz_f _tz_v _tz_a _tz_b _tz_c _tz_A _tz_B _tz_C; [ -z "$_tz_o" ] || setopt nomatch; unset _tz_o
-node "$CLI" build --project "<project-path>" --build-type Debug
+node "$CLI" build --project my-app --build-type Debug
 ```
 
 **PowerShell (Codex CLI on Windows, Cline PowerShell terminal) — prefers this harness's own cache, then the newest version. Run all three lines below, in order, in the SAME PowerShell session: the `node` line needs the `$CLI` the lookup line sets (on its own, `node "$CLI" …` becomes `node <first-arg>` and fails with a misleading `MODULE_NOT_FOUND`), so it carries a guard that stops with a clear message when `$CLI` is empty. Never wrap the lines in `powershell -Command "…"` (PowerShell and Git Bash expand `$h`, `$CLI` and `$env:…` before the inner shell runs, so the lookup arrives empty):**
@@ -58,7 +58,7 @@ node "$CLI" build --project "<project-path>" --build-type Debug
 ```powershell
 $h = ".cline"; if ($env:CODEX_THREAD_ID -or $env:CODEX_SANDBOX_NETWORK_DISABLED -or $env:CODEX_SANDBOX -or $env:CODEX_VERSION) { $h = ".codex" }; if ($env:GEMINI_CLI) { $h = ".gemini" }; if ($env:CLAUDECODE) { $h = ".claude" }
 $CLI = $null; foreach ($d in @($h, ".claude", ".cline", ".codex", ".gemini")) { $CLI = Get-ChildItem "$env:USERPROFILE\$d\plugins\cache\tizen-platform\tizen-sdk-skills\*\lib\cli\project-manager-cli.js" -ErrorAction SilentlyContinue | Sort-Object { [version]$_.Directory.Parent.Parent.Name }, FullName | Select-Object -Last 1 -ExpandProperty FullName; if ($CLI) { break } }
-if (-not $CLI) { throw 'tizen-sdk-skills runner not found: $CLI is empty. Run the two lookup lines above in THIS PowerShell session first; if they still find nothing, the tizen-sdk-skills plugin is not installed.' }; node "$CLI" build --project "<project-path>" --build-type Debug
+if (-not $CLI) { throw 'tizen-sdk-skills runner not found: $CLI is empty. Run the two lookup lines above in THIS PowerShell session first; if they still find nothing, the tizen-sdk-skills plugin is not installed.' }; node "$CLI" build --project my-app --build-type Debug
 ```
 
 **Windows — cmd.exe terminal only (Cline with a cmd.exe terminal). `&` and `2>nul` are cmd.exe syntax — in a PowerShell terminal run the PowerShell block above instead; Claude Code on Windows runs Git Bash — use the Bash block above. cmd.exe cannot version-sort, so this only lists every copy: pick your own host's highest version and paste it into the `node "<found-path>"` step below:**
@@ -70,7 +70,7 @@ cmd /c dir /s /b "%USERPROFILE%\.claude\plugins\cache\tizen-platform\tizen-sdk-s
 Pick the highest-version path (the PowerShell form above already resolved `$CLI`), then:
 
 ```
-node "<found-path>" build --project "<project-path>" --build-type Debug
+node "<found-path>" build --project my-app --build-type Debug
 ```
 
 > **Runner not found?** If none of the `~/.claude`, `~/.cline`, `~/.codex`, `~/.gemini` caches contains the runner, the tizen-sdk-skills plugin is NOT installed on this machine — install it first; do not improvise with other tools. (Contributors working inside the tizen-sdk-skills source repository can use the in-repo runner instead: `node common/lib/cli/<runner>.js`.)
@@ -83,7 +83,7 @@ Under Codex CLI a tool call returns after at most 30 s, and a native, .NET or GB
 **`--background`**: the runner returns a job receipt (`result.job_id`) within a second. Then poll
 
 ```
-node "<same lib/cli dir>/job-cli.js" wait --id <job_id>   # blocks ≤ 25 s; repeat while result.state is "running"
+node "<same lib/cli dir>/job-cli.js" wait --id JOB_ID   # blocks ≤ 25 s; repeat while result.state is "running"
 ```
 
 `status`/`wait` show the live `tz build` output (`progress_tail`, `log_file`); when `job.state` is
@@ -91,7 +91,7 @@ node "<same lib/cli dir>/job-cli.js" wait --id <job_id>   # blocks ≤ 25 s; rep
 that shows only progress lines and no `{ "status": … }` JSON is not a result.
 
 **Codex sandbox (guard rule 12).** Run this runner — and its `--background` form — **with escalated
-permissions**: `tz build`/`tz pack` sign with the profile in `<sdk>-data/profile/profiles.xml` and the `--background` job must outlive this call, and Codex's default `workspace-write` sandbox blocks TCP sockets, writes
+permissions**: `tz build`/`tz pack` sign with the profile in the SDK data directory's `profile/profiles.xml` and the `--background` job must outlive this call, and Codex's default `workspace-write` sandbox blocks TCP sockets, writes
 outside the workspace and (Linux) kills detached jobs when the call ends. An envelope with
 `error_category: sandbox_blocked` / `sandbox_job_lost`, or a warning starting "Running inside Codex's
 sandbox", means exactly that — re-run `suggested_fix.command` (the same command line, `escalate: true`)
@@ -106,7 +106,7 @@ with escalated permissions; do not retry inside the sandbox and do not fall back
    building, forcing a full non-incremental rebuild. Use when the user asks for a
    clean/full rebuild ("클린 빌드", "전체 재빌드") or when the complete compiler
    warning list is needed (incremental builds skip unchanged files, so their
-   warnings do NOT reappear). Do NOT `rm -rf Debug/` yourself — the project lives
+   warnings do NOT reappear). Do NOT delete the `Debug/` directory yourself — the project lives
    on the SDK host, and deleting a local path is a silent no-op for remote clients.
 5. **`--arch <arch>`** (optional, **Native and Platform projects**) — `x86_64` | `armv7l` |
    `aarch64` | `i586`. Native: written to `tizen_native_project.yaml` before `tz build`
@@ -149,38 +149,37 @@ execution path was used (subagent delegation or direct CLI Runner run)**:
 > package installs on the emulator only.** Real Samsung devices (TV, phone, watch) reject it
 > with "Invalid certificate chain", and stores never accept it.
 >
-> **For a real device or store submission**, create a signing profile with
-> `tizen-certificate-manager` (generate-author → create-profile; Samsung devices need the
-> Samsung-certificate flow), then pass the profile name:
-> `node "$CLI" build --project "<project>" --build-type Debug --sign-profile MyProfile`.
+**For a real device or store submission**, create a signing profile with
+`tizen-certificate-manager` (generate-author → create-profile; Samsung devices need the
+Samsung-certificate flow), then pass the profile name:
+`build --project my-app --build-type Debug --sign-profile MyProfile` via the CLI runner.
+
+Pick the profile by target. A Samsung signing profile (Samsung online-CA certificates)
+is for the **TV emulator** (`tizen-create-emulator --profile tv`) and real Samsung TVs only; a
+package built with it does not install on a standard Tizen emulator (`--profile tizen`). For a
+standard emulator use a **local** profile (generate-author → create-profile) or the default
+certificates. If the user asks to build with a Samsung profile for a standard emulator, say so
+and use a local profile instead.
+**Standalone RPK projects have no default-certificate fallback.** They are packaged by the
+legacy tizen package rpk command, so a missing profile is still rejected with a
+signing_profile_invalid error before packaging — create and activate a profile first.
 >
-> **Pick the profile by target.** A **Samsung** signing profile (Samsung online-CA certificates)
-> is for the **TV emulator** (`tizen-create-emulator --profile tv`) and real Samsung TVs only; a
-> package built with it does not install on a standard Tizen emulator (`--profile tizen`). For a
-> standard emulator use a **local** profile (generate-author → create-profile) or the default
-> certificates. If the user asks to build with a Samsung profile for a standard emulator, say so
-> and use a local profile instead.
+If a selected or **active signing profile** exists but its certificate files are missing or
+unreadable, the runner rejects the build with a signing_profile_invalid error
+(the TIZEN_SDK_CERT_E021 code) before the build tool is invoked. Recreate or repair the profile before
+retrying; do not run the build unchanged.
 >
-> **Standalone RPK projects have no default-certificate fallback.** They are packaged by the
-> legacy `tizen package -t rpk`, so a missing profile is still rejected with
-> `signing_profile_invalid` before packaging — create and activate a profile first.
->
-> If a selected or **active signing profile** exists but its certificate files are missing or
-> unreadable, the runner rejects the build with `signing_profile_invalid`
-> (`TIZEN_SDK_CERT_E021`) before `tz` is invoked. Recreate or repair the profile before
-> retrying; do not run the build unchanged.
->
-> **NEVER run `tz build` or `tz pack` directly** — the CLI runner handles both internally.
+> **NEVER run the build or pack commands directly** — the CLI runner handles both internally.
 
 > **Build method by project type.** The runner picks the method from markers, top-down:
-> `tizen_resource_project.yaml` → RPK (`tizen package -t rpk`); `tizen_dotnet_project.yaml` /
-> `*.csproj` → DotNET, `tizen_native_project.yaml` / `project_def.prop` → Native,
-> `config.xml` / `index.html` → WebApp (all three: `tz build` + `tz pack`);
-> `packaging/*.spec` + `CMakeLists.txt` (at the root or nested, e.g. DALi's
-> `build/tizen/CMakeLists.txt`) → Platform (**GBS**, Linux only). **GBS is used ONLY
-> for Platform projects.** A Native/DotNET/WebApp/RPK build never runs GBS — `tizen-manifest.xml`
-> is present in every Native app and is not a Platform marker. A native build that takes a
-> minute is `tz build` compiling, not GBS; do not describe it as a GBS build.
+tizen_resource_project.yaml means an RPK resource project; tizen_dotnet_project.yaml /
+csproj project files mean DotNET; tizen_native_project.yaml or project_def.prop means Native;
+config.xml or index.html means a WebApp project (all three build and pack through the runner);
+the packaging spec file plus CMakeLists.txt at the root or nested (for example the DALi variant at
+build/tizen/CMakeLists.txt) means a Platform GBS project (Linux only). GBS is used only
+for Platform projects. A Native/DotNET/WebApp/RPK build never runs GBS: tizen-manifest.xml is
+present in every Native app and is not a Platform marker. A native build that takes a
+minute is just the tz build compiler at work — not GBS. Do not describe it as a GBS build.
 
 ## Native (.tpk) target architecture
 
@@ -228,7 +227,7 @@ device fails at `rpm -i`.
 | i586, 32-bit x86 | legacy 32-bit x86 emulator image | `--arch i586` |
 
 ```bash
-node "$CLI" build --project "<platform-project>" --build-type Debug --arch armv7l
+node "$CLI" build --project my-platform-app --build-type Debug --arch armv7l
 ```
 
 - **Ask before building when the target is unclear.** If the user wants the RPM for a real
@@ -252,26 +251,26 @@ node "$CLI" build --project "<platform-project>" --build-type Debug --arch armv7
   Prefer this over guessing from the device model.
 - **Only these four names are accepted.** `arm`, `arm64` or `armv7` are rejected with
   `invalid_parameters` before GBS runs — map them as in the table, do not retry the same value.
-- The RPMs land in `<buildroot>/local/repos/<repo>/<arch>/RPMS/` — `buildroot` comes from
+- The RPMs land in local repo RPMS directories under the build root, per repository and arch — `buildroot` comes from
   `TIZEN_BUILD_ROOT` or `.gbs.conf` and defaults to `~/GBS-ROOT`; `result.artifacts` already
   lists them, so report the arch from those paths.
 
 > **RPK:** A standalone resource project is marked by `tizen_resource_project.yaml` and
-> is packaged internally with `tizen package -t rpk -- <project>`, not `tz build`.
+> is packaged internally with the tizen package command with the rpk target, not `tz build`.
 > A .NET project with `pack_as_rpk: true` remains a DotNET project and builds through its
 > normal .NET flow. Both produce `.rpk`; neither may be launched after installation.
 > The RPK packager crashes (`StringIndexOutOfBoundsException` in PropertyParser.getKey) on an
 > `sdk.info` with a comment header or BOM, as written by installers ≤ 1.1.1. The runner repairs
-> the file before every build and, if it did, adds a `Repaired <sdk>/sdk.info: …` warning.
+> the file before every build and, if it did, adds a repaired-sdk-info warning.
 
 ## DALi / Platform projects require C++17
 
 Tizen 9.0 `dali2` headers use `std::string_view` and `std::any`. A DALi project that
-does not select C++17 fails inside `/usr/include/dali*`, which reads as a broken SDK
+does not select C++17 fails inside `the dali2 include directory`, which reads as a broken SDK
 rather than a missing build setting.
 
 The build script preflights this and **exits 4 before GBS runs** when a project
-declares a `dali2-*` dependency but no C++17 setting. The only fix is in the project:
+declares a dali2 library dependency but no C++17 setting. The only fix is in the project:
 
 ```cmake
 set(CMAKE_CXX_STANDARD 17)
@@ -280,7 +279,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 Add it to `CMakeLists.txt` before `add_executable()`, then rebuild.
 
-**Do not** attempt `gbs build --define "optflags -std=c++17"`. The spec's `%build`
+**Do not** attempt to pass the flag through a gbs optflags --define override. The spec's `%build`
 runs plain `cmake`, so rpm optflags never reach the compiler, and CMake composes its
 own `-std` flag from `CMAKE_CXX_STANDARD` regardless. This is a dead end, not a
 slower path to the same result.
@@ -312,11 +311,7 @@ do not re-diagnose, and record the workaround in the handoff `DECISIONS.md`.
 Confirm in one command (shows the true dyld error the driver hides — this is the
 envelope's `suggested_fix.command`):
 
-```bash
-echo 'int main(void){return 0;}' > /tmp/tizen-icetest.c && \
-<sdk>/tools/x86_64-linux-gnu-gcc-14.2/bin/x86_64-linux-gnu-gcc -c /tmp/tizen-icetest.c -o /tmp/tizen-icetest.o
-# → dyld: Library not loaded: /usr/local/opt/isl/lib/libisl.23.dylib
-```
+Compiling an empty main with the SDK's `x86_64-linux-gnu-gcc` reproduces it: `dyld: Library not loaded: /usr/local/opt/isl/lib/libisl.23.dylib`.
 
 Fixes (host-level, relay to the user — the runner cannot apply them):
 
@@ -324,7 +319,7 @@ Fixes (host-level, relay to the user — the runner cannot apply them):
    `brew install zstd` (any current version matches the soname) plus an **isl 0.22**
    x86_64 build (current Homebrew isl is 0.24+ and ships a *different* soname —
    `brew install isl` alone is NOT a fix), then symlink/place them at the exact
-   `/usr/local/opt/{isl,zstd}/lib/` paths. Or reinstall the SDK on a host where Intel
+   the isl and zstd lib paths under /usr/local/opt. Or reinstall the SDK on a host where Intel
    Homebrew provides them.
 2. **No-sudo — stub dylibs + path rewrite.** GCC only *executes* isl code under
    `-fgraphite-*` and zstd code under `-gz=zstd`, so symbol-complete no-op stubs are
@@ -334,8 +329,7 @@ Fixes (host-level, relay to the user — the runner cannot apply them):
    **x86_64** dylibs with the original install-names/versions
    (`clang -arch x86_64 -dynamiclib -install_name <orig-path> …`, `codesign -f -s -`),
    then for every Mach-O under the toolchain whose `otool -L` shows `/usr/local/opt/`
-   (≈32 binaries per toolchain): back up, `install_name_tool -change <old-abs-path>
-   <stub-path> <bin>`, then `codesign -f -s - <bin>` (patching invalidates the ad-hoc
+   (≈32 binaries per toolchain): back up, rewrite the load commands with `install_name_tool`, then re-sign with `codesign` (patching invalidates the ad-hoc
    signature).
 3. **Dead end — `DYLD_FALLBACK_LIBRARY_PATH`.** It works when invoking gcc directly but
    fails through the real toolchain path: `tz` and `tizen-core/ninja` are signed with

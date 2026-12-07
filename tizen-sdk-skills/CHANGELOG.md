@@ -16,6 +16,20 @@ below use those release tags.
 
 ### Added
 
+- **`tizen-sanitizer` skill and agent — ASan/LSan memory-error profiling for native apps.**
+  New `common/lib/core/sanitizer.js` engine and `common/lib/cli/sanitizer-cli.js` runner with
+  `start` / `stop` / `analyze` actions: hard preconditions (native project, Debug build,
+  compiler `gcc`/`llvm` with the platform rule gcc ≥ 10.0 / llvm ≤ 9.0), temporary sanitizer
+  flag injection into `tizen_native_project.yaml` `cflags`/`ldflags` (inject → build →
+  install → revert), instrumented launch via `sdb launch_app <pkgId> "__AUL_SDK__ ASAN
+ASAN_OPTIONS=…"`, device-side report collation into `reportASAN.txt` (per-PID GCC logs),
+  `sdb pull` into the project, device cleanup + package uninstall, and on-device-format
+  report parsing (errors, titles, subtitles, stack frames, user-code `file:line:column`
+  locations) returned in the Standard JSON Envelope — the parsed structure replaces the VS
+  Code extension's sanitizer webview; there is no server/client layer
+  (`common/skills/tizen-sanitizer/SKILL.md`, `common/agents/tizen-sanitizer.md`,
+  `common/lib/tests/sanitizer.test.js`).
+
 - **Skill titles (H1) added to all `tizen-sdk-skills` SKILL.md files.** The 28 skill
   documents under `common/skills/` that started directly with the subagent/runner
   instructions now begin with a single H1 title as their first content heading, matching

@@ -1,6 +1,6 @@
 ---
 name: tizen-create-project
-description: Create Tizen project or app, tizen create project, RPK resource project, 타이젠 프로젝트 생성, 타이젠 앱 생성, 타이젠 리소스 패키지 생성, 타이젠 앱 만들어줘, 웹앱 만들어줘, 웹앱 생성, 네이티브 앱 만들어줘, 닷넷 앱 만들어줘, Tizen 프로젝트 만들기, 앱 생성, make a tizen app, create webapp, import wgt, WGT 가져오기, wgt 임포트, wgt to project, 앱 템플릿, 타이젠 앱 템플릿, 앱 템플릿 알려줘, 프로젝트 템플릿, app templates, project templates, list app templates, 프로젝트 삭제, 프로젝트 삭제해줘, 타이젠 프로젝트 삭제, 프로젝트 지워줘, 프로젝트 폴더 삭제, 프로젝트 정리, delete project, delete tizen project, remove project, clean up projects. Owns the whole project-directory lifecycle through the shipped CLI runner on the SDK host — create (Native, DotNET, WebApp, standalone RPK, TV, Platform) from real SDK templates, list-templates, import-wgt, delete. NEVER hand-write config.xml / tizen-manifest.xml, unzip a .wgt, or rm -rf / Remove-Item a project yourself — ALWAYS use this skill. Emulator VM templates (screen sizes) belong to tizen-create-emulator; a bare "템플릿" needs a clarifying question. Full routing rules are in the body.
+description: Create Tizen project or app, tizen create project, RPK resource project, 타이젠 프로젝트 생성, 타이젠 앱 생성, 타이젠 리소스 패키지 생성, 타이젠 앱 만들어줘, 웹앱 만들어줘, 웹앱 생성, 네이티브 앱 만들어줘, 닷넷 앱 만들어줘, Tizen 프로젝트 만들기, 앱 생성, make a tizen app, create webapp, import wgt, WGT 가져오기, wgt 임포트, wgt to project, 앱 템플릿, 타이젠 앱 템플릿, 앱 템플릿 알려줘, 프로젝트 템플릿, app templates, project templates, list app templates, 프로젝트 삭제, 프로젝트 삭제해줘, 타이젠 프로젝트 삭제, 프로젝트 지워줘, 프로젝트 폴더 삭제, 프로젝트 정리, delete project, delete tizen project, remove project, clean up projects. Owns the whole project-directory lifecycle through the shipped CLI runner on the SDK host — create (Native, DotNET, WebApp, standalone RPK, TV, Platform) from real SDK templates, list-templates, import-wgt, delete. NEVER hand-write config.xml / tizen-manifest.xml, unzip a .wgt, or delete a project directory with shell commands yourself — ALWAYS use this skill. Emulator VM templates (screen sizes) belong to tizen-create-emulator; a bare "템플릿" needs a clarifying question. Full routing rules are in the body.
 metadata:
   author: Samsung Electronics
   last-updated: "2026-09-22"
@@ -27,7 +27,7 @@ These rules were moved out of the frontmatter description (hosts truncate it at 
 
 - Listing/browsing APP project templates is THIS skill (its `list-templates` action) — NEVER locate or run SDK tools directly for that.
 - IMPORTING an existing `.wgt` archive as a Web project is THIS skill (`import-wgt`) — NEVER unzip the archive or hand-write `config.xml` yourself; `tz import-wgt` does both on the SDK host.
-- DELETING a Tizen project directory is THIS skill (its `delete` action) — NEVER `rm -rf` / `Remove-Item` / `del` a project yourself, and never delegate that to a shell command; the delete runs on the SDK host and refuses any path without a Tizen project marker.
+- DELETING a Tizen project directory is THIS skill (its `delete` action) — NEVER delete a project yourself with shell remove commands, and never delegate that to a shell command; the delete runs on the SDK host and refuses any path without a Tizen project marker.
 - EMULATOR VM templates (screen sizes/resolutions) belong to `tizen-create-emulator`; if the user says just "템플릿" with no qualifier, ask whether they mean app project templates or emulator templates.
 - NEVER hand-write Tizen project files (`config.xml`, `tizen-manifest.xml`) — ALWAYS scaffold from real SDK templates through this skill.
 
@@ -40,7 +40,7 @@ This skill owns the project-directory lifecycle. Four actions, all on the same C
 | `list-templates` | "앱 템플릿 알려줘", "project templates"               | [Step 1](#step-1-list-templates-for-the-user-selected-type) |
 | `create`         | "앱 만들어줘", "create a webapp"                      | [Step 2](#step-2-create-the-project-all-4-arguments-required) |
 | `import-wgt`     | "import WGT", "WGT 프로젝트 가져오기"                 | [Importing a WGT](#importing-a-wgt-as-a-web-project) |
-| `delete`         | "프로젝트 삭제해줘", "delete that project", cleanup    | [Deleting a project](#deleting-a-project)   |
+| `delete`         | "프로젝트 삭제해줘", delete that project, cleanup      | [Deleting a project](#deleting-a-project)   |
 
 Build, install, and certificates are OTHER skills — never run them from here.
 
@@ -53,11 +53,11 @@ Collect all four values before running it:
 - WGT archive path — **the file name (without `.wgt`) becomes the project name**, and `tz`
   accepts only letters and digits there (`^[A-Za-z0-9]+$`). `my-app.wgt` or
   `Weather.Widget.wgt` is refused with `invalid_parameters` and a suggested name; ask the user
-  to rename (or copy) the archive first — do not rename it yourself without asking.
+  to rename (or copy) the archive first — ask the user before renaming it yourself.
 - profile: `tizen` or `tv-samsung`
 - platform version in `<major>.<minor>` form (for example, `10.0`). `<profile>-<version>` must be
   an **installed** tz profile — the runner refuses one that `tz list templates` does not know
-  (`tz` itself would accept it and silently keep the `api_version` from `config.xml`). When
+  (`tz` itself would accept it and quietly keep the `api_version` from `config.xml`). When
   unsure which versions are installed, run `list-templates` first: `result.profile` is the
   highest installed `tizen-X.Y`, `result.tv.profile` the installed `tv-samsung-X.Y`.
 - existing destination workspace directory. `<WORKSPACE_DIR>/<project name>` must not exist
@@ -231,7 +231,7 @@ Exit code: `0` = success envelope, `1` = failure/error envelope (JSON on stdout)
 
 - **type** — `native` | `dotnet` | `webapp` | `rpk` | `tv` | `platform` (required)
 
-**⚠️ CRITICAL: When asking the user to select a project type, ALL SIX types must be selectable — NEVER silently drop any:**
+**⚠️ CRITICAL: When asking the user to select a project type, ALL SIX types must be selectable — never leave any of them out:**
 
 1. `native` — Native C/C++ app
 2. `dotnet` — C# / .NET app
@@ -284,11 +284,11 @@ follow-up question with the remaining ones.
 
 ## Deleting a project
 
-Any request to remove a Tizen project ("프로젝트 삭제해줘", "delete MyApp", cleaning up
+Any request to remove a Tizen project ("프로젝트 삭제해줘", delete MyApp, cleaning up
 repeated fresh-project runs) is handled HERE, with the runner's `delete` action.
 
-**NEVER `rm -rf` / `Remove-Item` / `del` a project yourself.** The deletion must run on
-the SDK host: when the client runs on a different machine, a local `rm -rf` deletes a
+**NEVER delete a project yourself with shell remove commands.** The deletion must run on
+the SDK host: when the client runs on a different machine, a local shell delete removes a
 client-side path (or nothing at all), exits 0, and leaves the project untouched on the
 host while reporting success.
 
