@@ -411,16 +411,18 @@ function Find-PackageFile {
 
     # .tpk (Native/DotNET), .wgt (WebApp), and .rpk (Resource Package) are produced in the build-type
     # directory (e.g. Debug\ or Release\). WebApp's .wgt lands there too, not in root.
+    # Newest first: a Native project built for several -Arch values keeps one
+    # .tpk per architecture there (...-x86_64.tpk, ...-arm.tpk). 1:1 with find_package_file.
     $buildDir = Join-Path $ProjectPath $BuildType
     if (Test-Path $buildDir) {
-        $package = Get-ChildItem -Path $buildDir -Include "*.tpk","*.wgt","*.rpk" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+        $package = Get-ChildItem -Path $buildDir -Include "*.tpk","*.wgt","*.rpk" -Recurse -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($package) {
             return $package.FullName
         }
     }
 
     # Fallback: anywhere under the project (covers unusual layouts).
-    $package = Get-ChildItem -Path $ProjectPath -Include "*.tpk","*.wgt","*.rpk" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    $package = Get-ChildItem -Path $ProjectPath -Include "*.tpk","*.wgt","*.rpk" -Recurse -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($package) {
         return $package.FullName
     }

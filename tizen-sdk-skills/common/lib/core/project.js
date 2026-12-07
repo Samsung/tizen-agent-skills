@@ -1791,8 +1791,9 @@ async function buildProject(
         startTime,
       );
     }
-    // Only the names gbs knows: a near miss such as "arm" or "arm64" would
-    // otherwise reach `gbs build -A` and fail minutes into the build.
+    // Only the four accepted names: a near miss such as "arm" or "arm64" would
+    // otherwise reach `gbs build -A` and fail minutes into the build, or reach
+    // `tz set -A`, which exits 0 and leaves the yaml unchanged.
     if (arch && !BUILD_ARCHES.includes(arch)) {
       return formatError(
         command,

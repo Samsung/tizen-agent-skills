@@ -697,11 +697,13 @@ find_package_file() {
 
     # .tpk (Native/DotNET), .wgt (WebApp), and .rpk (Resource Package) are produced in the build-type
     # directory (e.g. Debug/ or Release/). WebApp's .wgt lands there too, not in root.
-    package=$(find "$project_path/$build_type" \( -name "*.tpk" -o -name "*.wgt" -o -name "*.rpk" \) 2>/dev/null | head -n1)
+    # Newest first: a Native project built for several --arch values keeps one
+    # .tpk per architecture there (…-x86_64.tpk, …-arm.tpk). 1:1 with Find-PackageFile.
+    package=$(find "$project_path/$build_type" \( -name "*.tpk" -o -name "*.wgt" -o -name "*.rpk" \) -exec ls -t {} + 2>/dev/null | head -n1 || true)
 
     # Fallback: anywhere under the project (covers unusual layouts).
     if [[ -z "$package" ]]; then
-        package=$(find "$project_path" \( -name "*.tpk" -o -name "*.wgt" -o -name "*.rpk" \) 2>/dev/null | head -n1)
+        package=$(find "$project_path" \( -name "*.tpk" -o -name "*.wgt" -o -name "*.rpk" \) -exec ls -t {} + 2>/dev/null | head -n1 || true)
     fi
 
     if [[ -n "$package" ]]; then

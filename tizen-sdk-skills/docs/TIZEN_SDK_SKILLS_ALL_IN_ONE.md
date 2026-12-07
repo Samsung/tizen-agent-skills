@@ -1543,7 +1543,7 @@ node <plugin>/lib/cli/handoff-cli.js init --project "<project-dir>"
 | 6   | `tizen-create-project`   | `createProject()`     | `project-manager-cli.js`  | 템플릿에서 프로젝트 생성                              |
 | 6a  |                          | `listTemplates()`     | `project-manager-cli.js`  | 사용 가능한 템플릿 목록                               |
 | 6b  |                          | `deleteProject()`     | `project-manager-cli.js`  | 프로젝트 삭제 (`delete` 액션 — Tizen 프로젝트 마커 없는 경로 거부) |
-| 7   | `tizen-build-project`    | `buildProject()`      | `project-manager-cli.js`  | 프로젝트 빌드 (Debug/Release, `--clean`, GBS `--arch`) |
+| 7   | `tizen-build-project`    | `buildProject()`      | `project-manager-cli.js`  | 프로젝트 빌드 (Debug/Release, `--clean`, Native/GBS `--arch`) |
 | 8   | `tizen-certificate-manager` | `generateAuthorCertificate()` 외 | `cert-manager-cli.js` | 인증서/서명 프로파일 관리 (로컬 + Samsung online-CA) |
 | 9   | `tizen-device-manager`   | `manageDevice()`      | `device-manager-cli.js`   | 연결된 디바이스 탐지 (start) / 전체 목록 (list) / 에뮬레이터 VM 종료 (stop) |
 | 10  | `tizen-create-emulator`  | `createEmulator()`    | `emulator-manager-cli.js` | 커스텀 에뮬레이터 VM 생성 (크기/플랫폼/프로파일)      |
