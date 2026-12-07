@@ -12,6 +12,36 @@ Each plugin also keeps its own `CHANGELOG.md` with its independent version histo
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-07
+
+Repository-wide release that ships `tizen-sdk-skills` 1.12.0 and `tizen-action-skills` 1.0.0.
+The plugin moved by a minor version, so the release does too.
+
+### Changed
+
+- `tizen-sdk-skills` plugin advanced from 1.11.0 to 1.12.0. Highlights:
+  - New `tizen-sanitizer` skill and agent: ASan/LSan memory-error profiling for native apps
+    on a device — sanitizer flags are injected into `tizen_native_project.yaml` for one
+    instrumented build and reverted (also after an interrupted run), the app is launched
+    with `ASAN_OPTIONS`, and the parsed report (errors, stack frames, user-code
+    `file:line:column`) comes back in the envelope.
+  - `build-project --arch` now builds Native `.tpk` projects for that architecture: the value
+    is written into `tizen_native_project.yaml` with `tz set -A` (`armv7l` → `arm`,
+    `i586` → `x86`), and a failed build restores the previous `arch:` (#179).
+  - On an Apple Silicon Mac, a Native build checks the SDK's Intel gcc toolchain first and
+    stops with the new `toolchain_host_libs_missing` (`TIZEN_SDK_BUILD_E003`) instead of
+    `internal compiler error: Abort trap: 6`.
+  - `list-templates` runs `tz list templates` once instead of up to seven times (51 s → 21 s
+    on a Windows PC) (#178).
+  - Every `common/skills/` SKILL.md starts with an H1 title, and the `tizen-gtest` docs
+    explain how to review the test results (#172).
+
+  See [tizen-sdk-skills/CHANGELOG.md](tizen-sdk-skills/CHANGELOG.md) for details. The release
+  assets stamped with the plugin version are therefore `tizen-sdk-v1.12.0.zip`,
+  `tizen-ai-extension-v1.12.0.vsix` and `tizen-sdk-skills-source-v1.12.0.zip`, plus
+  `tizen-action-skills-source-v1.0.0.zip` for the unchanged action plugin.
+- The marketplace catalog version follows `tizen-sdk-skills` and is now 1.12.0.
+
 ## [1.8.0] — 2026-11-27
 
 Repository-wide release that ships `tizen-sdk-skills` 1.11.0 and `tizen-action-skills` 1.0.0.
