@@ -13,6 +13,15 @@
 
 ## [Unreleased]
 
+### 수정
+
+- **Platform GBS 가이드가 더 이상 DALi `Stage` 사용을 안내하지 않습니다.** "Stage 헤더 포함"
+  섹션이 `#include <dali/devel-api/common/stage.h>`를 필수라고 안내해, 에이전트가 폐기된
+  `Stage` 클래스로 새 코드를 작성하게 만들었습니다. 이제 `dali-demo` 템플릿과 같은
+  `application.GetWindow()` 방식을 보여 주며, "'Stage' was not declared" 트러블슈팅 항목도
+  devel-api 헤더를 추가하는 대신 `Window`로 옮기라고 안내합니다
+  (`docs/platform-gbs-build.en.md`, `docs/platform-gbs-build.md`).
+
 ## [1.12.0] — 2026-12-07
 
 ### 추가

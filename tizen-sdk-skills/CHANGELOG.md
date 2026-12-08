@@ -14,6 +14,15 @@ below use those release tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Platform GBS guide no longer tells you to use DALi `Stage`.** Its "Stage Header
+  Inclusion" section called `#include <dali/devel-api/common/stage.h>` required, which led
+  agents to write new code against the deprecated `Stage` class. The section now shows
+  `application.GetWindow()`, as the `dali-demo` template already does. The
+  "'Stage' was not declared" troubleshooting entry now says to port to `Window` instead of
+  adding the devel-api header (`docs/platform-gbs-build.en.md`, `docs/platform-gbs-build.md`).
+
 ## [1.12.0] — 2026-12-07
 
 ### Added
