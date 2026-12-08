@@ -346,14 +346,20 @@ prints the fix above. It scans `CMakeLists.txt`, any `*.cmake` under the project
 `*.spec`, and accepts any spelling: `CMAKE_CXX_STANDARD`, `cxx_std_17`, or
 `-std=c++17`/`-std=gnu++17`.
 
-### Stage Header Inclusion
+### Use the application window, not `Stage`
 
-The `dali.h` header only includes **public-api**. The `Stage` class is defined in `dali/devel-api/common/stage.h` and must be explicitly included:
+Add actors to the window that `Application` owns. `Stage` is deprecated and is not part of
+the public API that `dali.h` includes, so do not write new code against it. The
+`dali-demo` template does this:
 
 ```cpp
-#include <dali/dali.h>
-#include <dali/devel-api/common/stage.h>  // ← Required! Not included by dali.h
 #include <dali-toolkit/dali-toolkit.h>
+
+void Create(Application& application)
+{
+  Window window = application.GetWindow();
+  window.Add(TextLabel::New("Hello DALi!"));
+}
 ```
 
 ### Link Libraries
@@ -433,8 +439,10 @@ If the process is not found after the polling window, the script automatically f
 
 ### 'Stage' was not declared in this scope
 
-**Cause:** `Stage` class is not included in `dali.h`  
-**Fix:** Add `#include <dali/devel-api/common/stage.h>`
+**Cause:** The code uses the deprecated `Stage` class, which `dali.h` does not include.  
+**Fix:** Replace `Stage::GetCurrent()` with `application.GetWindow()` and add actors to that
+`Window`, as in [Use the application window, not `Stage`](#use-the-application-window-not-stage).
+Do not add `dali/devel-api/common/stage.h`.
 
 ### Package file not found after GBS build
 

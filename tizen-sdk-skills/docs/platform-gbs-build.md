@@ -337,14 +337,20 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 빌드 스크립트는 이 조건을 **GBS 실행 전에 프리플라이트로 검사**합니다. `dali2-*` 의존성은 있는데 C++17 설정이 없으면 **exit 4**로 즉시 중단하고 위 수정 방법을 출력합니다. 검사 대상은 `CMakeLists.txt`, 프로젝트 하위 `*.cmake`, `*.spec` 이며 `CMAKE_CXX_STANDARD`, `cxx_std_17`, `-std=c++17`/`-std=gnu++17` 중 어떤 표기든 인정합니다.
 
-### Stage 헤더 포함
+### `Stage` 대신 애플리케이션 창 사용
 
-`dali.h` 헤더는 **public-api**만 포함합니다. `Stage` 클래스는 `dali/devel-api/common/stage.h`에 정의되어 있으므로, 명시적으로 include해야 합니다:
+액터는 `Application`이 소유한 창(Window)에 추가합니다. `Stage`는 폐기(deprecated)되었고
+`dali.h`가 포함하는 공개 API가 아니므로, 새 코드에서 쓰지 마세요. `dali-demo` 템플릿도
+이렇게 작성되어 있습니다:
 
 ```cpp
-#include <dali/dali.h>
-#include <dali/devel-api/common/stage.h>  // ← 필수! dali.h에 포함되지 않음
 #include <dali-toolkit/dali-toolkit.h>
+
+void Create(Application& application)
+{
+  Window window = application.GetWindow();
+  window.Add(TextLabel::New("Hello DALi!"));
+}
 ```
 
 ### 링크 라이브러리
@@ -424,8 +430,10 @@ RPM 플랫폼 앱은 디바이스에 `su`가 있으면 `sdb shell`을 통해 **`
 
 ### 'Stage' was not declared in this scope
 
-**원인:** `dali.h`에 `Stage` 클래스가 포함되어 있지 않음  
-**해결:** `#include <dali/devel-api/common/stage.h>` 추가
+**원인:** 코드가 폐기된 `Stage` 클래스를 사용하며, `dali.h`는 이 클래스를 포함하지 않음  
+**해결:** `Stage::GetCurrent()`를 `application.GetWindow()`로 바꾸고 액터를 그 `Window`에 추가
+([`Stage` 대신 애플리케이션 창 사용](#stage-대신-애플리케이션-창-사용) 참고).
+`dali/devel-api/common/stage.h`는 추가하지 마세요.
 
 ### Package file not found after GBS build
 
