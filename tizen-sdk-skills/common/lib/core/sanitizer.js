@@ -42,7 +42,6 @@ const { parseManifestPackageId } = require("./rds/app-install-path");
 const { compareVersions } = require("./plugin-cache");
 
 const NATIVE_YAML_FILE = "tizen_native_project.yaml";
-const SANITIZER_ON_DEMAND_PKG = "tizen-sanitizer";
 const LOG_DIR_NAME = "sanitizer-logs";
 const LOG_BASE_NAME = "asan.log";
 const REPORT_REMOTE_NAME = "reportASAN.txt";
@@ -586,10 +585,12 @@ function sdbShell(sdbPath, serial, command, timeout) {
 }
 
 /**
- * Best-effort check for the on-device `tizen-sanitizer` on-demand package
- * (ships llvm-symbolizer so reports arrive already symbolized with
- * file:line:column). Emits a warning — not an error — when absent, so a
- * missing package degrades report quality instead of blocking the run.
+ * Best-effort check for llvm-symbolizer on the device. The binary ships in
+ * the SDK's tools/user-demand/symbolizer_<arch>.tar.gz (package "symbolizer",
+ * architectures x86_64/i386/armel — no aarch64 build) and must be extracted
+ * to /usr/bin on the device so reports arrive already symbolized with
+ * file:line:column. Emits a warning — not an error — when absent, so a
+ * missing binary degrades report quality instead of blocking the run.
  */
 function checkSymbolizer(sdbPath, serial, warnings) {
   try {
@@ -601,9 +602,14 @@ function checkSymbolizer(sdbPath, serial, warnings) {
     );
   } catch (_e) {
     warnings.push(
-      `llvm-symbolizer was not found on device ${serial} — install the ` +
-        `"${SANITIZER_ON_DEMAND_PKG}" on-demand package, otherwise the report ` +
-        "arrives unsymbolized (addresses instead of file:line).",
+      `llvm-symbolizer was not found on device ${serial} — the report ` +
+        "arrives unsymbolized (addresses instead of file:line). Install the " +
+        "binary from the SDK's tools/user-demand/symbolizer_<arch>.tar.gz " +
+        "(x86_64, i386 or armel; no aarch64 build) to /usr/bin on the " +
+        "device. Requires root (sdb root on) and a writable root filesystem " +
+        "— this procedure is not yet verified on a real device. Note: the " +
+        "sanitizer launch options do not set ASAN_SYMBOLIZER_PATH, so the " +
+        "binary must be found via PATH.",
     );
   }
 }
@@ -1289,7 +1295,6 @@ function analyzeSanitizerReport(opts) {
 module.exports = {
   COMMAND,
   NATIVE_YAML_FILE,
-  SANITIZER_ON_DEMAND_PKG,
   SANITIZER_FLAGS,
   REPORT_REMOTE_NAME,
   launchOptionsFor,

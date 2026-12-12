@@ -43,8 +43,11 @@ node "$CLI" start --project "<absolute-project-dir>" --type asan
 
 1. **Start** — `node "$CLI" start --project <dir> --type <asan|lsan>`. The envelope confirms
    `package_id`, `device_serial`, `injected_flags`, `launch_options`. A `llvm-symbolizer
-   was not found on device` warning means the `tizen-sanitizer` on-demand package (which
-   ships llvm-symbolizer) is missing — surface it; the report will arrive unsymbolized.
+   was not found on device` warning means llvm-symbolizer is missing from the device —
+   surface it; the report will arrive unsymbolized. The binary ships in the SDK's
+   `tools/user-demand/symbolizer_<arch>.tar.gz` (x86_64/i386/armel — no aarch64 build)
+   and must be extracted to /usr/bin on the device (root + writable root FS; this
+   procedure is not yet verified on a real device).
    Validation failures (`SANITIZER_VALIDATION_FAILED`) are the fix: follow the message
    (native-only, Debug-only, compiler/platform rule), fix the YAML, re-run.
 2. **User reproduces** — tell the user to exercise the app while it is instrumented. The app

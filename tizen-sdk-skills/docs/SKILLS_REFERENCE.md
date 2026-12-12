@@ -1577,8 +1577,9 @@ node <plugin>/lib/cli/sanitizer-cli.js analyze --report <projectDir>/reportASAN.
 
 **결과 검토:** `report_generated: false`는 오류가 없다는 뜻(실패 아님). 시스템 프레임
 (`/lib/libc.so.6+0x1df54`)은 맥락이고 사용자 코드 위치가 수정 지점입니다. `llvm-symbolizer was
-not found on device` 경고는 `tizen-sanitizer` 온디맨드 패키지가 없어 리포트가 심볼 없이
-도착한다는 뜻입니다.
+not found on device` 경고는 디바이스에 llvm-symbolizer가 없어 리포트가 심볼 없이 도착한다는
+뜻입니다. 이 바이너리는 SDK의 `tools/user-demand/symbolizer_<arch>.tar.gz` (x86_64/i386/armel,
+aarch64용 없음)에 들어 있습니다.
 
 **의존성:** `tizen-build-project` (같은 빌드 파이프라인), `tizen-install-app` (같은 설치 파이프라인), `tizen-device-manager` (디바이스 목록), `tizen-dlog-analyzer` (실시간 문제 보고는 이쪽)
 

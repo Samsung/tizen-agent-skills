@@ -145,8 +145,10 @@ Failure handling — every error carries a stable code:
 | `SANITIZER_BUILD_*` / build failure | compiler error under sanitizer flags | fix the C/C++ code; the sanitizer build log carries the diagnostics |
 
 Warnings to surface: `llvm-symbolizer was not found on device …` — the report arrives
-unsymbolized unless the `tizen-sanitizer` on-demand package (which ships llvm-symbolizer)
-is installed on the device.
+unsymbolized unless llvm-symbolizer is installed on the device. The binary ships in the
+SDK's `tools/user-demand/symbolizer_<arch>.tar.gz` (x86_64/i386/armel — no aarch64 build)
+and must be extracted to /usr/bin on the device (root + writable root FS; this procedure
+is not yet verified on a real device).
 
 Troubleshooting: if a `start` run died mid-build, the next `start` auto-recovers and
 warns. The recovery marker lives in `~/.tizen-sdk-skills/sanitizer/` (never in the

@@ -41,9 +41,12 @@ compiler: gcc
 ```
 
 > 💡 **Readable stack traces.** For `file:line` locations in the report, the device needs
-> `llvm-symbolizer`, which comes with the `tizen-sanitizer` on-demand package. The plugin does
-> not install this package. Without it the check still works, but the report shows addresses
-> instead of source lines, and the result carries a warning that says so.
+> `llvm-symbolizer`, which ships in the SDK's `tools/user-demand/symbolizer_<arch>.tar.gz`
+> (x86_64, i386 or armel — no aarch64 build). The plugin does not install it: extract the
+> binary to /usr/bin on the device (requires root via `sdb root on` and a writable root
+> filesystem — this procedure is not yet verified on a real device). Without it the check
+> still works, but the report shows addresses instead of source lines, and the result
+> carries a warning that says so.
 
 ---
 
@@ -191,8 +194,10 @@ Run them one at a time. Start with ASan if you are not sure.
 | `SANITIZER_EXECUTION_ERROR`        | An unexpected error stopped the run                                                                                                               | Read the message in the result. If it is not clear, report it as an issue with the result attached                             |
 
 **The report shows addresses instead of file names.** The device has no `llvm-symbolizer`.
-The plugin does not install it. If the `tizen-sanitizer` on-demand package is available for
-your device, install it and run the check again.
+The plugin does not install it. Extract the binary from the SDK's
+`tools/user-demand/symbolizer_<arch>.tar.gz` (x86_64, i386 or armel — no aarch64 build)
+to /usr/bin on the device (requires root and a writable root filesystem; unverified on a
+real device) and run the check again.
 
 **I moved or renamed the project folder between runs.** The recovery file for the old
 location is no longer used. It is kept under `~/.tizen-sdk-skills/sanitizer/` and is safe to
