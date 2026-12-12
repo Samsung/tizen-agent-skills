@@ -206,7 +206,7 @@ $pkglistUrl = "$PkgRepo/pkg_list_$PkgOs"
 Write-Info "Downloading package list: $pkglistUrl"
 try {
     $progressPreference = 'SilentlyContinue'
-    Invoke-WebRequest -Uri $pkglistUrl -OutFile $pkglist -UseBasicParsing
+    Invoke-WebRequest -Uri $pkglistUrl -OutFile $pkglist -UseBasicParsing -TimeoutSec 180
 } catch {
     Write-Err "Failed to download pkg_list: $_"
     Remove-Item -Recurse -Force $workdir -ErrorAction SilentlyContinue
@@ -482,7 +482,7 @@ if ($IncludeIotHeaded) {
     $extensionInfoOk = $false
     try {
         $progressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri $extensionInfoUrl -OutFile $extensionInfoFile -UseBasicParsing
+        Invoke-WebRequest -Uri $extensionInfoUrl -OutFile $extensionInfoFile -UseBasicParsing -TimeoutSec 180
         $extensionInfoOk = $true
     } catch {
         # Compare with trailing slashes stripped so an "official/" entry in
@@ -498,7 +498,7 @@ if ($IncludeIotHeaded) {
             Write-Info "Falling back to official repo for extension info: $extensionInfoUrl"
             try {
                 $progressPreference = 'SilentlyContinue'
-                Invoke-WebRequest -Uri $extensionInfoUrl -OutFile $extensionInfoFile -UseBasicParsing
+                Invoke-WebRequest -Uri $extensionInfoUrl -OutFile $extensionInfoFile -UseBasicParsing -TimeoutSec 180
                 $extensionInfoOk = $true
             } catch {
                 Write-Err "Failed to download extension_info.xml from official repo (${extensionInfoUrl}): $($_.Exception.Message)"
@@ -553,7 +553,7 @@ if ($IncludeIotHeaded) {
                 $iotPkgListDownloadFailed = $false
                 try {
                     $progressPreference = 'SilentlyContinue'
-                    Invoke-WebRequest -Uri $iotPkgListUrl -OutFile $iotPkgList -UseBasicParsing
+                    Invoke-WebRequest -Uri $iotPkgListUrl -OutFile $iotPkgList -UseBasicParsing -TimeoutSec 180
                 } catch {
                     # Try 32-bit if 64-bit fails
                     if ($PkgOs -eq "windows-64" -or $PkgOs -eq "ubuntu-64" -or $PkgOs -eq "macos-64") {
@@ -562,7 +562,7 @@ if ($IncludeIotHeaded) {
                         Write-Warn "64-bit pkg_list not found, trying 32-bit: $iotPkgListUrl"
                         try {
                             $progressPreference = 'SilentlyContinue'
-                            Invoke-WebRequest -Uri $iotPkgListUrl -OutFile $iotPkgList -UseBasicParsing
+                            Invoke-WebRequest -Uri $iotPkgListUrl -OutFile $iotPkgList -UseBasicParsing -TimeoutSec 180
                         } catch {
                             Write-Err "Failed to download IOT-Headed pkg_list (32-bit also failed): $_"
                             $iotPkgListDownloadFailed = $true

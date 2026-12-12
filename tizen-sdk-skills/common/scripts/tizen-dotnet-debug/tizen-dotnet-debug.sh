@@ -411,7 +411,6 @@ LAUNCH_OUTPUT="$("$SDB" -s "$SERIAL" shell "app_launcher -s $LAUNCH_APP_ID" 2>&1
 if [ -n "$LAUNCH_OUTPUT" ]; then
   printf '%s\n' "$LAUNCH_OUTPUT" | sed 's/^/  app_launcher: /' >&2
 fi
-sleep 2
 APP_PID="$(wait_for_pid "$LAUNCH_APP_ID" || true)"
 if [ -z "$APP_PID" ]; then
   log_error "Could not find PID for $LAUNCH_APP_ID after ${TIMEOUT}s"

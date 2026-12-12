@@ -367,7 +367,6 @@ if [ "$LAUNCH_MODE" = true ]; then
 else
   log_step "3/6 Launching app and resolving PID (attach mode)..."
   "$SDB" -s "$SERIAL" shell "app_launcher -s $APP_ID" 2>/dev/null || log_info "app_launcher may have failed (app might still be starting)"
-  sleep 2
   APP_PID="$(wait_for_pid || true)"
   if [ -z "$APP_PID" ]; then
     log_error "Could not find PID for $APP_ID after ${TIMEOUT}s"

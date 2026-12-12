@@ -270,10 +270,12 @@ exit 0
 
   // One `tz list templates` per run: list mode used to start up to seven of
   // them, which overran the 30 s list-templates TC timeout on Windows. The
-  // first run syncs the custom templates into the SDK and lists again; a run
-  // against the synced SDK lists once, pinned profile or not.
-  {
+  // custom templates are synced for the profile guessed from platforms/
+  // before the listing, so the first run (the sync copies templates) lists
+  // once too. Only a guess the listing contradicts costs a second listing.
+  const listingFixture = (platform) => {
     const fx = makeFixture();
+    fs.mkdirSync(path.join(fx.sdk, "platforms", platform), { recursive: true });
     const log = path.join(fx.root, "tz-calls.log");
     const listRun = (extraEnv = {}) => {
       fs.writeFileSync(log, "");
@@ -296,13 +298,17 @@ exit 0
         .filter((l) => l === "list templates").length;
       return { code: r.status, stdout: r.stdout || "", calls };
     };
+    return { fx, listRun };
+  };
+  {
+    const { fx, listRun } = listingFixture("tizen-10.0");
     const fresh = listRun();
     const synced = listRun();
     const pinned = listRun({ TIZEN_TZ_PROFILE: "tizen-10.0" });
     fs.rmSync(fx.root, { recursive: true, force: true });
     check(
-      "first run (sync copies templates) lists tz twice: before and after the sync",
-      fresh.code === 0 && fresh.calls === 2,
+      "first run (sync copies templates): one `tz list templates`",
+      fresh.code === 0 && fresh.calls === 1,
       `exit ${fresh.code}, ${fresh.calls} tz list templates call(s)`,
     );
     check(
@@ -320,6 +326,22 @@ exit 0
       synced.stdout === fresh.stdout &&
         /^native:\n {2}BasicUI/m.test(synced.stdout),
       `--- fresh\n${fresh.stdout}--- synced\n${synced.stdout}`.slice(-900),
+    );
+  }
+  {
+    // platforms/ guesses tizen-11.0, but tz lists tizen-10.0: sync again for
+    // tizen-10.0 and list again, so its custom templates still show up.
+    const { fx, listRun } = listingFixture("tizen-11.0");
+    const wrongGuess = listRun();
+    fs.rmSync(fx.root, { recursive: true, force: true });
+    check(
+      "platforms/ guess the listing contradicts: re-sync and list a second time",
+      wrongGuess.code === 0 &&
+        wrongGuess.calls === 2 &&
+        /^native:\n {2}BasicUI/m.test(wrongGuess.stdout),
+      `exit ${wrongGuess.code}, ${wrongGuess.calls} call(s)\n${wrongGuess.stdout}`.slice(
+        -900,
+      ),
     );
   }
 

@@ -57,9 +57,11 @@ STRICT_PROFILE=false
 # type, TV profile, TV list, PROFILES= line; five in the .ps1, which listed all
 # types at once), so list-templates overran the 30 s
 # test-case timeout. main() fills the cache in the main shell, so the $(...)
-# subshells that read it inherit it: before detect_tz_profile (unless the
-# profile is pinned), and again after sync_custom_templates only when the sync
-# added a template (SYNC_CHANGED_LISTING). An up-to-date SDK is listed once.
+# subshells that read it inherit it. main() syncs the custom templates first,
+# for the profile guessed from platforms/, and lists after the sync, so a
+# fresh sync and an up-to-date SDK are both listed once. Only when the listing
+# names a different profile than the guess does it sync for that profile and,
+# if the sync added a template (SYNC_CHANGED_LISTING), list a second time.
 # 1:1 with Get-TzTemplateList in the .ps1.
 SYNC_CHANGED_LISTING=false
 TZ_LIST_LOADED=false
@@ -103,10 +105,16 @@ detect_tz_profile() {
     if [ -f "$TZ_TOOL" ]; then
         found=$(_tz_profile_sections | grep -E '^tizen-[0-9]+(\.[0-9]+)*$' | sort -V | tail -1 || true)
     fi
-    if [ -z "$found" ] && [ -d "$TIZEN_STUDIO_PATH/platforms" ]; then
-        found=$(ls -1 "$TIZEN_STUDIO_PATH/platforms" 2>/dev/null | grep -E '^tizen-[0-9]+(\.[0-9]+)*$' | sort -V | tail -1 || true)
+    if [ -z "$found" ]; then
+        found=$(_platform_dir_profile)
     fi
     echo "${found:-tizen-10.0}"
+}
+
+# Highest platforms/tizen-X.Y directory ('' when there is none).
+_platform_dir_profile() {
+    [ -d "$TIZEN_STUDIO_PATH/platforms" ] || return 0
+    ls -1 "$TIZEN_STUDIO_PATH/platforms" 2>/dev/null | grep -E '^tizen-[0-9]+(\.[0-9]+)*$' | sort -V | tail -1 || true
 }
 
 # Machine lines for the Node runner (list mode only): which profile was used and
@@ -858,19 +866,29 @@ main() {
         exit 1
     fi
 
-    # Fill the tz listing cache here, in the main shell: detect_tz_profile runs
-    # in $(...) and could not keep what it listed. A pinned profile needs no list.
-    if [ -z "$TZ_PROFILE" ]; then load_tz_list; fi
+    # Sync the plugin's custom templates into the SDK here in the main shell:
+    # get_templates_for_type is always called through $(...), and a subshell
+    # cannot hand SYNC_FAILURE_REASON back to report_empty_type. The sync needs
+    # a profile, and detecting it from `tz list templates` would mean listing
+    # before the sync and again after it. So sync first for the pinned profile
+    # or the highest platforms/tizen-X.Y, then fill the listing cache once.
+    local pinned_profile="$TZ_PROFILE" synced_profile=""
+    [ -n "$TZ_PROFILE" ] || TZ_PROFILE="$(_platform_dir_profile)"
+    if [ -n "$TZ_PROFILE" ]; then
+        sync_custom_templates
+        synced_profile="$TZ_PROFILE"
+    fi
+    load_tz_list
+    TZ_PROFILE="$pinned_profile"
     TZ_PROFILE="$(detect_tz_profile)"
     echo "[INFO] Using profile: $TZ_PROFILE" >&2
-
-    # Sync the plugin's custom templates into the SDK ONCE, here in the main
-    # shell. get_templates_for_type is always called through $(...), and a
-    # subshell cannot hand SYNC_FAILURE_REASON back to report_empty_type.
-    sync_custom_templates
-    # List (again) only when nothing is cached yet or the sync changed the list.
-    if [ "$TZ_LIST_LOADED" != true ] || [ "$SYNC_CHANGED_LISTING" = true ]; then
-        load_tz_list
+    # The listing named another profile than the guess: sync for that one, and
+    # list again only if the sync changed what tz lists.
+    if [ "$TZ_PROFILE" != "$synced_profile" ]; then
+        SYNC_CHANGED_LISTING=false
+        SYNC_FAILURE_REASON=""
+        sync_custom_templates
+        if [ "$SYNC_CHANGED_LISTING" = true ]; then load_tz_list; fi
     fi
 
     # Validate --name early: the name is later spliced into sed replacements

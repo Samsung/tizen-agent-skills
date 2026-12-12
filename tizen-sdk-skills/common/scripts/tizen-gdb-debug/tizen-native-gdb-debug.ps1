@@ -332,7 +332,6 @@ if ($Launch) {
 } else {
     Write-Step "3/6 Launching app and resolving PID (attach mode)..."
     & $Sdb -s $Serial shell "app_launcher -s $App" 2>$null | Out-Null
-    Start-Sleep -Seconds 2
     $AppPid = Wait-AppPid ([System.IO.Path]::GetFileName($BinaryAbs))
     if (-not $AppPid) {
         Write-Err "Could not find PID for $App after ${Timeout}s"

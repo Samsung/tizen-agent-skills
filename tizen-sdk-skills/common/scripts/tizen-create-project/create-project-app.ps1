@@ -74,9 +74,12 @@ $TZ_PROFILE = if ($TzProfile) { $TzProfile } elseif ($env:TIZEN_TZ_PROFILE) { $e
 # seconds, and list mode used to start five of them here (profile, discovery,
 # TV profile, TV table, PROFILES= line; up to seven in the .sh, which listed
 # once per type), so list-templates took about 50 s on
-# Windows and overran the 30 s test-case timeout. Discover-Templates clears the
-# cache when Sync-CustomTemplates added a template (SYNC_CHANGED_LISTING), so an
-# up-to-date SDK is listed once per run and a fresh sync twice.
+# Windows and overran the 30 s test-case timeout. The main block syncs the
+# custom templates first, for the profile guessed from platforms\, and lists
+# after the sync, so a fresh sync and an up-to-date SDK are both listed once.
+# Only when the listing names a different profile than the guess does it sync
+# for that profile and, if the sync added a template (SYNC_CHANGED_LISTING),
+# list a second time.
 # 1:1 with load_tz_list / tz_list_templates in the .sh.
 $script:TzListCache = $null
 $script:SYNC_CHANGED_LISTING = $false
@@ -114,16 +117,29 @@ function Detect-TzProfile {
         $found = @(Get-TzProfileSections | Where-Object { $_ -match '^tizen-\d+(\.\d+)*$' }) |
             Sort-Object { [version]($_ -replace '^tizen-', '') } | Select-Object -Last 1
     }
-    if (-not $found) {
-        $platformsDir = Join-Path $TIZEN_STUDIO_PATH 'platforms'
-        if (Test-Path $platformsDir) {
-            $found = @(Get-ChildItem $platformsDir -Directory -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -match '^tizen-\d+(\.\d+)*$' } | Select-Object -ExpandProperty Name) |
-                Sort-Object { [version]($_ -replace '^tizen-', '') } | Select-Object -Last 1
-        }
-    }
+    if (-not $found) { $found = Get-PlatformDirProfile }
     if ($found) { return $found }
     return 'tizen-10.0'
+}
+
+# Highest platforms\tizen-X.Y directory ($null when there is none).
+function Get-PlatformDirProfile {
+    $platformsDir = Join-Path $TIZEN_STUDIO_PATH 'platforms'
+    if (-not (Test-Path $platformsDir)) { return $null }
+    return @(Get-ChildItem $platformsDir -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^tizen-\d+(\.\d+)*$' } | Select-Object -ExpandProperty Name) |
+        Sort-Object { [version]($_ -replace '^tizen-', '') } | Select-Object -Last 1
+}
+
+# Sync custom templates from the plugin. This writes into the SDK dir, which a
+# sandboxed shell (Codex workspace-write) may deny; a failed sync must never
+# turn a read-only "list templates" into an error.
+function Invoke-TemplateSync {
+    try {
+        Sync-CustomTemplates
+    } catch {
+        Write-Host "[WARN] Custom template sync skipped: $_"
+    }
 }
 
 # Machine lines for the Node runner (list mode only): which profile was used and
@@ -466,17 +482,7 @@ function Discover-Templates {
     # `tz new -p $TZ_PROFILE` cannot actually create.
     $templates = @{ native = @(); dotnet = @(); webapp = @(); rpk = @(); platform_samples = @() }
 
-    # Sync custom templates from plugin before listing. This writes into the SDK
-    # dir, which a sandboxed shell (Codex workspace-write) may deny; a failed
-    # sync must never turn a read-only "list templates" into an error.
-    try {
-        Sync-CustomTemplates
-    } catch {
-        Write-Host "[WARN] Custom template sync skipped: $_"
-    }
-    # A sync that copied a template or registered one in templates.yaml changed
-    # what tz lists: list again, once. An up-to-date SDK keeps the cached list.
-    if ($script:SYNC_CHANGED_LISTING) { $script:TzListCache = $null }
+    # The main block has already synced the custom templates (Invoke-TemplateSync).
 
     # Capture both stdout and stderr so we can detect 'tz list templates' failures.
     # The previous version used 2>$null which silently swallowed errors, causing
@@ -860,8 +866,27 @@ try {
         exit 1
     }
 
+    # Sync before the one `tz list templates`: detecting the profile from the
+    # listing would mean listing before the sync and again after it. So sync for
+    # the pinned profile or the highest platforms\tizen-X.Y, then list.
+    $pinnedProfile = $TZ_PROFILE
+    if (-not $TZ_PROFILE) { $TZ_PROFILE = Get-PlatformDirProfile }
+    $syncedProfile = $null
+    if ($TZ_PROFILE) {
+        Invoke-TemplateSync
+        $syncedProfile = $TZ_PROFILE
+    }
+    $TZ_PROFILE = $pinnedProfile
     $TZ_PROFILE = Detect-TzProfile
     [Console]::Error.WriteLine("[INFO] Using profile: $TZ_PROFILE")
+    # The listing named another profile than the guess: sync for that one, and
+    # list again only if the sync changed what tz lists.
+    if ($TZ_PROFILE -ne $syncedProfile) {
+        $script:SYNC_CHANGED_LISTING = $false
+        $script:SYNC_FAILURE_REASON = ''
+        Invoke-TemplateSync
+        if ($script:SYNC_CHANGED_LISTING) { $script:TzListCache = $null }
+    }
 
     $templates = Discover-Templates
 

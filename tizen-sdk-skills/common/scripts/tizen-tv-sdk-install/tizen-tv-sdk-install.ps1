@@ -207,7 +207,7 @@ $pkglistUrl = "$PkgRepo/pkg_list_$PkgOs"
 Write-Info "Downloading package list: $pkglistUrl"
 try {
     $progressPreference = 'SilentlyContinue'
-    Invoke-WebRequest -Uri $pkglistUrl -OutFile $pkglist -UseBasicParsing
+    Invoke-WebRequest -Uri $pkglistUrl -OutFile $pkglist -UseBasicParsing -TimeoutSec 180
 } catch {
     Write-Err "Failed to download pkg_list: $_"
     Remove-Item -Recurse -Force $workdir -ErrorAction SilentlyContinue
