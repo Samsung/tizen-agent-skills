@@ -40,8 +40,8 @@
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": true,
-      "description": "Only files bundled in the extension are installed into ~/.claude and ~/.cline; nothing is read from or executed out of the workspace."
+      "supported": "limited",
+      "description": "Installing skills only copies files bundled in the extension into ~/.claude, ~/.cline and ~/.codex. The Tizen SDK palette commands build and run code from the workspace, so they run only in a trusted workspace."
     },
     "virtualWorkspaces": {
       "supported": true,
@@ -83,6 +83,34 @@
       {
         "command": "tizenAiExtension.showLog",
         "title": "Tizen AI: Show Log"
+      },
+      {
+        "command": "tizenAiExtension.cli.run",
+        "title": "Tizen SDK: Run Command..."
+      },
+      {
+        "command": "tizenAiExtension.cli.buildProject",
+        "title": "Tizen SDK: Build Project"
+      },
+      {
+        "command": "tizenAiExtension.cli.installApp",
+        "title": "Tizen SDK: Install App"
+      },
+      {
+        "command": "tizenAiExtension.cli.listDevices",
+        "title": "Tizen SDK: List Devices"
+      },
+      {
+        "command": "tizenAiExtension.cli.launchEmulator",
+        "title": "Tizen SDK: Launch Emulator"
+      },
+      {
+        "command": "tizenAiExtension.cli.listTemplates",
+        "title": "Tizen SDK: List Templates"
+      },
+      {
+        "command": "tizenAiExtension.cli.createProject",
+        "title": "Tizen SDK: Create Project"
       }
     ],
     "configuration": {

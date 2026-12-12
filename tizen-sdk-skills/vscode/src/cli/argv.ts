@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Samsung Electronics Co., Ltd.
+
+// src/cli/argv.ts — vscode-free helpers for the palette commands: the CLI
+// schema types, argv building and envelope summaries. Unit-tested in
+// test/pure.test.ts.
+
+/** One option as `tizen-sdk --schema` describes it. */
+export interface OptionSchema {
+  type: string;
+  description: string;
+  required?: boolean;
+  default?: string | boolean;
+  enum?: string[];
+  sensitive?: boolean;
+}
+
+export interface CommandSchema {
+  description: string;
+  args: Record<string, OptionSchema>;
+}
+
+/** Value chosen for an option: a string, or true for a boolean flag. */
+export type OptionValues = Record<string, string | boolean>;
+
+/**
+ * argv for `tizen-sdk <command> ...`. A boolean option is passed as a bare
+ * flag only when true (the CLI rejects `--run false`); an empty string or a
+ * value equal to the option's default is left out.
+ */
+export function buildArgv(
+  command: string,
+  schema: CommandSchema,
+  values: OptionValues,
+): string[] {
+  const argv = [command];
+  for (const [flag, value] of Object.entries(values)) {
+    const opt = schema.args[flag];
+    if (!opt) throw new Error(`Unknown option ${flag} for ${command}`);
+    if (opt.type === "boolean") {
+      if (value === true) argv.push(flag);
+      continue;
+    }
+    if (typeof value !== "string" || value === "") continue;
+    if (!opt.required && value === String(opt.default ?? "")) continue;
+    argv.push(flag, value);
+  }
+  return argv;
+}
+
+/** Required options that have no value yet. */
+export function missingRequired(
+  schema: CommandSchema,
+  values: OptionValues,
+): string[] {
+  return Object.entries(schema.args)
+    .filter(([flag, opt]) => opt.required && !values[flag])
+    .map(([flag]) => flag);
+}
+
+const FILE_OPTIONS = new Set([
+  "--package",
+  "--zip-path",
+  "--wgt-path",
+  "--raw-image-path",
+  "--profiles-xml",
+  "--test-file",
+  "--file",
+]);
+const FOLDER_OPTIONS = new Set([
+  "--project",
+  "--parent-path",
+  "--sdk-path",
+  "--path",
+  "--custom-path",
+  "--file-sharing-path",
+]);
+
+/** Whether an option is picked with a file dialog, a folder dialog or typed. */
+export function pathKind(flag: string): "file" | "folder" | undefined {
+  if (FILE_OPTIONS.has(flag) || flag.endsWith("-file")) return "file";
+  if (FOLDER_OPTIONS.has(flag) || flag.endsWith("-dir")) return "folder";
+  return undefined;
+}
+
+/**
+ * Why a create-project --name would be refused, or undefined when it is fine.
+ * Tizen derives the 10-character package ID from its ASCII letters/digits.
+ * Mirrors validatePackageId() in common/lib/core/project.js, which the CLI
+ * applies; change both together.
+ */
+export function projectNameProblem(name: string): string | undefined {
+  if (!name.trim()) return "Enter an app name.";
+  if (/[\\/]/.test(name)) return "The name is a folder name, not a path.";
+  const count = (name.match(/[A-Za-z0-9]/g) || []).length;
+  return count >= 10
+    ? undefined
+    : `Needs at least 10 ASCII letters/digits (has ${count}), e.g. MyTizenWebApp.`;
+}
+
+interface EnvelopeError {
+  message?: string;
+  suggested_fix?: string | { description?: string; command?: string };
+}
+
+export interface Envelope {
+  status?: string;
+  result?: unknown;
+  warnings?: string[];
+  errors?: EnvelopeError[];
+}
+
+/** One-line notification text for an envelope. */
+export function summarizeEnvelope(command: string, env: Envelope): string {
+  if (env.status === "success") {
+    const msg = (env.result as { message?: unknown } | null)?.message;
+    const text =
+      typeof msg === "string" && msg
+        ? `${command}: ${msg}`
+        : `${command} succeeded.`;
+    const warning = env.warnings?.[0];
+    return warning ? `${text} Warning: ${warning}` : text;
+  }
+  const err = env.errors?.[0];
+  let text = `${command} failed: ${err?.message || "no error message"}`;
+  const fix = err?.suggested_fix;
+  const fixText =
+    typeof fix === "string" ? fix : fix?.description || fix?.command;
+  if (fixText) text += ` — Fix: ${fixText}`;
+  return text;
+}

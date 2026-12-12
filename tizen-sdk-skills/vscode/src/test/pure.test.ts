@@ -44,6 +44,15 @@ import {
   writeManifest,
 } from "../install/manifest";
 
+import {
+  CommandSchema,
+  buildArgv,
+  missingRequired,
+  pathKind,
+  projectNameProblem,
+  summarizeEnvelope,
+} from "../cli/argv";
+
 let failures = 0;
 let passes = 0;
 
@@ -853,6 +862,121 @@ test("a manifest written by a pre-rename release is read, then superseded", () =
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+console.log("cli.argv");
+
+const BUILD: CommandSchema = {
+  description: "Build a project",
+  args: {
+    "--project": { type: "string", description: "Project", required: true },
+    "--build-type": {
+      type: "string",
+      description: "Build configuration",
+      default: "Debug",
+      enum: ["Debug", "Release", "Test"],
+    },
+    "--sign-profile": { type: "string", description: "Signing profile" },
+    "--clean": { type: "boolean", description: "Clean first" },
+  },
+};
+
+test("buildArgv passes every chosen build option", () => {
+  assert.deepStrictEqual(
+    buildArgv("build-project", BUILD, {
+      "--project": "/ws/My App",
+      "--build-type": "Release",
+      "--sign-profile": "dev",
+      "--clean": true,
+    }),
+    [
+      "build-project",
+      "--project",
+      "/ws/My App",
+      "--build-type",
+      "Release",
+      "--sign-profile",
+      "dev",
+      "--clean",
+    ],
+  );
+});
+
+test("buildArgv leaves out false booleans, empty strings and defaults", () => {
+  assert.deepStrictEqual(
+    buildArgv("build-project", BUILD, {
+      "--project": "/ws/app",
+      "--build-type": "Debug",
+      "--sign-profile": "",
+      "--clean": false,
+    }),
+    ["build-project", "--project", "/ws/app"],
+  );
+});
+
+test("buildArgv refuses an option the schema does not know", () => {
+  assert.throws(
+    () => buildArgv("build-project", BUILD, { "--nope": "x" }),
+    /Unknown option --nope/,
+  );
+});
+
+test("missingRequired lists required options without a value", () => {
+  assert.deepStrictEqual(missingRequired(BUILD, {}), ["--project"]);
+  assert.deepStrictEqual(missingRequired(BUILD, { "--project": "/ws" }), []);
+});
+
+test("pathKind picks file and folder dialogs", () => {
+  assert.strictEqual(pathKind("--package"), "file");
+  assert.strictEqual(pathKind("--password-file"), "file");
+  assert.strictEqual(pathKind("--project"), "folder");
+  assert.strictEqual(pathKind("--output-dir"), "folder");
+  assert.strictEqual(pathKind("--sign-profile"), undefined);
+});
+
+test("summarizeEnvelope reports success, failure and the suggested fix", () => {
+  assert.strictEqual(
+    summarizeEnvelope("tizen-sdk build-project", { status: "success" }),
+    "tizen-sdk build-project succeeded.",
+  );
+  assert.strictEqual(
+    summarizeEnvelope("x", {
+      status: "success",
+      result: { message: "App launched" },
+    }),
+    "x: App launched",
+  );
+  assert.strictEqual(
+    summarizeEnvelope("x", {
+      status: "failure",
+      errors: [
+        {
+          message: "SDK path is not configured",
+          suggested_fix: { description: "Run sdk-init" },
+        },
+      ],
+    }),
+    "x failed: SDK path is not configured — Fix: Run sdk-init",
+  );
+  assert.strictEqual(
+    summarizeEnvelope("x", { status: "failure", errors: [] }),
+    "x failed: no error message",
+  );
+  assert.strictEqual(
+    summarizeEnvelope("x", {
+      status: "success",
+      warnings: ["No device is connected."],
+    }),
+    "x succeeded. Warning: No device is connected.",
+  );
+});
+
+test("projectNameProblem applies the 10 letters/digits rule", () => {
+  assert.strictEqual(projectNameProblem("MyTizenWebApp"), undefined);
+  assert.strictEqual(projectNameProblem("my-tizen-app-1"), undefined);
+  assert.match(projectNameProblem("MyApp") ?? "", /has 5/);
+  assert.match(projectNameProblem("") ?? "", /Enter an app name/);
+  assert.match(projectNameProblem("ws/MyTizenWebApp") ?? "", /not a path/);
 });
 
 console.log("");

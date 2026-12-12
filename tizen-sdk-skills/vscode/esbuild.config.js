@@ -73,7 +73,34 @@ function bundle(entry, outfile, extra = {}) {
   });
 }
 
+// The tizen-sdk CLI the palette commands run (src/cli/). It lands next to
+// assets/scripts, where plugin-cache.js looks for scripts/ (<__dirname>).
+// The extension is public, so the internal-only command groups
+// (tizen-cli/src/command-specs/internal) are always left out.
+const tizenCliDir = path.resolve(__dirname, "..", "tizen-cli");
+const leaveOutInternal = {
+  name: "leave-out-internal",
+  setup(build) {
+    build.onResolve({ filter: /^\.\/internal(\/|$)/ }, (args) => ({
+      path: args.path,
+      external: true,
+    }));
+  },
+};
+
 Promise.all([
+  esbuild.build({
+    entryPoints: [path.join(tizenCliDir, "src", "index.ts")],
+    outfile: path.join(assetsDir, "tizen-sdk.js"),
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    minify: true,
+    target: "node18",
+    logLevel: "info",
+    resolveExtensions: [".ts", ".tsx", ".js", ".jsx", ".json", ".node"],
+    plugins: [leaveOutInternal],
+  }),
   bundle("extension.ts", "extension.js"),
   bundle("uninstall.ts", "uninstall.js"),
   // Unit tests for the vscode-free install logic. Excluded from the VSIX via
@@ -117,6 +144,14 @@ Promise.all([
         console.log(`✅ Copied common/${sub}/ → assets/${sub}/`);
       }
     }
+
+    // tizen-cli/bin/tizen-sdk.js → assets/bin/ (it finds ../tizen-sdk.js)
+    fs.mkdirSync(path.join(assetsDir, "bin"), { recursive: true });
+    fs.copyFileSync(
+      path.join(tizenCliDir, "bin", "tizen-sdk.js"),
+      path.join(assetsDir, "bin", "tizen-sdk.js"),
+    );
+    console.log("✅ Copied tizen-cli/bin/tizen-sdk.js → assets/bin/");
 
     // cline/hooks/{PreToolUse,tizen-sdk-skills-guard.md} → assets/cline-hooks/
     if (fs.existsSync(clineHooksDir)) {

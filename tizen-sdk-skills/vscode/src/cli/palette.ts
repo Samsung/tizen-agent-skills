@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Samsung Electronics Co., Ltd.
+
+// src/cli/palette.ts — Command Palette entries that run the tizen-sdk CLI.
+// Every option comes from `tizen-sdk --schema`, so a new CLI option shows up
+// here without a change to the extension.
+import * as vscode from "vscode";
+import * as fs from "fs";
+import * as path from "path";
+import {
+  CommandSchema,
+  OptionSchema,
+  OptionValues,
+  buildArgv,
+  missingRequired,
+  pathKind,
+  projectNameProblem,
+  summarizeEnvelope,
+} from "./argv";
+import { cliOutput, loadSchema, runCli } from "./run";
+
+interface Shortcut {
+  id: string;
+  command: string;
+  /** Fills option values before the prompts; undefined cancels. */
+  presets?: () => Promise<OptionValues | undefined>;
+  askOptional?: boolean;
+  /** Open the output channel on success: the result is a list to read. */
+  showResult?: boolean;
+}
+
+const SHORTCUTS: readonly Shortcut[] = [
+  {
+    id: "tizenAiExtension.cli.buildProject",
+    command: "build-project",
+    presets: async () => {
+      const project = await pickWorkspaceFolder();
+      return project ? { "--project": project } : undefined;
+    },
+  },
+  { id: "tizenAiExtension.cli.installApp", command: "install-app" },
+  {
+    id: "tizenAiExtension.cli.listDevices",
+    command: "device-manager",
+    presets: async () => ({ "--action": "list" }),
+    askOptional: false,
+    showResult: true,
+  },
+  { id: "tizenAiExtension.cli.launchEmulator", command: "launch-emulator" },
+  {
+    id: "tizenAiExtension.cli.listTemplates",
+    command: "list-templates",
+    showResult: true,
+  },
+  { id: "tizenAiExtension.cli.createProject", command: "create-project" },
+];
+
+export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
+  ctx.subscriptions.push(
+    vscode.commands.registerCommand("tizenAiExtension.cli.run", () =>
+      promptAndRun(ctx),
+    ),
+    ...SHORTCUTS.map((s) =>
+      vscode.commands.registerCommand(s.id, async () => {
+        const presets = s.presets ? await s.presets() : {};
+        if (presets) {
+          await promptAndRun(
+            ctx,
+            s.command,
+            presets,
+            s.askOptional,
+            s.showResult,
+          );
+        }
+      }),
+    ),
+  );
+}
+
+async function promptAndRun(
+  ctx: vscode.ExtensionContext,
+  name?: string,
+  presets: OptionValues = {},
+  askOptional = true,
+  showResult = false,
+): Promise<void> {
+  if (!vscode.workspace.isTrusted) {
+    vscode.window.showWarningMessage(
+      "Tizen SDK commands build and run code from this workspace. Trust the workspace first (Workspaces: Manage Workspace Trust).",
+    );
+    return;
+  }
+  let schema: Record<string, CommandSchema>;
+  try {
+    schema = await loadSchema(ctx);
+  } catch (e) {
+    vscode.window.showErrorMessage(
+      `Could not read the tizen-sdk command list: ${(e as Error).message}`,
+    );
+    return;
+  }
+
+  if (!name) {
+    const picked = await vscode.window.showQuickPick(
+      Object.entries(schema).map(([label, spec]) => ({
+        label,
+        detail: spec.description,
+      })),
+      { placeHolder: "tizen-sdk command to run", matchOnDetail: true },
+    );
+    if (!picked) return;
+    name = picked.label;
+  }
+  const spec = schema[name];
+  const values: OptionValues = { ...presets };
+
+  for (const flag of missingRequired(spec, values)) {
+    const value = await ask(ctx, name, flag, spec.args[flag], values);
+    if (value === undefined) return;
+    values[flag] = value;
+  }
+
+  // --prompt-* options read a password from a terminal, which the child
+  // process does not have; the masked input of the password option covers them.
+  const optional = Object.entries(spec.args).filter(
+    ([flag, opt]) =>
+      !opt.required && !(flag in values) && !flag.startsWith("--prompt-"),
+  );
+  if (askOptional && optional.length > 0) {
+    const picked = await vscode.window.showQuickPick(
+      optional.map(([flag, opt]) => ({
+        label: flag,
+        description:
+          opt.default !== undefined ? `default: ${opt.default}` : undefined,
+        detail: opt.description,
+      })),
+      {
+        canPickMany: true,
+        placeHolder: `More options for ${name} (Enter to run with defaults)`,
+      },
+    );
+    if (!picked) return;
+    for (const item of picked) {
+      const value = await ask(
+        ctx,
+        name,
+        item.label,
+        spec.args[item.label],
+        values,
+      );
+      if (value === undefined) return;
+      values[item.label] = value;
+    }
+  }
+
+  await execute(ctx, name, spec, values, showResult);
+}
+
+async function execute(
+  ctx: vscode.ExtensionContext,
+  name: string,
+  spec: CommandSchema,
+  values: OptionValues,
+  showResult: boolean,
+): Promise<void> {
+  const argv = buildArgv(name, spec, values);
+  const out = cliOutput();
+  const shown = argv.map((a, i) =>
+    i > 0 && spec.args[argv[i - 1]]?.sensitive ? "***" : a,
+  );
+  out.appendLine(`\n$ tizen-sdk ${shown.join(" ")}`);
+
+  const { envelope, cancelled } = await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: `tizen-sdk ${name}`,
+      cancellable: true,
+    },
+    (_progress, token) => runCli(ctx, argv, token),
+  );
+  out.appendLine(JSON.stringify(envelope, null, 2));
+
+  if (cancelled) {
+    vscode.window.showInformationMessage(`tizen-sdk ${name} was cancelled.`);
+    return;
+  }
+  if (showResult && envelope.status === "success") out.show(true);
+  const text = summarizeEnvelope(`tizen-sdk ${name}`, envelope);
+  const projectPath = (envelope.result as { project_path?: unknown } | null)
+    ?.project_path;
+  const openable = name === "create-project" && typeof projectPath === "string";
+  const buttons = openable ? ["Open Project", "Show Output"] : ["Show Output"];
+  const choice = await (envelope.status === "success"
+    ? vscode.window.showInformationMessage(text, ...buttons)
+    : vscode.window.showErrorMessage(text, "Show Output"));
+  if (choice === "Show Output") out.show(true);
+  if (choice === "Open Project" && openable) {
+    // Prefer the .code-workspace create-project writes next to the sources.
+    const ws = path.join(
+      projectPath,
+      `${path.basename(projectPath)}.code-workspace`,
+    );
+    await vscode.commands.executeCommand(
+      "vscode.openFolder",
+      vscode.Uri.file(fs.existsSync(ws) ? ws : projectPath),
+      { forceNewWindow: true },
+    );
+  }
+}
+
+/**
+ * Asks for one option. create-project's --template is picked from what
+ * `list-templates` returns for the chosen --type, and its --name is checked
+ * against the CLI's 10-letters/digits rule; everything else is askOption().
+ */
+async function ask(
+  ctx: vscode.ExtensionContext,
+  command: string,
+  flag: string,
+  opt: OptionSchema,
+  values: OptionValues,
+): Promise<string | boolean | undefined> {
+  const type = values["--type"];
+  if (command === "create-project" && flag === "--template" && type) {
+    return pickTemplate(ctx, String(type), opt);
+  }
+  if (command === "create-project" && flag === "--name") {
+    return vscode.window.showInputBox({
+      title: `${flag} — ${opt.description}`,
+      ignoreFocusOut: true,
+      validateInput: (v) => projectNameProblem(v),
+    });
+  }
+  return askOption(flag, opt);
+}
+
+async function pickTemplate(
+  ctx: vscode.ExtensionContext,
+  type: string,
+  opt: OptionSchema,
+): Promise<string | undefined> {
+  const { envelope } = await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: `Reading ${type} templates...`,
+    },
+    () => runCli(ctx, ["list-templates", "--type", type]),
+  );
+  const templates = (
+    envelope.result as { templates?: Record<string, unknown> } | null
+  )?.templates?.[type];
+  if (envelope.status !== "success" || !Array.isArray(templates)) {
+    cliOutput().appendLine(JSON.stringify(envelope, null, 2));
+    vscode.window.showErrorMessage(
+      summarizeEnvelope(`tizen-sdk list-templates --type ${type}`, envelope),
+    );
+    return undefined;
+  }
+  return vscode.window.showQuickPick(templates.map(String), {
+    title: `--template — ${opt.description}`,
+  });
+}
+
+async function askOption(
+  flag: string,
+  opt: OptionSchema,
+): Promise<string | boolean | undefined> {
+  const title = `${flag} — ${opt.description}`;
+  if (opt.type === "boolean") {
+    const picked = await vscode.window.showQuickPick(["Yes", "No"], {
+      title,
+    });
+    return picked === undefined ? undefined : picked === "Yes";
+  }
+  if (opt.enum) {
+    const def = opt.default !== undefined ? String(opt.default) : undefined;
+    const items = def ? [def, ...opt.enum.filter((e) => e !== def)] : opt.enum;
+    return vscode.window
+      .showQuickPick(
+        items.map((label) => ({
+          label,
+          description: label === def ? "default" : undefined,
+        })),
+        { title },
+      )
+      .then((p) => p?.label);
+  }
+  const kind = pathKind(flag);
+  if (kind) {
+    const uris = await vscode.window.showOpenDialog({
+      title,
+      canSelectFiles: kind === "file",
+      canSelectFolders: kind === "folder",
+      canSelectMany: false,
+      defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri,
+    });
+    return uris?.[0]?.fsPath;
+  }
+  return vscode.window.showInputBox({
+    title,
+    value: opt.default !== undefined ? String(opt.default) : undefined,
+    password: opt.sensitive === true,
+    ignoreFocusOut: true,
+  });
+}
+
+async function pickWorkspaceFolder(): Promise<string | undefined> {
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  if (folders.length === 1) return folders[0].uri.fsPath;
+  if (folders.length > 1) {
+    const picked = await vscode.window.showWorkspaceFolderPick({
+      placeHolder: "Project to build",
+    });
+    return picked?.uri.fsPath;
+  }
+  const uris = await vscode.window.showOpenDialog({
+    title: "Project to build",
+    canSelectFolders: true,
+    canSelectFiles: false,
+  });
+  return uris?.[0]?.fsPath;
+}
