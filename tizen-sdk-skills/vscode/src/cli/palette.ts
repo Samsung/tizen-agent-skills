@@ -12,8 +12,10 @@ import {
   OptionSchema,
   OptionValues,
   buildArgv,
+  installedPlatforms,
   missingRequired,
   pathKind,
+  platformVersionProblem,
   projectNameProblem,
   summarizeEnvelope,
 } from "./argv";
@@ -53,6 +55,7 @@ const SHORTCUTS: readonly Shortcut[] = [
     showResult: true,
   },
   { id: "tizenAiExtension.cli.createProject", command: "create-project" },
+  { id: "tizenAiExtension.cli.installSdk", command: "sdk-install" },
 ];
 
 export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
@@ -222,7 +225,18 @@ async function ask(
 ): Promise<string | boolean | undefined> {
   const type = values["--type"];
   if (command === "create-project" && flag === "--template" && type) {
-    return pickTemplate(ctx, String(type), opt);
+    // Templates differ per platform, so the version comes first.
+    if (!("--platform-version" in values)) {
+      const version = await pickPlatformVersion(ctx);
+      if (version === undefined) return undefined;
+      if (version) values["--platform-version"] = version;
+    }
+    return pickTemplate(
+      ctx,
+      String(type),
+      opt,
+      values["--platform-version"] as string | undefined,
+    );
   }
   if (command === "create-project" && flag === "--name") {
     return vscode.window.showInputBox({
@@ -234,17 +248,79 @@ async function ask(
   return askOption(flag, opt);
 }
 
+const OTHER_VERSION = "Other version...";
+const NEWEST_ON_DISK = "Newest installed platform";
+
+/**
+ * Picks one of the installed platforms, newest first and marked as the
+ * recommended one. platform-list reads the install record, while
+ * create-project accepts any platform on disk (one Tizen Studio installed,
+ * for example), so "Other version..." lets the user type one the list does
+ * not show. When the list is empty — every platform came from Tizen Studio,
+ * say — "Newest installed platform" returns "" and create-project uses its
+ * own default, the newest platform on disk.
+ */
+async function pickPlatformVersion(
+  ctx: vscode.ExtensionContext,
+): Promise<string | undefined> {
+  const { envelope } = await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: "Reading installed Tizen platforms...",
+    },
+    () => runCli(ctx, ["platform-list"]),
+  );
+  const platforms =
+    envelope.status === "success" ? installedPlatforms(envelope.result) : [];
+  const listed =
+    platforms.length > 0
+      ? platforms.map((p, i) => ({
+          label: p.version,
+          description: i === 0 ? "newest installed (recommended)" : undefined,
+          detail: p.profiles.length
+            ? `profiles: ${p.profiles.join(", ")}`
+            : undefined,
+        }))
+      : [
+          {
+            label: NEWEST_ON_DISK,
+            description: "recommended",
+            detail:
+              "No recorded platform install; create-project uses the newest platform in the SDK",
+          },
+        ];
+  const picked = await vscode.window.showQuickPick(
+    listed.concat({
+      label: OTHER_VERSION,
+      description: undefined,
+      detail: "Type an installed X.Y version that is not listed",
+    }),
+    { title: "--platform-version — installed Tizen platform to use" },
+  );
+  if (picked?.label === NEWEST_ON_DISK) return "";
+  if (picked?.label !== OTHER_VERSION) return picked?.label;
+  const typed = await vscode.window.showInputBox({
+    title: "--platform-version — installed Tizen platform to use (X.Y)",
+    ignoreFocusOut: true,
+    validateInput: (v) => platformVersionProblem(v),
+  });
+  return typed?.trim();
+}
+
 async function pickTemplate(
   ctx: vscode.ExtensionContext,
   type: string,
   opt: OptionSchema,
+  platformVersion?: string,
 ): Promise<string | undefined> {
+  const args = ["list-templates", "--type", type];
+  if (platformVersion) args.push("--platform-version", platformVersion);
   const { envelope } = await vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.Notification,
       title: `Reading ${type} templates...`,
     },
-    () => runCli(ctx, ["list-templates", "--type", type]),
+    () => runCli(ctx, args),
   );
   const templates = (
     envelope.result as { templates?: Record<string, unknown> } | null

@@ -17,11 +17,14 @@
 
 - **VS Code: `tizen-sdk` CLI를 커맨드 팔레트에서 실행.** Tizen AI Extension에 `tizen-sdk` CLI를
   포함하고, 모든 명령을 고를 수 있는 **Tizen AI: Run SDK Command...**와 **Build Project**, **Install
-  App**, **List Devices**, **Launch Emulator**, **List Templates**, **Create Project**를
-  추가했습니다. Create Project는 선택한 타입의 `list-templates` 결과에서 템플릿을 고르고, 완료되면
+  App**, **List Devices**, **Launch Emulator**, **List Templates**, **Create Project**, **Install SDK**를
+  추가했습니다. Create Project는 설치된 플랫폼 버전을 최신순으로 보여 주고 가장 최신 버전을 추천하며,
+  선택한 타입과 버전의 `list-templates` 결과에서 템플릿을 고르고, 완료되면
   **Open Project**를 제공합니다. 옵션은 모두 `tizen-sdk --schema`에서 읽어 오므로 빌드 옵션(`--build-type`, `--arch`, `--sign-profile`,
   `--clean`)도 전부 고를 수 있습니다. 명령은 VS Code 내장 Node로 별도 프로세스에서 실행되며,
-  취소 가능한 진행 알림을 띄우고 로그는 **Tizen AI: SDK** 출력 채널에 남깁니다. 신뢰한
+  취소 가능한 진행 알림을 띄우고 로그는 **Tizen AI: SDK** 출력 채널에 남깁니다. `sdk-install`,
+  `platform-install` 같은 설치 명령은 설치 스크립트를 `suggested_fix`로 돌려주지 않고
+  직접 실행합니다(`TIZEN_SDK_INLINE_INSTALLER=1`). 신뢰한
   워크스페이스에서만 실행됩니다 (`vscode/README.md`).
 
 - **`tizen-sanitizer`(ASan/LSan) 사용자 가이드.** 실제 디바이스에서 네이티브 앱의 메모리
@@ -31,6 +34,13 @@
   `SANITIZER_*` 오류 코드와 해결 방법을 담았습니다. README 워크스루, 문서 색인, 스킬
   레퍼런스에서 링크합니다 (`docs/debug/scenario-sanitizer-walkthrough.en.md`,
   `docs/debug/scenario-sanitizer-walkthrough.md`).
+
+### 변경
+
+- **VS Code: 설치 명령 이름에 관리 대상을 밝힙니다.** Tizen AI Extension의 설치 명령 이름을
+  커맨드 팔레트와 Tizen AI 사이드바에서 **Install / Re-sync Skills**, **Show Skill Install
+  Status**, **Remove Installed Skills**, **Show Skill Install Log**로 바꿨습니다. 명령 ID는
+  그대로입니다 (`vscode/README.md`).
 
 ### 수정
 

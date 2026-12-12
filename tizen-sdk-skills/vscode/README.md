@@ -26,10 +26,10 @@ Installing this extension produces **exactly the same on-disk layout** as runnin
 
 | Command | Description |
 |---|---|
-| **Tizen AI: Install / Re-sync** | Manually re-run the installation (idempotent) |
-| **Tizen AI: Show Install Status** | Validate installed files against bundled assets |
-| **Tizen AI: Remove Installed Files** | Remove the files this extension installed (see *Clean uninstall* below) |
-| **Tizen AI: Show Log** | Open the OutputChannel with install/validation logs |
+| **Tizen AI: Install / Re-sync Skills** | Manually re-run the installation (idempotent) |
+| **Tizen AI: Show Skill Install Status** | Validate installed files against bundled assets |
+| **Tizen AI: Remove Installed Skills** | Remove the files this extension installed (see *Clean uninstall* below) |
+| **Tizen AI: Show Skill Install Log** | Open the OutputChannel with install/validation logs |
 
 ### Tizen SDK commands
 
@@ -48,14 +48,18 @@ file or folder dialog, and password options are masked.
 | **Tizen AI: List Devices** | `device-manager --action list` |
 | **Tizen AI: Launch Emulator** | `launch-emulator` |
 | **Tizen AI: List Templates** | `list-templates` |
-| **Tizen AI: Create Project** | `create-project`: pick the type, then a template from what `list-templates` returns for it, the parent folder and a name (checked for 10 letters/digits); offers **Open Project** when done |
+| **Tizen AI: Create Project** | `create-project`: pick the type, then an installed platform version (newest first, marked as recommended; **Other version...** takes one the list does not show; with no recorded platform install it offers **Newest installed platform**, the CLI's default), then a template from what `list-templates` returns for that type and version, the parent folder and a name (checked for 10 letters/digits); offers **Open Project** when done |
+| **Tizen AI: Install SDK** | `sdk-install`: installs the Tizen SDK (10-15 minutes); More options offers `--tizen-version`, `--path`, `--force` and `--repo-url` |
 
 Progress shows in a notification with a **Cancel** button, which stops the
 CLI and every script, `tz` and download it started. The CLI's log goes
 to the **Tizen AI: SDK** output channel together with the full JSON result; the
 notification shows the result message and the first warning, or the error and
 its suggested fix. **List Devices** and **List Templates** open the output
-channel so the list is visible. The `--prompt-*` options of
+channel so the list is visible. Installer commands (`sdk-install`,
+`platform-install`, `tv-sdk-install`, `update-package` and the others) run the
+installer themselves and report the installed result; an installer may run
+for up to an hour (`TIZEN_TOOL_TIMEOUT`, unless you set it yourself). The `--prompt-*` options of
 `certificate-manager` need a terminal and are not offered; the password
 options use masked input instead.
 These commands build and run workspace code, so they run only in a trusted
@@ -134,11 +138,11 @@ ls dist/assets/agents/*.md | wc -l   # 21
 
 - **No host detected**: If none of `~/.claude`, `~/.cline` or `~/.codex` exists, set `tizenAiExtension.targets` to `"claude"`, `"cline"`, `"codex"`, `"both"` or `"all"` to force installation.
 - **bash not found on Windows**: Claude Code and Codex CLI hooks require bash on PATH. Install Git Bash or WSL and add it to your PATH. Installation proceeds without hook enforcement if bash is missing.
-- **Codex hooks never fire**: Codex skips hooks it has not been told to trust — run `/hooks` once inside Codex after installing. If they stay inert, add `[features]` / `hooks = true` to `~/.codex/config.toml`. If `~/.codex/hooks.json` already existed and was not ours, the extension leaves it alone and logs the `PreToolUse` block to merge by hand; **Show Install Status** reports whether the file references the guard.
+- **Codex hooks never fire**: Codex skips hooks it has not been told to trust — run `/hooks` once inside Codex after installing. If they stay inert, add `[features]` / `hooks = true` to `~/.codex/config.toml`. If `~/.codex/hooks.json` already existed and was not ours, the extension leaves it alone and logs the `PreToolUse` block to merge by hand; **Show Skill Install Status** reports whether the file references the guard.
 - **Cline hooks on Windows**: Cline hooks do not run on Windows. The guard rule (`tizen-sdk-skills-guard.md`) is installed as an always-on global rule as a fallback.
-- **Settings.json merge fails**: If your `settings.json` has a syntax error — or a `hooks` section of the wrong type, such as `"PreToolUse": {}` instead of an array — the extension skips the automated merge, leaves the file untouched, and prints the reason plus the hook snippet to the OutputChannel for manual merging. Fix the file and re-run **Install / Re-sync**.
+- **Settings.json merge fails**: If your `settings.json` has a syntax error — or a `hooks` section of the wrong type, such as `"PreToolUse": {}` instead of an array — the extension skips the automated merge, leaves the file untouched, and prints the reason plus the hook snippet to the OutputChannel for manual merging. Fix the file and re-run **Install / Re-sync Skills**.
 - **My settings.json got reformatted**: The merge re-serialises the document, reusing your indentation (2-space, 4-space or tabs) but expanding inline arrays such as `"allow": ["Bash"]` onto separate lines. The content is unchanged; `settings.json.tizen-backup` holds the original.
-- **Hooks never fire**: Run **Show Install Status**. It reports both whether each hook script is on disk *and* whether `settings.json` actually references it — a script present but unregistered is the usual cause.
+- **Hooks never fire**: Run **Show Skill Install Status**. It reports both whether each hook script is on disk *and* whether `settings.json` actually references it — a script present but unregistered is the usual cause.
 - **Remove left files behind**: Removal only deletes skills/agents listed in `.tizen-sdk-skills-manifest.json`. Files installed by `setup.sh` / `setup.ps1` predate that manifest, so remove them with those scripts or by hand; the log names the directories it skipped.
 - **A skill disappeared after an update**: Updating prunes skills and agents the new version no longer ships, so a renamed or retired one is removed. Local edits to a `tizen-*` skill are also lost on every sync — the mirror is destructive by design. Keep customisations as your own separately-named skill.
 

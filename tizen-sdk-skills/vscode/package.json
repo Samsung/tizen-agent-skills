@@ -70,22 +70,22 @@
     "commands": [
       {
         "command": "tizenAiExtension.install",
-        "title": "Install / Re-sync",
+        "title": "Install / Re-sync Skills",
         "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.showStatus",
-        "title": "Show Install Status",
+        "title": "Show Skill Install Status",
         "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.remove",
-        "title": "Remove Installed Files",
+        "title": "Remove Installed Skills",
         "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.showLog",
-        "title": "Show Log",
+        "title": "Show Skill Install Log",
         "category": "Tizen AI"
       },
       {
@@ -121,6 +121,11 @@
       {
         "command": "tizenAiExtension.cli.createProject",
         "title": "Create Project",
+        "category": "Tizen AI"
+      },
+      {
+        "command": "tizenAiExtension.cli.installSdk",
+        "title": "Install SDK",
         "category": "Tizen AI"
       }
     ],
