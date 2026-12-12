@@ -273,7 +273,7 @@ if ($Action -eq "stop") {
                 if ($process.ProcessName -like "*qemu*" -or $process.ProcessName -like "*emulator*") {
                     Write-Info "Stopping emulator process: $($process.ProcessName) (PID: $emuPid)..."
                     Stop-Process -Id $emuPid -Force -ErrorAction SilentlyContinue
-                    Wait-Process -Id $emuPid -Timeout 2 -ErrorAction SilentlyContinue
+                    Start-Sleep -Seconds 2
 
                     # Verify the process is stopped
                     try {
@@ -332,7 +332,7 @@ if ($Action -eq "stop") {
             Write-Info "Found emulator process: $($proc.ProcessName) (PID: $($proc.Id))"
             Write-Info "Stopping emulator process..."
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-            Wait-Process -Id $proc.Id -Timeout 2 -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
             
             # Verify the process is stopped
             try {

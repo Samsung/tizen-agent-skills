@@ -43,12 +43,10 @@ below use those release tags.
   follows it. A second listing is left only for an SDK whose listing names another profile
   than that directory and whose sync then adds a template.
 
-- **Device-manager stop, the gdb and .NET debug scripts and `dlog-analyzer` wait less.** After
-  `kill -9` the stop action waited a fixed 2 seconds per emulator; it now checks every 0.2 s
-  and moves on as soon as the process is gone (at most 2 s). The attach modes of `tizen-gdb-debug`
-  and `tizen-dotnet-debug` slept 2 seconds before a PID poll that already checks every second;
-  the sleep is gone. `dlog-analyzer`'s app launch waited 3 seconds and then 2 more for the PID;
-  it now checks every second, for up to the same 5 seconds.
+- **The gdb and .NET debug scripts and `dlog-analyzer` wait less.** The attach modes of
+  `tizen-gdb-debug` and `tizen-dotnet-debug` slept 2 seconds before a PID poll that already
+  checks every second; the sleep is gone. `dlog-analyzer`'s app launch waited 3 seconds and
+  then 2 more for the PID; it now checks every second, for up to the same 5 seconds.
 
 - **The `llvm-symbolizer was not found` warning of `tizen-sanitizer` points at a package that
   exists.** It told users to install a `tizen-sanitizer` on-demand package, which the SDK does

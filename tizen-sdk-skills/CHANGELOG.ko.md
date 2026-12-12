@@ -39,11 +39,10 @@
   높은 `platforms/tizen-X.Y`에 대해 먼저 동기화하고 그다음 목록을 읽습니다. 목록이 그 디렉터리와
   다른 프로필을 가리키고 그 동기화가 템플릿을 추가한 SDK에서만 두 번째 목록 읽기가 남습니다.
 
-- **에뮬레이터 종료, gdb·.NET 디버그 스크립트, `dlog-analyzer`의 대기 시간이 줄었습니다.** 종료
-  동작은 `kill -9` 뒤 에뮬레이터마다 2초를 고정으로 기다렸습니다. 이제 0.2초마다 확인해 프로세스가
-  끝나면 바로 넘어갑니다(최대 2초). `tizen-gdb-debug`와 `tizen-dotnet-debug`의 attach 모드는 이미
-  1초마다 확인하는 PID 폴링 앞에서 2초를 더 잤는데, 이 sleep을 없앴습니다. `dlog-analyzer`의 앱 실행은
-  PID를 찾으려고 3초, 이어서 2초를 기다렸습니다. 이제 1초마다 확인하며 최대 대기는 같은 5초입니다.
+- **gdb·.NET 디버그 스크립트와 `dlog-analyzer`의 대기 시간이 줄었습니다.** `tizen-gdb-debug`와
+  `tizen-dotnet-debug`의 attach 모드는 이미 1초마다 확인하는 PID 폴링 앞에서 2초를 더 잤는데, 이
+  sleep을 없앴습니다. `dlog-analyzer`의 앱 실행은 PID를 찾으려고 3초, 이어서 2초를 기다렸습니다. 이제
+  1초마다 확인하며 최대 대기는 같은 5초입니다.
 
 - **`tizen-sanitizer`의 `llvm-symbolizer was not found` 경고가 실제로 있는 패키지를
   안내합니다.** SDK에 없는 `tizen-sanitizer` 온디맨드 패키지를 설치하라고 안내하던 것을, 경고
