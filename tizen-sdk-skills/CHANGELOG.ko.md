@@ -13,6 +13,16 @@
 
 ## [Unreleased]
 
+### 추가
+
+- **`tizen-sanitizer`(ASan/LSan) 사용자 가이드.** 실제 디바이스에서 네이티브 앱의 메모리
+  오류와 누수를 검사하는 과정을 안내하는 시나리오 가이드를 추가했습니다. 사전 조건(네이티브
+  프로젝트, `build_type: Debug`, Tizen 10.0 이상은 `gcc`·9.0 이하는 `llvm`, 디바이스 1대), 단계별
+  요청 문구, 보고서와 `file:line` 수정 위치를 읽는 법, 저장된 `reportASAN.txt` 재분석, 모든
+  `SANITIZER_*` 오류 코드와 해결 방법을 담았습니다. README 워크스루, 문서 색인, 스킬
+  레퍼런스에서 링크합니다 (`docs/debug/scenario-sanitizer-walkthrough.en.md`,
+  `docs/debug/scenario-sanitizer-walkthrough.md`).
+
 ### 수정
 
 - **Platform GBS 가이드가 더 이상 DALi `Stage` 사용을 안내하지 않습니다.** "Stage 헤더 포함"

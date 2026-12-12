@@ -15,6 +15,7 @@ Tizen 개발 환경 구성, 프로젝트 생성, 빌드, 배포, 디버깅을 �
 | [debug/scenario-webapp-debug-walkthrough.md](debug/scenario-webapp-debug-walkthrough.md) | **웹앱 디버깅 E2E 시나리오** — 웹앱 생성 → 빌드 → 설치 → RWI/CDP 디버깅 → DevTools/Playwright 연결 + 검증 체크리스트 |
 | [debug/scenario-native-debug-walkthrough.md](debug/scenario-native-debug-walkthrough.md) | **네이티브 앱 디버깅 E2E 시나리오** — 네이티브 앱 생성 → Debug 빌드 → 설치 → gdbserver/포트 포워딩 셋업 → 호스트 GDB 연결 + 검증 체크리스트 |
 | [debug/scenario-dotnet-debug-walkthrough.md](debug/scenario-dotnet-debug-walkthrough.md) | **.NET 앱 디버깅 E2E 시나리오** — 닷넷 앱 생성 → Debug 빌드 → 설치 → netcoredbg DAP 서버 셋업 → VS Code(F5) 연결 + 검증 체크리스트 |
+| [debug/scenario-sanitizer-walkthrough.md](debug/scenario-sanitizer-walkthrough.md) | **메모리 오류·누수 검사 시나리오(ASan/LSan)** — 사전 조건(네이티브, Debug, gcc/llvm, 실제 디바이스) → 계측 빌드·실행 → 앱 사용 → `file:line` 수정 위치가 담긴 보고서 + 문제 해결 |
 | [wsl/WSL_EMULATOR_GUIDE.md](wsl/WSL_EMULATOR_GUIDE.md) | **WSL 환경 에뮬레이터 가이드** — WSL2에서 Tizen 에뮬레이터 실행 시 설정, 프로필 선택(표준 vs TV), Buxton 권한 문제 해결, 성능 최적화 |
 | [emulator/emulator-manager-walkthrough.ko.md](emulator/emulator-manager-walkthrough.ko.md) | **에뮬레이터 관리 E2E 시나리오** — 에뮬레이터 패키지 다운로드 → 화면 크기 목록 → VM 생성(1080 / TV 4K / 커스텀 하드웨어) → 부팅 → sdb 확인 → 설정 수정·목록·삭제 → 앱 설치 |
 | [rds/RDS_FAST_DEPLOY_PLAN.md](rds/RDS_FAST_DEPLOY_PLAN.md) | **RDS / Fast Deploy 통합 계획** — `install-app`이 변경 파일만 push하는 delta 배포의 설계, 상태 파일 형식, vendoring 결정, `deploy_type`/`TIZEN_RDS_ENABLED`/`--reset-rds`, Tizen 11 에뮬레이터 실기기 검증 결과 |

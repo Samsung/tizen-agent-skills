@@ -463,7 +463,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 | VS Code 확장 테스트 | 3 파일, 122 케이스 | `cd vscode && npm test` |
 | 훅 테스트 | 261 케이스 | `bash common/hooks/hooks.test.sh` |
 | 통합 TC (`tests/tc/`) | 301 TC / 294 YAML — safe 76 / mutating 79 / device 146; approved 291 | `cd tests && node scripts/verify-doc-stats.mjs` |
-| 문서 | Markdown 225개 (`docs/` 93개, en/ko 쌍), SKILL.md 66개 | `git ls-files \| grep -c '\.md$'` |
+| 문서 | Markdown 227개 (`docs/` 95개, en/ko 쌍), SKILL.md 66개 | `git ls-files \| grep -c '\.md$'` |
 
 ### 릴리즈
 
@@ -493,6 +493,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 - [Native App 디버깅 (GDB)](docs/debug/scenario-native-debug-walkthrough.md)
 - [.NET App 디버깅 (netcoredbg)](docs/debug/scenario-dotnet-debug-walkthrough.md)
 - [DLog 분석기](docs/debug/scenario-dlog-analyzer-walkthrough.md)
+- [메모리 오류·누수 검사 (ASan/LSan)](docs/debug/scenario-sanitizer-walkthrough.md)
 - [인증서 매니저 가이드](docs/certificate/certificate-manager-guide.md)
 - [에뮬레이터 매니저](docs/emulator/emulator-manager-walkthrough.ko.md)
 - [Playwright 테스트](docs/test/scenario-playwright-test-walkthrough.md)

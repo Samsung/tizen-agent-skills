@@ -1582,6 +1582,8 @@ not found on device` 경고는 `tizen-sanitizer` 온디맨드 패키지가 없�
 
 **의존성:** `tizen-build-project` (같은 빌드 파이프라인), `tizen-install-app` (같은 설치 파이프라인), `tizen-device-manager` (디바이스 목록), `tizen-dlog-analyzer` (실시간 문제 보고는 이쪽)
 
+**상세 문서:** [debug/scenario-sanitizer-walkthrough.md](debug/scenario-sanitizer-walkthrough.md)
+
 ---
 
 ## 스킬 의존성 흐름

@@ -14,6 +14,17 @@ below use those release tags.
 
 ## [Unreleased]
 
+### Added
+
+- **User guide for `tizen-sanitizer` (ASan/LSan).** A new scenario guide walks through
+  checking a native app for memory errors and leaks on a real device: the requirements
+  (native project, `build_type: Debug`, `gcc` for Tizen 10.0+ / `llvm` for 9.0 and earlier,
+  one device), what to say at each step, how to read the report and its `file:line` fix
+  sites, re-analyzing a saved `reportASAN.txt`, and every `SANITIZER_*` error code with its
+  fix. It is linked from the README walkthroughs, the docs index and the skills reference
+  (`docs/debug/scenario-sanitizer-walkthrough.en.md`,
+  `docs/debug/scenario-sanitizer-walkthrough.md`).
+
 ### Fixed
 
 - **The Platform GBS guide no longer tells you to use DALi `Stage`.** Its "Stage Header
