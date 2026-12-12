@@ -203,7 +203,10 @@ async function scanFromFileAsync(projectDir, filename, ignoreList) {
     try {
       const fileStats = await fs.promises.stat(absPath);
       if (fileStats.isFile()) {
-        return [localPath, { hash: await computeFileHash(absPath) }];
+        return [
+          localPath,
+          { hash: await computeFileHash(absPath, fileStats.size) },
+        ];
       }
     } catch {
       // File may have been deleted between scan and hash — skip

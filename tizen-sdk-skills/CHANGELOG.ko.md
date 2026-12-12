@@ -34,6 +34,13 @@
 
 ### 수정
 
+- **CLI 시작 비용과 파일 시스템 조회를 줄였습니다.** Node 및 디스크 공간 확인 러너는
+  사전 점검 모듈만 불러옵니다. `job list`는 디렉터리를 한 번 읽어 오래된 작업을 정리하며,
+  만료된 작업이 그 ID 뒤에 점이 붙은 ID의 최근 작업(예: `foo`와 `foo.bar`)의 메타와 로그를
+  더 이상 지우지 않습니다.
+  RDS는 입력 파일과 네이티브 빌드 산출물을 해싱할 때 앞선 `stat` 조회에서 얻은 파일 크기를
+  재사용합니다.
+
 - **패키지 목록 다운로드에 180초 연결 제한을 둡니다.** `tizen-platform-install`,
   `tizen-download-emulator-package`, `tizen-download-mobile-platform`, `tizen-tv-sdk-install`,
   `tizen-update-package`가 저장소의 패키지 목록(과 IoT 확장 카탈로그)을 시간 제한 없이 받았습니다.

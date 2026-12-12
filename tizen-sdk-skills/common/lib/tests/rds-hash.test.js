@@ -49,8 +49,14 @@ const EXPECTED = {
 
 (async () => {
   for (const [file, expectedHash] of Object.entries(EXPECTED)) {
-    const actualHash = await computeFileHash(path.join(FIXTURE_DIR, file));
+    const filePath = path.join(FIXTURE_DIR, file);
+    const actualHash = await computeFileHash(filePath);
     check(file, actualHash, expectedHash);
+    check(
+      `${file} with its known size`,
+      await computeFileHash(filePath, fs.statSync(filePath).size),
+      expectedHash,
+    );
   }
 
   // computeFileHash() must also be stable across repeated calls on the same file.
@@ -86,6 +92,11 @@ const EXPECTED = {
     const streamed = await computeFileHash(bigPath);
     const oneShot = await xxhash128(big);
     check("5 MiB file: streaming hash equals one-shot hash", streamed, oneShot);
+    check(
+      "5 MiB file: streaming with known size equals one-shot hash",
+      await computeFileHash(bigPath, size),
+      oneShot,
+    );
     check(
       "5 MiB file: streaming hash is 32 lowercase hex chars",
       /^[0-9a-f]{32}$/.test(streamed),

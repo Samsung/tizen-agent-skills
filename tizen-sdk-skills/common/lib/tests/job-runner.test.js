@@ -551,14 +551,28 @@ for (const f of [
 ]) {
   fs.writeFileSync(path.join(jobsDir, f), "x\n");
 }
-run(JOB_CLI, ["list"]);
+const recentId = `${oldId}.recent`;
+const recentMeta = path.join(jobsDir, `${recentId}.json`);
+const recentLog = path.join(jobsDir, `${recentId}.script-1.log`);
+fs.writeFileSync(
+  recentMeta,
+  JSON.stringify({ state: "done", started_at: new Date().toISOString() }),
+);
+fs.writeFileSync(recentLog, "recent log\n");
+const pruneResult = run(JOB_CLI, ["list"]);
+const leftovers = fs
+  .readdirSync(jobsDir)
+  .filter((f) => f.startsWith(`${oldId}.`) && !f.startsWith(`${recentId}.`));
 check(
   "a week-old job's meta, stdout/stderr, script logs and stray tmp are all pruned",
-  !fs.readdirSync(jobsDir).some((f) => f.startsWith(oldId)),
-  fs
-    .readdirSync(jobsDir)
-    .filter((f) => f.startsWith(oldId))
-    .join(", "),
+  leftovers.length === 0,
+  leftovers.join(", "),
+);
+check(
+  "an old job does not prune a recent job that shares its dotted prefix",
+  pruneResult.json?.result?.jobs.some((job) => job.job_id === recentId) &&
+    fs.existsSync(recentMeta) &&
+    fs.existsSync(recentLog),
 );
 
 // -- 14: source guards ----------------------------------------------------------

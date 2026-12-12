@@ -610,6 +610,33 @@ async function jobWait(
 }
 
 /**
+ * Prune from the directory snapshot used to list jobs. Match the longest
+ * registered ID so an expired `foo` never removes files belonging to `foo.bar`.
+ */
+function pruneExpiredJobs(dir, entries, jobIds, expiredIds) {
+  if (expiredIds.size === 0) return;
+
+  for (const file of entries) {
+    for (
+      let dot = file.lastIndexOf(".");
+      dot > 0;
+      dot = file.lastIndexOf(".", dot - 1)
+    ) {
+      const id = file.slice(0, dot);
+      if (!jobIds.has(id)) continue;
+      if (expiredIds.has(id)) {
+        try {
+          fs.unlinkSync(path.join(dir, file));
+        } catch (_e) {
+          /* best effort */
+        }
+      }
+      break;
+    }
+  }
+}
+
+/**
  * Recent jobs, newest first; prunes metas older than PRUNE_AFTER_MS.
  */
 async function jobList(limit = 20, command = "tizen-sdk job list") {
@@ -617,36 +644,24 @@ async function jobList(limit = 20, command = "tizen-sdk job list") {
   const dir = jobsDir();
   let entries;
   try {
-    entries = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
+    entries = fs.readdirSync(dir);
   } catch (_e) {
     entries = [];
   }
   const jobs = [];
+  const jobIds = new Set();
+  const expiredIds = new Set();
   const now = Date.now();
   for (const file of entries) {
+    if (!file.endsWith(".json")) continue;
     const id = file.slice(0, -".json".length);
     if (!JOB_ID_PATTERN.test(id)) continue;
+    jobIds.add(id);
     const meta = readJobMeta(id);
     if (!meta) continue;
     const startedMs = Date.parse(meta.started_at) || 0;
     if (now - startedMs > PRUNE_AFTER_MS) {
-      // Everything the job left behind: meta, stdout/stderr, script log(s),
-      // and a stray .json.<pid>.tmp from an interrupted writeJsonAtomic.
-      let leftovers;
-      try {
-        leftovers = fs
-          .readdirSync(dir)
-          .filter((f) => f === `${id}.json` || f.startsWith(`${id}.`));
-      } catch (_e) {
-        leftovers = [];
-      }
-      for (const f of leftovers) {
-        try {
-          fs.unlinkSync(path.join(dir, f));
-        } catch (_e) {
-          /* best effort */
-        }
-      }
+      expiredIds.add(id);
       continue;
     }
     let state = meta.state;
@@ -663,6 +678,7 @@ async function jobList(limit = 20, command = "tizen-sdk job list") {
       exit_code: meta.exit_code,
     });
   }
+  pruneExpiredJobs(dir, entries, jobIds, expiredIds);
   jobs.sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)));
   const envelope = new Envelope(command);
   envelope.startTime = startTime;
