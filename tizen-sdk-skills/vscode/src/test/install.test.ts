@@ -315,6 +315,28 @@ test("a stale install lock is taken over; a fresh one is not", () => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
+test("a window that lost a stale lock does not release the new holder's lock", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "tizen-lock-"));
+  const lock = path.join(home, INSTALL_LOCK_NAME);
+  const first = acquireInstallLock(home);
+  assert.ok(first, "the first window takes the lock");
+  const second = acquireInstallLock(home, Date.now() + STALE_LOCK_MS + 60_000);
+  assert.ok(second, "another window takes over once the lock looks stale");
+  first();
+  assert.ok(
+    fs.existsSync(lock),
+    "the first window's release leaves the new lock",
+  );
+  assert.strictEqual(
+    acquireInstallLock(home),
+    undefined,
+    "the new lock still holds",
+  );
+  second();
+  assert.ok(!fs.existsSync(lock), "the holder's release removes it");
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
 test("re-installing is idempotent and prunes stale files inside our skills", async () => {
   const fx = makeFixture();
   await installClaude(fx.assets, fx.home, VERSION);
