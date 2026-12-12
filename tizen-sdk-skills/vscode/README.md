@@ -48,7 +48,7 @@ file or folder dialog, and password options are masked.
 | **Tizen AI: List Devices** | `device-manager --action list` |
 | **Tizen AI: Launch Emulator** | `launch-emulator` |
 | **Tizen AI: List Templates** | `list-templates` |
-| **Tizen AI: Create Project** | `create-project`: pick the type, then an installed platform version (newest first, marked as recommended; **Other version...** takes one the list does not show), then a template from what `list-templates` returns for that type and version, the parent folder and a name (checked for 10 letters/digits); offers **Open Project** when done |
+| **Tizen AI: Create Project** | `create-project`: pick the type, then an installed platform version (newest first, marked as recommended; **Other version...** takes one the list does not show; with no recorded platform install it offers **Newest installed platform**, the CLI's default), then a template from what `list-templates` returns for that type and version, the parent folder and a name (checked for 10 letters/digits); offers **Open Project** when done |
 | **Tizen AI: Install SDK** | `sdk-install`: installs the Tizen SDK (10-15 minutes); More options offers `--tizen-version`, `--path`, `--force` and `--repo-url` |
 
 Progress shows in a notification with a **Cancel** button, which stops the

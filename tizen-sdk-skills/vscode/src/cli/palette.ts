@@ -249,14 +249,16 @@ async function ask(
 }
 
 const OTHER_VERSION = "Other version...";
+const NEWEST_ON_DISK = "Newest installed platform";
 
 /**
  * Picks one of the installed platforms, newest first and marked as the
  * recommended one. platform-list reads the install record, while
  * create-project accepts any platform on disk (one Tizen Studio installed,
  * for example), so "Other version..." lets the user type one the list does
- * not show. "" when platform-list has none to offer: create-project then
- * uses its own default and reports a missing platform itself.
+ * not show. When the list is empty — every platform came from Tizen Studio,
+ * say — "Newest installed platform" returns "" and create-project uses its
+ * own default, the newest platform on disk.
  */
 async function pickPlatformVersion(
   ctx: vscode.ExtensionContext,
@@ -270,23 +272,32 @@ async function pickPlatformVersion(
   );
   const platforms =
     envelope.status === "success" ? installedPlatforms(envelope.result) : [];
-  if (platforms.length === 0) return "";
+  const listed =
+    platforms.length > 0
+      ? platforms.map((p, i) => ({
+          label: p.version,
+          description: i === 0 ? "newest installed (recommended)" : undefined,
+          detail: p.profiles.length
+            ? `profiles: ${p.profiles.join(", ")}`
+            : undefined,
+        }))
+      : [
+          {
+            label: NEWEST_ON_DISK,
+            description: "recommended",
+            detail:
+              "No recorded platform install; create-project uses the newest platform in the SDK",
+          },
+        ];
   const picked = await vscode.window.showQuickPick(
-    platforms
-      .map((p, i) => ({
-        label: p.version,
-        description: i === 0 ? "newest installed (recommended)" : undefined,
-        detail: p.profiles.length
-          ? `profiles: ${p.profiles.join(", ")}`
-          : undefined,
-      }))
-      .concat({
-        label: OTHER_VERSION,
-        description: undefined,
-        detail: "Type an installed X.Y version that is not listed",
-      }),
+    listed.concat({
+      label: OTHER_VERSION,
+      description: undefined,
+      detail: "Type an installed X.Y version that is not listed",
+    }),
     { title: "--platform-version — installed Tizen platform to use" },
   );
+  if (picked?.label === NEWEST_ON_DISK) return "";
   if (picked?.label !== OTHER_VERSION) return picked?.label;
   const typed = await vscode.window.showInputBox({
     title: "--platform-version — installed Tizen platform to use (X.Y)",
