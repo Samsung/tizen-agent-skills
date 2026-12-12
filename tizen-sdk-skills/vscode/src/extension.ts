@@ -13,9 +13,12 @@
 //      - Show Install Status (validation results)
 //      - Remove Installed Files (uninstall cleanup)
 //      - Show Log (open the OutputChannel)
+//      plus the Tizen SDK palette commands that run the bundled tizen-sdk
+//      CLI (src/cli/palette.ts).
 import * as vscode from "vscode";
 import * as path from "path";
 import { writeStatus, writeSection, show } from "./log";
+import { registerPaletteCommands } from "./cli/palette";
 import {
   detectHosts,
   noTargets,
@@ -95,6 +98,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand("tizenAiExtension.showLog", () => show()),
   );
+  registerPaletteCommands(ctx);
 
   // Register the tree view provider for the Activity Bar sidebar panel.
   treeProvider = new TizenAITreeDataProvider();

@@ -31,6 +31,31 @@ Installing this extension produces **exactly the same on-disk layout** as runnin
 | **Tizen AI: Remove Installed Files** | Remove the files this extension installed (see *Clean uninstall* below) |
 | **Tizen AI: Show Log** | Open the OutputChannel with install/validation logs |
 
+### Tizen SDK commands
+
+The extension bundles the `tizen-sdk` CLI (`tizen-cli/`) and runs it from the
+Command Palette with VS Code's own Node, so no separate Node.js install is
+needed. The options of every command come from `tizen-sdk --schema`: required
+options are asked first, then **More options** lists the rest (press Enter
+to run with the defaults). Enum options are a pick list, path options open a
+file or folder dialog, and password options are masked.
+
+| Command | Runs |
+|---|---|
+| **Tizen SDK: Run Command...** | Any of the `tizen-sdk` commands, picked from a list |
+| **Tizen SDK: Build Project** | `build-project` on the workspace folder; More options offers `--build-type`, `--arch`, `--sign-profile` and `--clean` |
+| **Tizen SDK: Install App** | `install-app` (`--package` from a file dialog, optional `--serial`, `--run`) |
+| **Tizen SDK: List Devices** | `device-manager --action list` |
+| **Tizen SDK: Launch Emulator** | `launch-emulator` |
+| **Tizen SDK: List Templates** | `list-templates` |
+| **Tizen SDK: Create Project** | `create-project`: pick the type, then a template from what `list-templates` returns for it, the parent folder and a name (checked for 10 letters/digits); offers **Open Project** when done |
+
+Progress shows in a notification with a **Cancel** button. The CLI's log goes
+to the **Tizen SDK** output channel together with the full JSON result; the
+notification shows the result message, or the error and its suggested fix.
+These commands build and run workspace code, so they run only in a trusted
+workspace.
+
 ## Settings
 
 | Setting | Default | Description |

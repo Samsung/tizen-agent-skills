@@ -15,6 +15,15 @@
 
 ### 추가
 
+- **VS Code: `tizen-sdk` CLI를 커맨드 팔레트에서 실행.** Tizen AI Extension에 `tizen-sdk` CLI를
+  포함하고, 모든 명령을 고를 수 있는 **Tizen SDK: Run Command...**와 **Build Project**, **Install
+  App**, **List Devices**, **Launch Emulator**, **List Templates**, **Create Project**를
+  추가했습니다. Create Project는 선택한 타입의 `list-templates` 결과에서 템플릿을 고르고, 완료되면
+  **Open Project**를 제공합니다. 옵션은 모두 `tizen-sdk --schema`에서 읽어 오므로 빌드 옵션(`--build-type`, `--arch`, `--sign-profile`,
+  `--clean`)도 전부 고를 수 있습니다. 명령은 VS Code 내장 Node로 별도 프로세스에서 실행되며,
+  취소 가능한 진행 알림을 띄우고 로그는 **Tizen SDK** 출력 채널에 남깁니다. 신뢰한
+  워크스페이스에서만 실행됩니다 (`vscode/README.md`).
+
 - **`tizen-sanitizer`(ASan/LSan) 사용자 가이드.** 실제 디바이스에서 네이티브 앱의 메모리
   오류와 누수를 검사하는 과정을 안내하는 시나리오 가이드를 추가했습니다. 사전 조건(네이티브
   프로젝트, `build_type: Debug`, Tizen 10.0 이상은 `gcc`·9.0 이하는 `llvm`, 디바이스 1대), 단계별
