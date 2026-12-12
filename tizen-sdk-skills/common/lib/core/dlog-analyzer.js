@@ -1419,14 +1419,11 @@ async function launchApp(appId, serial, commandLabel) {
       },
     );
 
-    // Wait for the app to fully start — there may be a short delay before the
-    // process is up and its PID is resolvable via pgrep.
-    await new Promise((resolve) => setTimeout(resolve, 3000));
-    let pid = getAppPid(device.sdbPath, device.serial, appId);
-
-    // Retry once after a short additional delay if PID not found yet
-    if (!pid) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+    // The app takes a moment before its PID resolves: check every second,
+    // for up to 5 s (each check is a few sdb calls, so not more often).
+    let pid = null;
+    for (let i = 0; i < 5 && !pid; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
       pid = getAppPid(device.sdbPath, device.serial, appId);
     }
 

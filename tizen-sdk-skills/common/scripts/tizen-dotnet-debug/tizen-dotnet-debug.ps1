@@ -389,7 +389,6 @@ try {
         $launchOutput = @(Invoke-Native -Exe $Sdb -Arguments @('-s', $Serial, 'shell', "app_launcher -s $LaunchAppId") -MergeStderr) |
             ForEach-Object { ("$_" -replace "`r", "").Trim() } | Where-Object { $_ }
         foreach ($l in $launchOutput) { Write-Host "  app_launcher: $l" -ForegroundColor Gray }
-        Start-Sleep -Seconds 2
         $AppPid = Wait-AppPid $LaunchAppId
         if (-not $AppPid) {
             Write-Err "Could not find PID for $LaunchAppId after ${Timeout}s"

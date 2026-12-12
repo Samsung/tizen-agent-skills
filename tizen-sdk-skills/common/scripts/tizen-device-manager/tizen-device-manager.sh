@@ -91,6 +91,15 @@ if [ "$ACTION" = "stop" ]; then
 
   STOPPED_COUNT=0
 
+  # kill -9 returns before the process is gone: check every 0.2 s, up to 2 s.
+  wait_pid_gone() {
+    local i
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      kill -0 "$1" 2>/dev/null || return 0
+      sleep 0.2
+    done
+  }
+
   # Method 1: Try to stop emulators using stored PID files
   log_info "Method 1: Checking for stored emulator PID files..."
   PID_DIR="${TMPDIR:-/tmp}"
@@ -115,7 +124,7 @@ if [ "$ACTION" = "stop" ]; then
     if [[ "$proc_name" == *qemu* ]] || [[ "$proc_name" == *emulator* ]]; then
       log_info "Stopping emulator process: $proc_name (PID: $pid)..."
       kill -9 "$pid" 2>/dev/null || true
-      sleep 2
+      wait_pid_gone "$pid"
       
       # Verify the process is stopped
       if ! kill -0 "$pid" 2>/dev/null; then
@@ -150,7 +159,7 @@ if [ "$ACTION" = "stop" ]; then
       log_info "Found emulator process: $proc_name (PID: $pid)"
       log_info "Stopping emulator process..."
       kill -9 "$pid" 2>/dev/null || true
-      sleep 2
+      wait_pid_gone "$pid"
       
       # Verify the process is stopped
       if ! kill -0 "$pid" 2>/dev/null; then
