@@ -41,9 +41,23 @@ compiler: gcc
 ```
 
 > 💡 **Readable stack traces.** For `file:line` locations in the report, the device needs
-> `llvm-symbolizer`, which comes with the `tizen-sanitizer` on-demand package. The plugin does
-> not install this package. Without it the check still works, but the report shows addresses
-> instead of source lines, and the result carries a warning that says so.
+> `llvm-symbolizer`, which ships in the SDK as
+> `<sdk>/tools/user-demand/symbolizer_<version>_<arch>.tar.gz`, for example
+> `symbolizer_0.0.2_armel.tar.gz`. Pick the file for your device:
+>
+> | Device architecture | File                         |
+> | ------------------- | ---------------------------- |
+> | `armv7l`            | `symbolizer_*_armel.tar.gz`  |
+> | `i586` / `i686`     | `symbolizer_*_i386.tar.gz`   |
+> | `x86_64`            | `symbolizer_*_x86_64.tar.gz` |
+> | `aarch64`           | none — no build is available |
+>
+> The plugin does not install it. Extract `llvm-symbolizer` from the archive on your
+> computer, then push it to `/usr/bin` on the device ("Push llvm-symbolizer to /usr/bin on
+> the device"). This needs root (`sdb root on`) and a writable root filesystem, and the
+> procedure is not yet verified on a real device. Without it the check still works, but the
+> report shows addresses instead of source lines, and the result carries a warning that says
+> so.
 
 ---
 
@@ -191,8 +205,11 @@ Run them one at a time. Start with ASan if you are not sure.
 | `SANITIZER_EXECUTION_ERROR`        | An unexpected error stopped the run                                                                                                               | Read the message in the result. If it is not clear, report it as an issue with the result attached                             |
 
 **The report shows addresses instead of file names.** The device has no `llvm-symbolizer`.
-The plugin does not install it. If the `tizen-sanitizer` on-demand package is available for
-your device, install it and run the check again.
+The plugin does not install it. Extract it on your computer from the SDK's
+`tools/user-demand/symbolizer_<version>_<arch>.tar.gz` that matches your device (see the
+table in [section 0](#0-before-you-start)), push it to `/usr/bin` on the device (requires
+root and a writable root filesystem; not yet verified on a real device), and run the check
+again.
 
 **I moved or renamed the project folder between runs.** The recovery file for the old
 location is no longer used. It is kept under `~/.tizen-sdk-skills/sanitizer/` and is safe to

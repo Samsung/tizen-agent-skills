@@ -27,6 +27,16 @@ below use those release tags.
 
 ### Fixed
 
+- **The `llvm-symbolizer was not found` warning of `tizen-sanitizer` points at a package that
+  exists.** It told users to install a `tizen-sanitizer` on-demand package, which the SDK does
+  not ship. The warning, the skill and agent docs, the skills reference and the sanitizer
+  guide now point at the SDK's `tools/user-demand/symbolizer_<version>_<arch>.tar.gz`
+  (`armel` for armv7l, `i386` for i586/i686, `x86_64`; there is no aarch64 build), extracted
+  on the host and pushed to `/usr/bin` on the device. That procedure is marked as not yet
+  verified on a real device (`common/lib/core/sanitizer.js`, `common/agents/tizen-sanitizer.md`,
+  `common/skills/tizen-sanitizer/SKILL.md`, `docs/SKILLS_REFERENCE*.md`,
+  `docs/debug/scenario-sanitizer-walkthrough*.md`).
+
 - **The Platform GBS guide no longer tells you to use DALi `Stage`.** Its "Stage Header
   Inclusion" section called `#include <dali/devel-api/common/stage.h>` required, which led
   agents to write new code against the deprecated `Stage` class. The section now shows
