@@ -11,7 +11,7 @@
  * Exit code: success=0, failure/error=1
  */
 
-const { checkNode } = require("../core/sdk-commands");
+const { checkNode } = require("../core/preflight");
 const { runCli } = require("./cli-runner");
 
 runCli("tizen-sdk check-node", () => checkNode("tizen-sdk check-node"));

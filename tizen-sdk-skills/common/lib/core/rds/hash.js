@@ -26,10 +26,11 @@ const STREAM_THRESHOLD_BYTES = 4 * 1024 * 1024;
 /**
  * Compute the XXH3-128 hash of a file's contents.
  * @param {string} filePath
+ * @param {number} [knownSize] Size in bytes from the caller's existing stat.
  * @returns {Promise<string>} 32-char lowercase hex digest
  */
-async function computeFileHash(filePath) {
-  const { size } = await fs.promises.stat(filePath);
+async function computeFileHash(filePath, knownSize) {
+  const size = knownSize ?? (await fs.promises.stat(filePath)).size;
   if (size < STREAM_THRESHOLD_BYTES) {
     const buffer = await fs.promises.readFile(filePath);
     return xxhash128(buffer);

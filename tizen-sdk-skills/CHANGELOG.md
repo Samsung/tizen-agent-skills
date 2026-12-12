@@ -37,6 +37,11 @@ below use those release tags.
 
 ### Fixed
 
+- **Reduce CLI startup and filesystem work.** The Node and disk-space runners
+  load only their preflight module. `job list` cleans up expired jobs from a
+  single directory listing. RDS reuses file sizes from existing `stat` calls
+  when hashing inputs and native build outputs.
+
 - **Package-list downloads have a 180-second connection limit.** `tizen-platform-install`,
   `tizen-download-emulator-package`, `tizen-download-mobile-platform`, `tizen-tv-sdk-install`
   and `tizen-update-package` fetched the repository's package list (and the IoT extension

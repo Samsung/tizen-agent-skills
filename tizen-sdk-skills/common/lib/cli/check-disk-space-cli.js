@@ -16,7 +16,7 @@
  * Exit code: success=0, failure/error=1
  */
 
-const { checkDiskSpace } = require("../core/sdk-commands");
+const { checkDiskSpace } = require("../core/preflight");
 const { runCli } = require("./cli-runner");
 
 const args = process.argv.slice(2);

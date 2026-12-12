@@ -131,7 +131,7 @@ async function hashFilePathsAsync(projectDir, filePaths) {
     try {
       const stats = await fs.promises.stat(absPath);
       if (stats.isFile()) {
-        return [relPath, { hash: await computeFileHash(absPath) }];
+        return [relPath, { hash: await computeFileHash(absPath, stats.size) }];
       }
     } catch {
       // File may have been deleted since the directory scan — skip
