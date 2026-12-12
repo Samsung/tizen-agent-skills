@@ -241,7 +241,7 @@ PKGLIST="$WORKDIR/pkg_list"
 PKGLIST_URL="$PKG_REPO/pkg_list_$PKG_OS"
 
 log_info "Downloading package list: $PKGLIST_URL"
-if ! curl -fsSL -o "$PKGLIST" "$PKGLIST_URL"; then
+if ! curl -fsSL --connect-timeout 180 -o "$PKGLIST" "$PKGLIST_URL"; then
     log_error "Failed to download pkg_list"
     exit 1
 fi
@@ -568,7 +568,7 @@ if [[ "$INCLUDE_IOT_HEADED" == true ]]; then
     # official repo via fallback, or not downloaded at all.
     log_info "Downloading extension info: $EXTENSION_INFO_URL"
     EXTENSION_INFO_OK=false
-    if curl -fsSL -o "$EXTENSION_INFO_FILE" "$EXTENSION_INFO_URL" 2>/dev/null; then
+    if curl -fsSL --connect-timeout 180 -o "$EXTENSION_INFO_FILE" "$EXTENSION_INFO_URL" 2>/dev/null; then
         EXTENSION_INFO_OK=true
     # Compare with trailing slashes stripped so an "official/" entry in
     # repository.info does not trigger a pointless retry of the same URL.
@@ -581,7 +581,7 @@ if [[ "$INCLUDE_IOT_HEADED" == true ]]; then
         rm -f "$EXTENSION_INFO_FILE"
         EXTENSION_INFO_URL="$OFFICIAL_PKG_REPO/extension_info.xml"
         log_info "Falling back to official repo for extension info: $EXTENSION_INFO_URL"
-        if curl -fsSL -o "$EXTENSION_INFO_FILE" "$EXTENSION_INFO_URL" 2>/dev/null; then
+        if curl -fsSL --connect-timeout 180 -o "$EXTENSION_INFO_FILE" "$EXTENSION_INFO_URL" 2>/dev/null; then
             EXTENSION_INFO_OK=true
         else
             log_error "Failed to download extension_info.xml from official repo ($EXTENSION_INFO_URL)"
@@ -621,12 +621,12 @@ if [[ "$INCLUDE_IOT_HEADED" == true ]]; then
             IOT_PKGLIST="$WORKDIR/pkg_list_iot"
             
             log_info "Downloading IOT-Headed package list: $IOT_PKGLIST_URL"
-            if ! curl -fsSL -o "$IOT_PKGLIST" "$IOT_PKGLIST_URL" 2>/dev/null; then
+            if ! curl -fsSL --connect-timeout 180 -o "$IOT_PKGLIST" "$IOT_PKGLIST_URL" 2>/dev/null; then
                 # Try 32-bit if 64-bit fails
                 if [[ "$PKG_OS" == "macos-64" || "$PKG_OS" == "ubuntu-64" ]]; then
                     IOT_PKGLIST_URL="$IOT_REPO/pkg_list_$PKG_OS_SHORT-32"
                     log_warn "64-bit pkg_list not found, trying 32-bit: $IOT_PKGLIST_URL"
-                    if ! curl -fsSL -o "$IOT_PKGLIST" "$IOT_PKGLIST_URL" 2>/dev/null; then
+                    if ! curl -fsSL --connect-timeout 180 -o "$IOT_PKGLIST" "$IOT_PKGLIST_URL" 2>/dev/null; then
                         log_error "Failed to download IOT-Headed pkg_list"
                         IOT_REPO=""
                         IOT_PKGLIST_DOWNLOAD_FAILED=true

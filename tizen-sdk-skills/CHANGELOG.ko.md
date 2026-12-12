@@ -25,6 +25,20 @@
 
 ### 수정
 
+- **패키지 목록 다운로드에 180초 연결 제한을 둡니다.** `tizen-platform-install`,
+  `tizen-download-emulator-package`, `tizen-download-mobile-platform`, `tizen-tv-sdk-install`,
+  `tizen-update-package`가 저장소의 패키지 목록(과 IoT 확장 카탈로그)을 시간 제한 없이 받았습니다.
+  이제 `.sh`는 `curl --connect-timeout 180`을, `.ps1`은 `Invoke-WebRequest -TimeoutSec 180`을
+  씁니다. Windows PowerShell 5.1은 이 제한을 서버가 응답을 시작할 때까지에만 적용합니다(이전에는
+  제한 없음). 둘 다 다운로드 자체에 걸리는 시간은 제한하지 않으므로, 느려도 데이터를 받고 있는
+  다운로드는 끊기지 않습니다. 다운로드 도중 서버가 전송을 멈추는 경우는 아직 다루지 않습니다.
+
+- **`list-templates`가 첫 실행에서도 SDK 템플릿 목록을 한 번만 읽습니다.** 플러그인의 커스텀
+  native 템플릿을 SDK에 동기화하는 실행은 프로필을 고르려고 한 번, 동기화 뒤에 또 한 번
+  `tz list templates`를 실행했습니다. 이제 `TIZEN_TZ_PROFILE`로 고정한 프로필이나 설치된 가장
+  높은 `platforms/tizen-X.Y`에 대해 먼저 동기화하고 그다음 목록을 읽습니다. 목록이 그 디렉터리와
+  다른 프로필을 가리키고 그 동기화가 템플릿을 추가한 SDK에서만 두 번째 목록 읽기가 남습니다.
+
 - **`tizen-sanitizer`의 `llvm-symbolizer was not found` 경고가 실제로 있는 패키지를
   안내합니다.** SDK에 없는 `tizen-sanitizer` 온디맨드 패키지를 설치하라고 안내하던 것을, 경고
   메시지, 스킬·에이전트 문서, 스킬 레퍼런스, sanitizer 가이드 모두 SDK의

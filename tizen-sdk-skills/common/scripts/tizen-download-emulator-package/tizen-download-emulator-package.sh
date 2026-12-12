@@ -170,7 +170,7 @@ PKGLIST="${WORKDIR}/pkg_list"
 PKGLIST_URL="${PKG_REPO}/pkg_list_${PKG_OS}"
 
 log_info "Downloading package list: $PKGLIST_URL"
-if ! curl -fsSL -o "$PKGLIST" "$PKGLIST_URL"; then
+if ! curl -fsSL --connect-timeout 180 -o "$PKGLIST" "$PKGLIST_URL"; then
     log_error "Failed to download pkg_list from $PKGLIST_URL"
     rm -rf "$WORKDIR"
     exit 1

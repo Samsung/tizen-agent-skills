@@ -27,6 +27,22 @@ below use those release tags.
 
 ### Fixed
 
+- **Package-list downloads have a 180-second connection limit.** `tizen-platform-install`,
+  `tizen-download-emulator-package`, `tizen-download-mobile-platform`, `tizen-tv-sdk-install`
+  and `tizen-update-package` fetched the repository's package list (and the IoT extension
+  catalog) with no timeout. The `.sh` scripts now pass `curl --connect-timeout 180`, and the
+  `.ps1` scripts pass `Invoke-WebRequest -TimeoutSec 180`, which Windows PowerShell 5.1 applies
+  until the server starts to answer (it had no limit before). Neither limits how long the
+  download itself takes, so a slow connection that keeps receiving data is not cut off. A
+  server that stops sending in the middle of a download is not covered yet.
+
+- **`list-templates` lists the SDK templates once on its first run, too.** A run that synced
+  the plugin's custom native templates into the SDK listed `tz list templates` twice: once to
+  pick the profile and again after the sync. The sync now runs first, for the profile pinned
+  with `TIZEN_TZ_PROFILE` or the highest installed `platforms/tizen-X.Y`, and the listing
+  follows it. A second listing is left only for an SDK whose listing names another profile
+  than that directory and whose sync then adds a template.
+
 - **The `llvm-symbolizer was not found` warning of `tizen-sanitizer` points at a package that
   exists.** It told users to install a `tizen-sanitizer` on-demand package, which the SDK does
   not ship. The warning, the skill and agent docs, the skills reference and the sanitizer
