@@ -25,6 +25,15 @@
 
 ### 수정
 
+- **`tizen-sanitizer`의 `llvm-symbolizer was not found` 경고가 실제로 있는 패키지를
+  안내합니다.** SDK에 없는 `tizen-sanitizer` 온디맨드 패키지를 설치하라고 안내하던 것을, 경고
+  메시지, 스킬·에이전트 문서, 스킬 레퍼런스, sanitizer 가이드 모두 SDK의
+  `tools/user-demand/symbolizer_<version>_<arch>.tar.gz`(armv7l은 `armel`, i586/i686은 `i386`,
+  `x86_64`, aarch64용 없음)를 호스트에서 풀어 디바이스의 `/usr/bin`에 push하도록 고쳤습니다. 이
+  절차는 실제 디바이스에서 아직 검증되지 않았다고 표시합니다 (`common/lib/core/sanitizer.js`,
+  `common/agents/tizen-sanitizer.md`, `common/skills/tizen-sanitizer/SKILL.md`,
+  `docs/SKILLS_REFERENCE*.md`, `docs/debug/scenario-sanitizer-walkthrough*.md`).
+
 - **Platform GBS 가이드가 더 이상 DALi `Stage` 사용을 안내하지 않습니다.** "Stage 헤더 포함"
   섹션이 `#include <dali/devel-api/common/stage.h>`를 필수라고 안내해, 에이전트가 폐기된
   `Stage` 클래스로 새 코드를 작성하게 만들었습니다. 이제 `dali-demo` 템플릿과 같은

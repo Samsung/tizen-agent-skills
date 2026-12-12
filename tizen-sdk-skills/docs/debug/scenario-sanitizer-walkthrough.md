@@ -42,10 +42,20 @@ compiler: gcc
 
 > 💡 **읽기 쉬운 스택 정보.** 보고서에 `file:line` 위치가 나오려면 디바이스에
 > `llvm-symbolizer`가 있어야 하며, 이 바이너리는 SDK의
-> `tools/user-demand/symbolizer_<arch>.tar.gz` (x86_64, i386, armel — aarch64용은 없음)에
-> 들어 있습니다. 플러그인은 이를 설치하지 않습니다: 디바이스의 /usr/bin 에 풀어 넣어야 합니다
-> (`sdb root on` 으로 루트 권한과 쓰기 가능한 루트 파일시스템이 필요하며, 이 절차는 실제
-> 디바이스에서 아직 검증되지 않았습니다). 없어도 검사는 동작하지만 보고서에 소스 줄 대신
+> `<sdk>/tools/user-demand/symbolizer_<version>_<arch>.tar.gz`(예:
+> `symbolizer_0.0.2_armel.tar.gz`)에 들어 있습니다. 디바이스에 맞는 파일을 고르세요:
+>
+> | 디바이스 아키텍처 | 파일                         |
+> | ----------------- | ---------------------------- |
+> | `armv7l`          | `symbolizer_*_armel.tar.gz`  |
+> | `i586` / `i686`   | `symbolizer_*_i386.tar.gz`   |
+> | `x86_64`          | `symbolizer_*_x86_64.tar.gz` |
+> | `aarch64`         | 없음 — 제공되는 빌드가 없음  |
+>
+> 플러그인은 이를 설치하지 않습니다. 압축 파일에서 `llvm-symbolizer`를 내 컴퓨터에 풀고,
+> 디바이스의 `/usr/bin`에 push하세요("llvm-symbolizer를 디바이스 /usr/bin에 push해줘").
+> 루트 권한(`sdb root on`)과 쓰기 가능한 루트 파일시스템이 필요하며, 이 절차는 실제
+> 디바이스에서 아직 검증되지 않았습니다. 없어도 검사는 동작하지만 보고서에 소스 줄 대신
 > 주소가 표시되고, 결과에 그 사실을 알리는 경고가 붙습니다.
 
 ---
@@ -193,10 +203,10 @@ MyNativeApp/reportASAN.txt sanitizer 보고서 분석해줘.
 | `SANITIZER_EXECUTION_ERROR`        | 예상하지 못한 오류로 실행이 중단됨                                                                            | 결과의 메시지를 확인하세요. 원인이 불분명하면 결과를 첨부해 이슈로 알려 주세요                     |
 
 **보고서에 파일 이름 대신 주소가 나와요.** 디바이스에 `llvm-symbolizer`가 없습니다.
-플러그인은 이를 설치하지 않습니다. SDK의 `tools/user-demand/symbolizer_<arch>.tar.gz`
-(x86_64, i386, armel — aarch64용은 없음)에 든 바이너리를 디바이스의 /usr/bin 에 풀어 넣은
-뒤(루트 권한과 쓰기 가능한 루트 파일시스템 필요, 실제 디바이스에서 미검증된 절차) 다시
-검사하세요.
+플러그인은 이를 설치하지 않습니다. 디바이스에 맞는 SDK의
+`tools/user-demand/symbolizer_<version>_<arch>.tar.gz`([0장](#0-시작하기-전에) 표 참고)에서
+내 컴퓨터로 풀고, 디바이스의 `/usr/bin`에 push한 뒤(루트 권한과 쓰기 가능한 루트
+파일시스템 필요, 실제 디바이스에서 아직 검증되지 않음) 다시 검사하세요.
 
 **실행 사이에 프로젝트 폴더를 옮기거나 이름을 바꿨어요.** 이전 위치용 복구 파일은 더 이상 쓰이지
 않습니다. `~/.tizen-sdk-skills/sanitizer/` 아래에 남아 있으며 지워도 됩니다.

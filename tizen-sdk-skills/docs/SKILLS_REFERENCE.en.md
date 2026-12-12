@@ -1594,7 +1594,7 @@ node <plugin>/lib/cli/sanitizer-cli.js analyze --report <projectDir>/reportASAN.
 4. `stop`: collate per-PID GCC logs into `reportASAN.txt`, pull it into the project, clean up the device, uninstall the instrumented package
 5. The envelope carries the parsed report: `error_count`, per-error titles/subtitles/stack frames and user-code `file:line:column` fix sites; `analyze` re-parses any existing report without a device
 
-**Reading results:** `report_generated: false` means no errors were found (success, not failure). System frames (`/lib/libc.so.6+0x1df54`) are context; the user-code locations are the fix sites. A `llvm-symbolizer was not found on device` warning means llvm-symbolizer is missing from the device — the binary ships in the SDK's `tools/user-demand/symbolizer_<arch>.tar.gz` (x86_64/i386/armel; no aarch64 build) — and the report arrives unsymbolized.
+**Reading results:** `report_generated: false` means no errors were found (success, not failure). System frames (`/lib/libc.so.6+0x1df54`) are context; the user-code locations are the fix sites. A `llvm-symbolizer was not found on device` warning means llvm-symbolizer is missing from the device — the binary ships in the SDK's `tools/user-demand/symbolizer_<version>_<arch>.tar.gz` (`armel` for armv7l, `i386` for i586/i686, `x86_64`; no aarch64 build), extracted on the host and pushed to `/usr/bin` on the device — and the report arrives unsymbolized.
 
 **Dependencies:** `tizen-build-project` (same build pipeline), `tizen-install-app` (same install pipeline), `tizen-device-manager` (device listing), `tizen-dlog-analyzer` (live problem reports are routed there, not here)
 

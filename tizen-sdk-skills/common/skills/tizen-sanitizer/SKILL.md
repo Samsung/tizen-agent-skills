@@ -146,9 +146,10 @@ Failure handling — every error carries a stable code:
 
 Warnings to surface: `llvm-symbolizer was not found on device …` — the report arrives
 unsymbolized unless llvm-symbolizer is installed on the device. The binary ships in the
-SDK's `tools/user-demand/symbolizer_<arch>.tar.gz` (x86_64/i386/armel — no aarch64 build)
-and must be extracted to /usr/bin on the device (root + writable root FS; this procedure
-is not yet verified on a real device).
+SDK's `tools/user-demand/symbolizer_<version>_<arch>.tar.gz` (`armel` for armv7l, `i386` for
+i586/i686, `x86_64` — no aarch64 build): extract it on the host and push it to /usr/bin on
+the device with `tizen-file-transfer` (root + writable root FS; this procedure is not yet
+verified on a real device).
 
 Troubleshooting: if a `start` run died mid-build, the next `start` auto-recovers and
 warns. The recovery marker lives in `~/.tizen-sdk-skills/sanitizer/` (never in the

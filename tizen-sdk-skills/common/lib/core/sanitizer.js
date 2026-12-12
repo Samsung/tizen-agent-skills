@@ -586,11 +586,12 @@ function sdbShell(sdbPath, serial, command, timeout) {
 
 /**
  * Best-effort check for llvm-symbolizer on the device. The binary ships in
- * the SDK's tools/user-demand/symbolizer_<arch>.tar.gz (package "symbolizer",
- * architectures x86_64/i386/armel — no aarch64 build) and must be extracted
- * to /usr/bin on the device so reports arrive already symbolized with
- * file:line:column. Emits a warning — not an error — when absent, so a
- * missing binary degrades report quality instead of blocking the run.
+ * the SDK's tools/user-demand/symbolizer_<version>_<arch>.tar.gz (package
+ * "symbolizer"; arch armel for armv7l, i386 for i586/i686, x86_64 — no
+ * aarch64 build). Extracted on the host and pushed to /usr/bin on the
+ * device, it makes reports arrive already symbolized with file:line:column.
+ * Emits a warning — not an error — when absent, so a missing binary
+ * degrades report quality instead of blocking the run.
  */
 function checkSymbolizer(sdbPath, serial, warnings) {
   try {
@@ -603,10 +604,11 @@ function checkSymbolizer(sdbPath, serial, warnings) {
   } catch (_e) {
     warnings.push(
       `llvm-symbolizer was not found on device ${serial} — the report ` +
-        "arrives unsymbolized (addresses instead of file:line). Install the " +
-        "binary from the SDK's tools/user-demand/symbolizer_<arch>.tar.gz " +
-        "(x86_64, i386 or armel; no aarch64 build) to /usr/bin on the " +
-        "device. Requires root (sdb root on) and a writable root filesystem " +
+        "arrives unsymbolized (addresses instead of file:line). The binary " +
+        "ships in the SDK's tools/user-demand/symbolizer_<version>_<arch>.tar.gz " +
+        "(armel for armv7l, i386 for i586/i686, x86_64; no aarch64 build): " +
+        "extract it on the host and sdb push it to /usr/bin on the device. " +
+        "Requires root (sdb root on) and a writable root filesystem " +
         "— this procedure is not yet verified on a real device. Note: the " +
         "sanitizer launch options do not set ASAN_SYMBOLIZER_PATH, so the " +
         "binary must be found via PATH.",
