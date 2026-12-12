@@ -78,7 +78,10 @@ export function runCli(
 /** Stops the CLI and every process it started. */
 function killTree(pid: number): void {
   if (process.platform === "win32") {
-    spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true });
+    // A failed cancel must not surface as an uncaught extension-host error.
+    spawn("taskkill", ["/pid", String(pid), "/T", "/F"], {
+      windowsHide: true,
+    }).on("error", () => undefined);
     return;
   }
   try {
