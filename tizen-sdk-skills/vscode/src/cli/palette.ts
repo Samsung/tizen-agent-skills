@@ -53,6 +53,7 @@ const SHORTCUTS: readonly Shortcut[] = [
     showResult: true,
   },
   { id: "tizenAiExtension.cli.createProject", command: "create-project" },
+  { id: "tizenAiExtension.cli.installSdk", command: "sdk-install" },
 ];
 
 export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {

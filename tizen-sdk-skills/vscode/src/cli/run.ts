@@ -40,7 +40,14 @@ export function runCli(
     // stop the scripts, tz and downloads it started, not just the CLI.
     const child = spawn(process.execPath, [bin, ...argv], {
       cwd,
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+      // No agent is there to run an installer handed back as suggested_fix,
+      // so the installer commands (sdk-install, platform-install, …) run it
+      // themselves and report the installed result.
+      env: {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: "1",
+        TIZEN_SDK_INLINE_INSTALLER: "1",
+      },
       windowsHide: true,
       detached: process.platform !== "win32",
     });

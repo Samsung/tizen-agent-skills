@@ -122,6 +122,11 @@
         "command": "tizenAiExtension.cli.createProject",
         "title": "Create Project",
         "category": "Tizen AI"
+      },
+      {
+        "command": "tizenAiExtension.cli.installSdk",
+        "title": "Install SDK",
+        "category": "Tizen AI"
       }
     ],
     "configuration": {

@@ -49,13 +49,16 @@ file or folder dialog, and password options are masked.
 | **Tizen AI: Launch Emulator** | `launch-emulator` |
 | **Tizen AI: List Templates** | `list-templates` |
 | **Tizen AI: Create Project** | `create-project`: pick the type, then a template from what `list-templates` returns for it, the parent folder and a name (checked for 10 letters/digits); offers **Open Project** when done |
+| **Tizen AI: Install SDK** | `sdk-install`: installs the Tizen SDK (10-15 minutes); More options offers `--tizen-version`, `--path`, `--force` and `--repo-url` |
 
 Progress shows in a notification with a **Cancel** button, which stops the
 CLI and every script, `tz` and download it started. The CLI's log goes
 to the **Tizen AI: SDK** output channel together with the full JSON result; the
 notification shows the result message and the first warning, or the error and
 its suggested fix. **List Devices** and **List Templates** open the output
-channel so the list is visible. The `--prompt-*` options of
+channel so the list is visible. Installer commands (`sdk-install`,
+`platform-install`, `tv-sdk-install`, `update-package` and the others) run the
+installer themselves and report the installed result. The `--prompt-*` options of
 `certificate-manager` need a terminal and are not offered; the password
 options use masked input instead.
 These commands build and run workspace code, so they run only in a trusted

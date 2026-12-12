@@ -10,13 +10,14 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 
 - **Command Palette entries for the `tizen-sdk` CLI.** **Tizen AI: Run SDK Command...** runs any
   `tizen-sdk` command, and **Build Project**, **Install App**, **List Devices**, **Launch
-  Emulator**, **List Templates** and **Create Project** run the common ones directly (Create
+  Emulator**, **List Templates**, **Create Project** and **Install SDK** run the common ones directly (Create
   Project picks the template from `list-templates` for the chosen type and offers **Open
   Project** when done). Every option is offered,
   read from `tizen-sdk --schema` (for example `build-project --build-type`, `--arch`,
   `--sign-profile`, `--clean`). The CLI is bundled in the extension and runs with VS Code's
   own Node, with a cancellable progress notification and its log in the **Tizen AI: SDK** output
-  channel. The commands run only in a trusted workspace.
+  channel. Installer commands such as `sdk-install` and `platform-install` run the installer
+  themselves instead of handing it back as `suggested_fix`. The commands run only in a trusted workspace.
 
 ### Changed
 

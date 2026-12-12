@@ -19,11 +19,13 @@ below use those release tags.
 - **VS Code: Command Palette entries for the `tizen-sdk` CLI.** The Tizen AI Extension
   bundles the `tizen-sdk` CLI and adds **Tizen AI: Run SDK Command...** for any command, plus
   **Build Project**, **Install App**, **List Devices**, **Launch Emulator**, **List
-  Templates** and **Create Project**, which picks the template from `list-templates` for the
+  Templates**, **Install SDK** and **Create Project**, which picks the template from `list-templates` for the
   chosen type and offers **Open Project** when done. Every option comes from `tizen-sdk --schema`, so the build options
   (`--build-type`, `--arch`, `--sign-profile`, `--clean`) are all available. Commands run
   with VS Code's own Node in a child process, show a cancellable progress notification, and
-  log to the **Tizen AI: SDK** output channel; they run only in a trusted workspace
+  log to the **Tizen AI: SDK** output channel. Installer commands such as `sdk-install` and
+  `platform-install` run the installer themselves (`TIZEN_SDK_INLINE_INSTALLER=1`) instead of
+  handing it back as `suggested_fix`. They run only in a trusted workspace
   (`vscode/README.md`).
 
 - **User guide for `tizen-sanitizer` (ASan/LSan).** A new scenario guide walks through
@@ -35,14 +37,14 @@ below use those release tags.
   (`docs/debug/scenario-sanitizer-walkthrough.en.md`,
   `docs/debug/scenario-sanitizer-walkthrough.md`).
 
-### Fixed
-
 ### Changed
 
 - **VS Code: the install commands name what they manage.** The Tizen AI Extension's
   install commands are renamed **Install / Re-sync Skills**, **Show Skill Install Status**,
   **Remove Installed Skills** and **Show Skill Install Log**, in the Command Palette and the
   Tizen AI sidebar. Command IDs are unchanged (`vscode/README.md`).
+
+### Fixed
 
 - **Reduce CLI startup and filesystem work.** The Node and disk-space runners
   load only their preflight module. `job list` cleans up expired jobs from a
