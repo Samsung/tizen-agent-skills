@@ -16,7 +16,7 @@
 ### 추가
 
 - **VS Code: `tizen-sdk` CLI를 커맨드 팔레트에서 실행.** Tizen AI Extension에 `tizen-sdk` CLI를
-  포함하고, 모든 명령을 고를 수 있는 **Tizen SDK: Run Command...**와 **Build Project**, **Install
+  포함하고, 모든 명령을 고를 수 있는 **Tizen AI: Run SDK Command...**와 **Build Project**, **Install
   App**, **List Devices**, **Launch Emulator**, **List Templates**, **Create Project**를
   추가했습니다. Create Project는 선택한 타입의 `list-templates` 결과에서 템플릿을 고르고, 완료되면
   **Open Project**를 제공합니다. 옵션은 모두 `tizen-sdk --schema`에서 읽어 오므로 빌드 옵션(`--build-type`, `--arch`, `--sign-profile`,

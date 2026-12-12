@@ -70,47 +70,58 @@
     "commands": [
       {
         "command": "tizenAiExtension.install",
-        "title": "Tizen AI: Install / Re-sync"
+        "title": "Install / Re-sync",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.showStatus",
-        "title": "Tizen AI: Show Install Status"
+        "title": "Show Install Status",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.remove",
-        "title": "Tizen AI: Remove Installed Files"
+        "title": "Remove Installed Files",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.showLog",
-        "title": "Tizen AI: Show Log"
+        "title": "Show Log",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.cli.run",
-        "title": "Tizen SDK: Run Command..."
+        "title": "Run SDK Command...",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.cli.buildProject",
-        "title": "Tizen SDK: Build Project"
+        "title": "Build Project",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.cli.installApp",
-        "title": "Tizen SDK: Install App"
+        "title": "Install App",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.cli.listDevices",
-        "title": "Tizen SDK: List Devices"
+        "title": "List Devices",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.cli.launchEmulator",
-        "title": "Tizen SDK: Launch Emulator"
+        "title": "Launch Emulator",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.cli.listTemplates",
-        "title": "Tizen SDK: List Templates"
+        "title": "List Templates",
+        "category": "Tizen AI"
       },
       {
         "command": "tizenAiExtension.cli.createProject",
-        "title": "Tizen SDK: Create Project"
+        "title": "Create Project",
+        "category": "Tizen AI"
       }
     ],
     "configuration": {

@@ -42,13 +42,13 @@ file or folder dialog, and password options are masked.
 
 | Command | Runs |
 |---|---|
-| **Tizen SDK: Run Command...** | Any of the `tizen-sdk` commands, picked from a list |
-| **Tizen SDK: Build Project** | `build-project` on the workspace folder; More options offers `--build-type`, `--arch`, `--sign-profile` and `--clean` |
-| **Tizen SDK: Install App** | `install-app` (`--package` from a file dialog, optional `--serial`, `--run`) |
-| **Tizen SDK: List Devices** | `device-manager --action list` |
-| **Tizen SDK: Launch Emulator** | `launch-emulator` |
-| **Tizen SDK: List Templates** | `list-templates` |
-| **Tizen SDK: Create Project** | `create-project`: pick the type, then a template from what `list-templates` returns for it, the parent folder and a name (checked for 10 letters/digits); offers **Open Project** when done |
+| **Tizen AI: Run SDK Command...** | Any of the `tizen-sdk` commands, picked from a list |
+| **Tizen AI: Build Project** | `build-project` on the workspace folder; More options offers `--build-type`, `--arch`, `--sign-profile` and `--clean` |
+| **Tizen AI: Install App** | `install-app` (`--package` from a file dialog, optional `--serial`, `--run`) |
+| **Tizen AI: List Devices** | `device-manager --action list` |
+| **Tizen AI: Launch Emulator** | `launch-emulator` |
+| **Tizen AI: List Templates** | `list-templates` |
+| **Tizen AI: Create Project** | `create-project`: pick the type, then a template from what `list-templates` returns for it, the parent folder and a name (checked for 10 letters/digits); offers **Open Project** when done |
 
 Progress shows in a notification with a **Cancel** button, which stops the
 CLI and every script, `tz` and download it started. The CLI's log goes

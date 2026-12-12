@@ -8,7 +8,7 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 
 ### Added
 
-- **Command Palette entries for the `tizen-sdk` CLI.** **Tizen SDK: Run Command...** runs any
+- **Command Palette entries for the `tizen-sdk` CLI.** **Tizen AI: Run SDK Command...** runs any
   `tizen-sdk` command, and **Build Project**, **Install App**, **List Devices**, **Launch
   Emulator**, **List Templates** and **Create Project** run the common ones directly (Create
   Project picks the template from `list-templates` for the chosen type and offers **Open
