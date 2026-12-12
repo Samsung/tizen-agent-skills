@@ -43,6 +43,11 @@ import {
   mirrorDir,
 } from "../install/fsutil";
 import { guardMarkers } from "../install/guardSection";
+import {
+  INSTALL_LOCK_NAME,
+  STALE_LOCK_MS,
+  acquireInstallLock,
+} from "../install/lock";
 import { installCodexHooks, removeCodexHooks } from "../install/hooks";
 import { readManifest, writeManifest, manifestPath } from "../install/manifest";
 import { takeLog } from "./vscode-stub";
@@ -273,6 +278,63 @@ test("the manifest records exactly what we wrote, and nothing of the user's", as
     assert.ok(!result.owned.skills.includes(u), `${u} must not be claimed`);
     assert.ok(!result.owned.agents.includes(u), `${u} must not be claimed`);
   }
+});
+
+test("the install lock lets one window in at a time", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "tizen-lock-"));
+  const release = acquireInstallLock(home);
+  assert.ok(release, "the first window takes the lock");
+  assert.strictEqual(
+    acquireInstallLock(home),
+    undefined,
+    "a second window is refused",
+  );
+  release();
+  assert.ok(
+    !fs.existsSync(path.join(home, INSTALL_LOCK_NAME)),
+    "release removes the lock",
+  );
+  const again = acquireInstallLock(home);
+  assert.ok(again, "the lock can be taken again after release");
+  again();
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+test("a stale install lock is taken over; a fresh one is not", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "tizen-lock-"));
+  fs.mkdirSync(path.join(home, INSTALL_LOCK_NAME));
+  const now = Date.now();
+  assert.strictEqual(
+    acquireInstallLock(home, now + STALE_LOCK_MS - 60_000),
+    undefined,
+    "a lock younger than STALE_LOCK_MS is respected",
+  );
+  const release = acquireInstallLock(home, now + STALE_LOCK_MS + 60_000);
+  assert.ok(release, "a lock older than STALE_LOCK_MS is taken over");
+  release();
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+test("a window that lost a stale lock does not release the new holder's lock", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "tizen-lock-"));
+  const lock = path.join(home, INSTALL_LOCK_NAME);
+  const first = acquireInstallLock(home);
+  assert.ok(first, "the first window takes the lock");
+  const second = acquireInstallLock(home, Date.now() + STALE_LOCK_MS + 60_000);
+  assert.ok(second, "another window takes over once the lock looks stale");
+  first();
+  assert.ok(
+    fs.existsSync(lock),
+    "the first window's release leaves the new lock",
+  );
+  assert.strictEqual(
+    acquireInstallLock(home),
+    undefined,
+    "the new lock still holds",
+  );
+  second();
+  assert.ok(!fs.existsSync(lock), "the holder's release removes it");
+  fs.rmSync(home, { recursive: true, force: true });
 });
 
 test("re-installing is idempotent and prunes stale files inside our skills", async () => {

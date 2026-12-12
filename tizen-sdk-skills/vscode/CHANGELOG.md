@@ -27,6 +27,15 @@ The extension ships the skill and agent asset tree, so entries below cover both 
   Skills**, **Show Skill Install Status**, **Remove Installed Skills** and **Show Skill Install
   Log**, in the Command Palette and the Tizen AI sidebar. Command IDs are unchanged.
 
+### Fixed
+
+- **Only one window installs at a time.** After an update, every open VS Code window started
+  the auto-sync at once and mirrored and pruned the same directories together, so the install
+  could end up without some agents and skills. The install, the auto-sync and **Remove
+  Installed Skills** now take the lock directory `~/.tizen-sdk-skills-install.lock`. A window
+  that finds it held skips the auto-sync, or says so when you ran the command yourself. A lock
+  older than 10 minutes, left by a window that died mid-install, is taken over.
+
 ## [1.12.0] — 2026-12-07
 
 The extension version tracks the updated skill and agent asset tree. **(skills)** New

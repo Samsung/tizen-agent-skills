@@ -46,6 +46,14 @@ below use those release tags.
 
 ### Fixed
 
+- **VS Code: only one window installs at a time.** Every open VS Code window started the
+  auto-sync at once after an extension update, and the windows mirrored and pruned the same
+  directories together, so the install could end up without some agents and skills. The
+  install, the auto-sync and **Remove Installed Skills** now take a lock directory
+  (`~/.tizen-sdk-skills-install.lock`); a window that finds it held skips the auto-sync and
+  says so for a manual run. A lock older than 10 minutes, left by a window that died
+  mid-install, is taken over (`vscode/src/install/lock.ts`).
+
 - **Reduce CLI startup and filesystem work.** The Node and disk-space runners
   load only their preflight module. `job list` cleans up expired jobs from a
   single directory listing, and an expired job no longer deletes the meta and
