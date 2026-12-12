@@ -1598,6 +1598,8 @@ node <plugin>/lib/cli/sanitizer-cli.js analyze --report <projectDir>/reportASAN.
 
 **Dependencies:** `tizen-build-project` (same build pipeline), `tizen-install-app` (same install pipeline), `tizen-device-manager` (device listing), `tizen-dlog-analyzer` (live problem reports are routed there, not here)
 
+**Details:** [debug/scenario-sanitizer-walkthrough.en.md](debug/scenario-sanitizer-walkthrough.en.md)
+
 ---
 
 ## Skill Dependency Flow

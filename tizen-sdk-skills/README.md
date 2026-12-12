@@ -483,7 +483,7 @@ or test suite is added.
 | VS Code extension tests | 122 cases in 3 files | `cd vscode && npm test` |
 | Hook tests | 261 cases | `bash common/hooks/hooks.test.sh` |
 | Integration TCs (`tests/tc/`) | 301 TCs in 294 YAML files — safe 76 / mutating 79 / device 146; approved 291 | `cd tests && node scripts/verify-doc-stats.mjs` |
-| Documentation | 225 Markdown files (`docs/` 93 in en/ko pairs), 66 SKILL.md | `git ls-files \| grep -c '\.md$'` |
+| Documentation | 227 Markdown files (`docs/` 95 in en/ko pairs), 66 SKILL.md | `git ls-files \| grep -c '\.md$'` |
 
 ### Releases
 
@@ -514,6 +514,7 @@ before the plugin moved to this repository are not republished here.
 - [Native App Debugging (GDB)](docs/debug/scenario-native-debug-walkthrough.en.md)
 - [.NET App Debugging (netcoredbg)](docs/debug/scenario-dotnet-debug-walkthrough.en.md)
 - [DLog Analyzer](docs/debug/scenario-dlog-analyzer-walkthrough.en.md)
+- [Memory Errors and Leaks (ASan/LSan)](docs/debug/scenario-sanitizer-walkthrough.en.md)
 - [Certificate Manager Guide](docs/certificate/certificate-manager-guide.en.md)
 - [Emulator Manager](docs/emulator/emulator-manager-walkthrough.en.md)
 - [Playwright Test](docs/test/scenario-playwright-test-walkthrough.en.md)
