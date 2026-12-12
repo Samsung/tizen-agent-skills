@@ -52,7 +52,7 @@ file or folder dialog, and password options are masked.
 
 Progress shows in a notification with a **Cancel** button, which stops the
 CLI and every script, `tz` and download it started. The CLI's log goes
-to the **Tizen SDK** output channel together with the full JSON result; the
+to the **Tizen AI: SDK** output channel together with the full JSON result; the
 notification shows the result message and the first warning, or the error and
 its suggested fix. **List Devices** and **List Templates** open the output
 channel so the list is visible. The `--prompt-*` options of

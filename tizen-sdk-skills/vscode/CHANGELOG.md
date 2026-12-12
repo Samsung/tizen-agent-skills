@@ -15,7 +15,7 @@ The extension ships the skill and agent asset tree, so entries below cover both 
   Project** when done). Every option is offered,
   read from `tizen-sdk --schema` (for example `build-project --build-type`, `--arch`,
   `--sign-profile`, `--clean`). The CLI is bundled in the extension and runs with VS Code's
-  own Node, with a cancellable progress notification and its log in the **Tizen SDK** output
+  own Node, with a cancellable progress notification and its log in the **Tizen AI: SDK** output
   channel. The commands run only in a trusted workspace.
 
 ## [1.12.0] — 2026-12-07

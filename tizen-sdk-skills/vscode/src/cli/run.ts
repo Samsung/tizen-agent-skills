@@ -12,7 +12,7 @@ import { CommandSchema, Envelope } from "./argv";
 let channel: vscode.OutputChannel | undefined;
 
 export function cliOutput(): vscode.OutputChannel {
-  if (!channel) channel = vscode.window.createOutputChannel("Tizen SDK");
+  if (!channel) channel = vscode.window.createOutputChannel("Tizen AI: SDK");
   return channel;
 }
 
