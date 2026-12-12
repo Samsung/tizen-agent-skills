@@ -37,6 +37,13 @@ below use those release tags.
 
 ### Fixed
 
+### Changed
+
+- **VS Code: the install commands name what they manage.** The Tizen AI Extension's
+  install commands are renamed **Install / Re-sync Skills**, **Show Skill Install Status**,
+  **Remove Installed Skills** and **Show Skill Install Log**, in the Command Palette and the
+  Tizen AI sidebar. Command IDs are unchanged (`vscode/README.md`).
+
 - **Reduce CLI startup and filesystem work.** The Node and disk-space runners
   load only their preflight module. `job list` cleans up expired jobs from a
   single directory listing, and an expired job no longer deletes the meta and

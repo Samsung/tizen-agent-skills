@@ -18,6 +18,13 @@ The extension ships the skill and agent asset tree, so entries below cover both 
   own Node, with a cancellable progress notification and its log in the **Tizen AI: SDK** output
   channel. The commands run only in a trusted workspace.
 
+### Changed
+
+- **The install commands name what they manage.** **Install / Re-sync**, **Show Install
+  Status**, **Remove Installed Files** and **Show Log** are renamed **Install / Re-sync
+  Skills**, **Show Skill Install Status**, **Remove Installed Skills** and **Show Skill Install
+  Log**, in the Command Palette and the Tizen AI sidebar. Command IDs are unchanged.
+
 ## [1.12.0] — 2026-12-07
 
 The extension version tracks the updated skill and agent asset tree. **(skills)** New

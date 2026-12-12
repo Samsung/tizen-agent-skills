@@ -9,10 +9,10 @@
 //      The version is recorded only after a *successful* install, so a failed
 //      sync is retried on the next start instead of being marked done.
 //   2. Register four commands:
-//      - Install / Re-sync (manual re-run)
-//      - Show Install Status (validation results)
-//      - Remove Installed Files (uninstall cleanup)
-//      - Show Log (open the OutputChannel)
+//      - Install / Re-sync Skills (manual re-run)
+//      - Show Skill Install Status (validation results)
+//      - Remove Installed Skills (uninstall cleanup)
+//      - Show Skill Install Log (open the OutputChannel)
 //      plus the Tizen SDK palette commands that run the bundled tizen-sdk
 //      CLI (src/cli/palette.ts).
 import * as vscode from "vscode";
@@ -72,10 +72,10 @@ interface CommandDef {
 }
 
 const TREE_COMMANDS: readonly CommandDef[] = [
-  { id: "tizenAiExtension.install", label: "Install / Re-sync" },
-  { id: "tizenAiExtension.showStatus", label: "Show Install Status" },
-  { id: "tizenAiExtension.remove", label: "Remove Installed Files" },
-  { id: "tizenAiExtension.showLog", label: "Show Log" },
+  { id: "tizenAiExtension.install", label: "Install / Re-sync Skills" },
+  { id: "tizenAiExtension.showStatus", label: "Show Skill Install Status" },
+  { id: "tizenAiExtension.remove", label: "Remove Installed Skills" },
+  { id: "tizenAiExtension.showLog", label: "Show Skill Install Log" },
 ] as const;
 
 let extensionContext: vscode.ExtensionContext;
@@ -112,7 +112,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
   // Version-gated auto-install on activation.
   // Wrapped in try-catch: if globalState is not yet available (e.g. the
   // globalStorage directory does not exist), we still want the commands
-  // above to be registered so the user can run "Tizen AI: Install / Re-sync"
+  // above to be registered so the user can run "Tizen AI: Install / Re-sync Skills"
   // manually.
   try {
     const installedVersion = ctx.globalState.get<string>("installedVersion");
@@ -139,7 +139,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
             }
             writeStatus(
               "Auto-sync did not complete — it will be retried on the next start. " +
-                'Run "Tizen AI: Install / Re-sync" to retry now.',
+                'Run "Tizen AI: Install / Re-sync Skills" to retry now.',
               "Warning",
             );
             return undefined;
@@ -158,7 +158,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
     const message = e instanceof Error ? e.message : String(e);
     writeStatus(`Auto-sync setup failed: ${message}`, "Error");
     writeStatus(
-      'Run "Tizen AI: Install / Re-sync" manually to install skills and agents.',
+      'Run "Tizen AI: Install / Re-sync Skills" manually to install skills and agents.',
       "Warning",
     );
   }
@@ -235,7 +235,7 @@ async function doInstall(silent: boolean): Promise<boolean> {
     const version = getVersion();
     const targets = resolveTargets(config.targets, detectHosts());
 
-    writeSection("Tizen AI Extension — Install / Re-sync");
+    writeSection("Tizen AI Extension — Install / Re-sync Skills");
     writeStatus(`Extension version: ${version}`, "Info");
     writeStatus(`Assets directory: ${assetsDir}`, "Info");
 
@@ -369,7 +369,7 @@ async function doInstall(silent: boolean): Promise<boolean> {
       writeSection("Installation Completed with Errors");
       writeStatus(
         "One or more targets failed. Check the log above for details. " +
-          'Re-run "Tizen AI: Install / Re-sync" to retry.',
+          'Re-run "Tizen AI: Install / Re-sync Skills" to retry.',
         "Warning",
       );
       show();
@@ -523,7 +523,7 @@ async function runRemove(): Promise<void> {
   const home = getHome();
   const targets = resolveTargets(config.targets, detectHosts());
 
-  writeSection("Tizen AI Extension — Remove Installed Files");
+  writeSection("Tizen AI Extension — Remove Installed Skills");
 
   try {
     if (targets.claude) {

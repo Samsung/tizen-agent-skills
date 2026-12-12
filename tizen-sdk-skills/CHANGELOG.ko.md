@@ -34,6 +34,13 @@
 
 ### 수정
 
+### 변경
+
+- **VS Code: 설치 명령 이름에 관리 대상을 밝힙니다.** Tizen AI Extension의 설치 명령 이름을
+  커맨드 팔레트와 Tizen AI 사이드바에서 **Install / Re-sync Skills**, **Show Skill Install
+  Status**, **Remove Installed Skills**, **Show Skill Install Log**로 바꿨습니다. 명령 ID는
+  그대로입니다 (`vscode/README.md`).
+
 - **CLI 시작 비용과 파일 시스템 조회를 줄였습니다.** Node 및 디스크 공간 확인 러너는
   사전 점검 모듈만 불러옵니다. `job list`는 디렉터리를 한 번 읽어 오래된 작업을 정리하며,
   만료된 작업이 그 ID 뒤에 점이 붙은 ID의 최근 작업(예: `foo`와 `foo.bar`)의 메타와 로그를

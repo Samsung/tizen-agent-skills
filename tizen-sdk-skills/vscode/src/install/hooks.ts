@@ -161,7 +161,7 @@ export async function installClaudeHooks(
     if (shapeError) {
       writeStatus(
         `${settingsFile}: ${shapeError} — skipping automated merge so the existing ` +
-          'value is not discarded. Fix the shape and re-run "Tizen AI: Install / Re-sync", ' +
+          'value is not discarded. Fix the shape and re-run "Tizen AI: Install / Re-sync Skills", ' +
           "or merge the hook entries manually (see OutputChannel).",
         "Warning",
       );
