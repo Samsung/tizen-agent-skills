@@ -42,11 +42,14 @@ export function runCli(
       cwd,
       // No agent is there to run an installer handed back as suggested_fix,
       // so the installer commands (sdk-install, platform-install, …) run it
-      // themselves and report the installed result.
+      // themselves and report the installed result. An inline installer is
+      // stopped after TIZEN_TOOL_TIMEOUT (30 min by default); give it an hour,
+      // as the mutating-tier test runner does. Cancel still stops it at once.
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: "1",
         TIZEN_SDK_INLINE_INSTALLER: "1",
+        TIZEN_TOOL_TIMEOUT: process.env.TIZEN_TOOL_TIMEOUT || "3600000",
       },
       windowsHide: true,
       detached: process.platform !== "win32",

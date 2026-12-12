@@ -50,6 +50,7 @@ import {
   installedPlatforms,
   missingRequired,
   pathKind,
+  platformVersionProblem,
   projectNameProblem,
   summarizeEnvelope,
 } from "../cli/argv";
@@ -978,6 +979,14 @@ test("projectNameProblem applies the 10 letters/digits rule", () => {
   assert.match(projectNameProblem("MyApp") ?? "", /has 5/);
   assert.match(projectNameProblem("") ?? "", /Enter an app name/);
   assert.match(projectNameProblem("ws/MyTizenWebApp") ?? "", /not a path/);
+});
+
+test("platformVersionProblem accepts X.Y only", () => {
+  assert.strictEqual(platformVersionProblem("9.0"), undefined);
+  assert.strictEqual(platformVersionProblem(" 10.0 "), undefined);
+  assert.match(platformVersionProblem("9") ?? "", /X\.Y/);
+  assert.match(platformVersionProblem("tizen-9.0") ?? "", /X\.Y/);
+  assert.match(platformVersionProblem("") ?? "", /X\.Y/);
 });
 
 test("installedPlatforms lists installed versions newest first", () => {

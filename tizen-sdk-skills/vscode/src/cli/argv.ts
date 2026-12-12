@@ -98,6 +98,13 @@ export function projectNameProblem(name: string): string | undefined {
     : `Needs at least 10 ASCII letters/digits (has ${count}), e.g. MyTizenWebApp.`;
 }
 
+/** Why a typed --platform-version is refused, or undefined when it is X.Y. */
+export function platformVersionProblem(version: string): string | undefined {
+  return /^\d+\.\d+$/.test(version.trim())
+    ? undefined
+    : "Enter a version as X.Y, e.g. 9.0.";
+}
+
 export interface InstalledPlatform {
   version: string;
   profiles: string[];

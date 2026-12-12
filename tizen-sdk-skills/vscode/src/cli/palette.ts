@@ -15,6 +15,7 @@ import {
   installedPlatforms,
   missingRequired,
   pathKind,
+  platformVersionProblem,
   projectNameProblem,
   summarizeEnvelope,
 } from "./argv";
@@ -247,10 +248,15 @@ async function ask(
   return askOption(flag, opt);
 }
 
+const OTHER_VERSION = "Other version...";
+
 /**
  * Picks one of the installed platforms, newest first and marked as the
- * recommended one. "" when platform-list has none to offer: create-project
- * then uses its own default and reports a missing platform itself.
+ * recommended one. platform-list reads the install record, while
+ * create-project accepts any platform on disk (one Tizen Studio installed,
+ * for example), so "Other version..." lets the user type one the list does
+ * not show. "" when platform-list has none to offer: create-project then
+ * uses its own default and reports a missing platform itself.
  */
 async function pickPlatformVersion(
   ctx: vscode.ExtensionContext,
@@ -266,16 +272,28 @@ async function pickPlatformVersion(
     envelope.status === "success" ? installedPlatforms(envelope.result) : [];
   if (platforms.length === 0) return "";
   const picked = await vscode.window.showQuickPick(
-    platforms.map((p, i) => ({
-      label: p.version,
-      description: i === 0 ? "newest installed (recommended)" : undefined,
-      detail: p.profiles.length
-        ? `profiles: ${p.profiles.join(", ")}`
-        : undefined,
-    })),
+    platforms
+      .map((p, i) => ({
+        label: p.version,
+        description: i === 0 ? "newest installed (recommended)" : undefined,
+        detail: p.profiles.length
+          ? `profiles: ${p.profiles.join(", ")}`
+          : undefined,
+      }))
+      .concat({
+        label: OTHER_VERSION,
+        description: undefined,
+        detail: "Type an installed X.Y version that is not listed",
+      }),
     { title: "--platform-version — installed Tizen platform to use" },
   );
-  return picked?.label;
+  if (picked?.label !== OTHER_VERSION) return picked?.label;
+  const typed = await vscode.window.showInputBox({
+    title: "--platform-version — installed Tizen platform to use (X.Y)",
+    ignoreFocusOut: true,
+    validateInput: (v) => platformVersionProblem(v),
+  });
+  return typed?.trim();
 }
 
 async function pickTemplate(
