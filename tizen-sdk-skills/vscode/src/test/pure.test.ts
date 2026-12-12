@@ -962,6 +962,13 @@ test("summarizeEnvelope reports success, failure and the suggested fix", () => {
     summarizeEnvelope("x", { status: "failure", errors: [] }),
     "x failed: no error message",
   );
+  assert.strictEqual(
+    summarizeEnvelope("x", {
+      status: "success",
+      warnings: ["No device is connected."],
+    }),
+    "x succeeded. Warning: No device is connected.",
+  );
 });
 
 test("projectNameProblem applies the 10 letters/digits rule", () => {

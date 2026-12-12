@@ -50,9 +50,14 @@ file or folder dialog, and password options are masked.
 | **Tizen SDK: List Templates** | `list-templates` |
 | **Tizen SDK: Create Project** | `create-project`: pick the type, then a template from what `list-templates` returns for it, the parent folder and a name (checked for 10 letters/digits); offers **Open Project** when done |
 
-Progress shows in a notification with a **Cancel** button. The CLI's log goes
+Progress shows in a notification with a **Cancel** button, which stops the
+CLI and every script, `tz` and download it started. The CLI's log goes
 to the **Tizen SDK** output channel together with the full JSON result; the
-notification shows the result message, or the error and its suggested fix.
+notification shows the result message and the first warning, or the error and
+its suggested fix. **List Devices** and **List Templates** open the output
+channel so the list is visible. The `--prompt-*` options of
+`certificate-manager` need a terminal and are not offered; the password
+options use masked input instead.
 These commands build and run workspace code, so they run only in a trusted
 workspace.
 
@@ -97,6 +102,9 @@ The build writes only to `dist/` — `git status` should stay clean after it.
 
 ```bash
 pnpm install
+# The build also bundles the tizen-sdk CLI from ../tizen-cli, so install its
+# dependencies too (once):
+pnpm --dir ../tizen-cli install --frozen-lockfile
 ```
 
 If `pnpm` is not on your PATH (a common case — the pnpm standalone installer does not always set it), pick one:

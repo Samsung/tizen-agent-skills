@@ -86,6 +86,8 @@ export function pathKind(flag: string): "file" | "folder" | undefined {
 /**
  * Why a create-project --name would be refused, or undefined when it is fine.
  * Tizen derives the 10-character package ID from its ASCII letters/digits.
+ * Mirrors validatePackageId() in common/lib/core/project.js, which the CLI
+ * applies; change both together.
  */
 export function projectNameProblem(name: string): string | undefined {
   if (!name.trim()) return "Enter an app name.";
@@ -104,6 +106,7 @@ interface EnvelopeError {
 export interface Envelope {
   status?: string;
   result?: unknown;
+  warnings?: string[];
   errors?: EnvelopeError[];
 }
 
@@ -111,9 +114,12 @@ export interface Envelope {
 export function summarizeEnvelope(command: string, env: Envelope): string {
   if (env.status === "success") {
     const msg = (env.result as { message?: unknown } | null)?.message;
-    return typeof msg === "string" && msg
-      ? `${command}: ${msg}`
-      : `${command} succeeded.`;
+    const text =
+      typeof msg === "string" && msg
+        ? `${command}: ${msg}`
+        : `${command} succeeded.`;
+    const warning = env.warnings?.[0];
+    return warning ? `${text} Warning: ${warning}` : text;
   }
   const err = env.errors?.[0];
   let text = `${command} failed: ${err?.message || "no error message"}`;

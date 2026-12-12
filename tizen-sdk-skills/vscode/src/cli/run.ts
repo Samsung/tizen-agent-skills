@@ -36,19 +36,24 @@ export function runCli(
   const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   const out = cliOutput();
   return new Promise((resolve) => {
+    // detached on POSIX makes the CLI a process-group leader, so Cancel can
+    // stop the scripts, tz and downloads it started, not just the CLI.
     const child = spawn(process.execPath, [bin, ...argv], {
       cwd,
       env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
       windowsHide: true,
+      detached: process.platform !== "win32",
     });
     let stdout = "";
     let cancelled = false;
     token?.onCancellationRequested(() => {
       cancelled = true;
-      child.kill();
+      if (child.pid !== undefined) killTree(child.pid);
     });
-    child.stdout.on("data", (d: Buffer) => (stdout += d.toString()));
-    child.stderr.on("data", (d: Buffer) => out.append(d.toString()));
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (d: string) => (stdout += d));
+    child.stderr.on("data", (d: string) => out.append(d));
     child.on("error", (e) =>
       resolve({
         envelope: { status: "failure", errors: [{ message: e.message }] },
@@ -68,6 +73,19 @@ export function runCli(
       resolve({ envelope, cancelled });
     });
   });
+}
+
+/** Stops the CLI and every process it started. */
+function killTree(pid: number): void {
+  if (process.platform === "win32") {
+    spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true });
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch {
+    // The group is already gone.
+  }
 }
 
 let schemaCache: Record<string, CommandSchema> | undefined;

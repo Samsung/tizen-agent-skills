@@ -25,6 +25,8 @@ interface Shortcut {
   /** Fills option values before the prompts; undefined cancels. */
   presets?: () => Promise<OptionValues | undefined>;
   askOptional?: boolean;
+  /** Open the output channel on success: the result is a list to read. */
+  showResult?: boolean;
 }
 
 const SHORTCUTS: readonly Shortcut[] = [
@@ -42,9 +44,14 @@ const SHORTCUTS: readonly Shortcut[] = [
     command: "device-manager",
     presets: async () => ({ "--action": "list" }),
     askOptional: false,
+    showResult: true,
   },
   { id: "tizenAiExtension.cli.launchEmulator", command: "launch-emulator" },
-  { id: "tizenAiExtension.cli.listTemplates", command: "list-templates" },
+  {
+    id: "tizenAiExtension.cli.listTemplates",
+    command: "list-templates",
+    showResult: true,
+  },
   { id: "tizenAiExtension.cli.createProject", command: "create-project" },
 ];
 
@@ -56,7 +63,15 @@ export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
     ...SHORTCUTS.map((s) =>
       vscode.commands.registerCommand(s.id, async () => {
         const presets = s.presets ? await s.presets() : {};
-        if (presets) await promptAndRun(ctx, s.command, presets, s.askOptional);
+        if (presets) {
+          await promptAndRun(
+            ctx,
+            s.command,
+            presets,
+            s.askOptional,
+            s.showResult,
+          );
+        }
       }),
     ),
   );
@@ -67,6 +82,7 @@ async function promptAndRun(
   name?: string,
   presets: OptionValues = {},
   askOptional = true,
+  showResult = false,
 ): Promise<void> {
   if (!vscode.workspace.isTrusted) {
     vscode.window.showWarningMessage(
@@ -104,8 +120,11 @@ async function promptAndRun(
     values[flag] = value;
   }
 
+  // --prompt-* options read a password from a terminal, which the child
+  // process does not have; the masked input of the password option covers them.
   const optional = Object.entries(spec.args).filter(
-    ([flag, opt]) => !opt.required && !(flag in values),
+    ([flag, opt]) =>
+      !opt.required && !(flag in values) && !flag.startsWith("--prompt-"),
   );
   if (askOptional && optional.length > 0) {
     const picked = await vscode.window.showQuickPick(
@@ -134,7 +153,7 @@ async function promptAndRun(
     }
   }
 
-  await execute(ctx, name, spec, values);
+  await execute(ctx, name, spec, values, showResult);
 }
 
 async function execute(
@@ -142,6 +161,7 @@ async function execute(
   name: string,
   spec: CommandSchema,
   values: OptionValues,
+  showResult: boolean,
 ): Promise<void> {
   const argv = buildArgv(name, spec, values);
   const out = cliOutput();
@@ -164,6 +184,7 @@ async function execute(
     vscode.window.showInformationMessage(`tizen-sdk ${name} was cancelled.`);
     return;
   }
+  if (showResult && envelope.status === "success") out.show(true);
   const text = summarizeEnvelope(`tizen-sdk ${name}`, envelope);
   const projectPath = (envelope.result as { project_path?: unknown } | null)
     ?.project_path;
