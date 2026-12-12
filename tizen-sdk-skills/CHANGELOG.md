@@ -17,13 +17,13 @@ below use those release tags.
 ### Added
 
 - **VS Code: Command Palette entries for the `tizen-sdk` CLI.** The Tizen AI Extension
-  bundles the `tizen-sdk` CLI and adds **Tizen SDK: Run Command...** for any command, plus
+  bundles the `tizen-sdk` CLI and adds **Tizen AI: Run SDK Command...** for any command, plus
   **Build Project**, **Install App**, **List Devices**, **Launch Emulator**, **List
   Templates** and **Create Project**, which picks the template from `list-templates` for the
   chosen type and offers **Open Project** when done. Every option comes from `tizen-sdk --schema`, so the build options
   (`--build-type`, `--arch`, `--sign-profile`, `--clean`) are all available. Commands run
   with VS Code's own Node in a child process, show a cancellable progress notification, and
-  log to the **Tizen SDK** output channel; they run only in a trusted workspace
+  log to the **Tizen AI: SDK** output channel; they run only in a trusted workspace
   (`vscode/README.md`).
 
 - **User guide for `tizen-sanitizer` (ASan/LSan).** A new scenario guide walks through
