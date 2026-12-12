@@ -25,13 +25,13 @@ a report that points to the lines in your code.
 Check these things first. If one is missing, the skill stops before it builds
 anything and tells you what to fix.
 
-| Requirement | How to check |
-|---|---|
-| The `tizen-sdk-skills` plugin, version 1.12.0 or later | Ask "What version of tizen-sdk-skills is installed?" |
-| A native project with `tizen_native_project.yaml` | Created with `tizen-create-project` (Native) |
-| `build_type: Debug` in `tizen_native_project.yaml` | Release builds are refused |
-| A compiler that matches the platform version | `compiler: gcc` for Tizen 10.0 and later, `compiler: llvm` for Tizen 9.0 and earlier |
-| One real device connected over `sdb` | Ask "Show me the connected devices" |
+| Requirement                                            | How to check                                                                         |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| The `tizen-sdk-skills` plugin, version 1.12.0 or later | Ask "What version of tizen-sdk-skills is installed?"                                 |
+| A native project with `tizen_native_project.yaml`      | Created with `tizen-create-project` (Native)                                         |
+| `build_type: Debug` in `tizen_native_project.yaml`     | Release builds are refused                                                           |
+| A compiler that matches the platform version           | `compiler: gcc` for Tizen 10.0 and later, `compiler: llvm` for Tizen 9.0 and earlier |
+| One real device connected over `sdb`                   | Ask "Show me the connected devices"                                                  |
 
 A part of `tizen_native_project.yaml` for a Tizen 10.0 project looks like this:
 
@@ -41,21 +41,21 @@ compiler: gcc
 ```
 
 > 💡 **Readable stack traces.** For `file:line` locations in the report, the device needs
-> `llvm-symbolizer`, which comes with the `tizen-sanitizer` on-demand package. Without it the
-> report still arrives, but with addresses instead of source lines, and the result carries a
-> warning that says so.
+> `llvm-symbolizer`, which comes with the `tizen-sanitizer` on-demand package. The plugin does
+> not install this package. Without it the check still works, but the report shows addresses
+> instead of source lines, and the result carries a warning that says so.
 
 ---
 
 ## The whole flow at a glance
 
-| Step | What happens | Who does it |
-|---|---|---|
-| 1 | Check the project, build type, compiler and device | Assistant |
-| 2 | Add the sanitizer flags, build, install, then remove the flags again | Assistant |
-| 3 | Launch the instrumented app on the device | Assistant |
-| 4 | Use the app so that the buggy code runs | **You** |
-| 5 | Collect the report, uninstall the test package, show the errors | Assistant |
+| Step | What happens                                                         | Who does it |
+| ---- | -------------------------------------------------------------------- | ----------- |
+| 1    | Check the project, build type, compiler and device                   | Assistant   |
+| 2    | Add the sanitizer flags, build, install, then remove the flags again | Assistant   |
+| 3    | Launch the instrumented app on the device                            | Assistant   |
+| 4    | Use the app so that the buggy code runs                              | **You**     |
+| 5    | Collect the report, uninstall the test package, show the errors      | Assistant   |
 
 ---
 
@@ -162,10 +162,10 @@ Analyze the sanitizer report in MyNativeApp/reportASAN.txt.
 
 ## Which sanitizer should I use?
 
-| You want to find | Use | Example request |
-|---|---|---|
-| Out-of-bounds access, use-after-free, double free | ASan | "Run ASan on this app" |
-| Memory that is allocated and never freed | LSan | "Check this app for leaks with LSan" |
+| You want to find                                  | Use  | Example request                      |
+| ------------------------------------------------- | ---- | ------------------------------------ |
+| Out-of-bounds access, use-after-free, double free | ASan | "Run ASan on this app"               |
+| Memory that is allocated and never freed          | LSan | "Check this app for leaks with LSan" |
 
 Run them one at a time. Start with ASan if you are not sure.
 
@@ -173,25 +173,26 @@ Run them one at a time. Start with ASan if you are not sure.
 
 ## Troubleshooting
 
-| Error code | What it means | What to do |
-|---|---|---|
-| `SANITIZER_VALIDATION_FAILED` | The project is not native, not a Debug build, or the compiler does not match the platform version | Follow the message. For example, set `build_type: Debug`, or use `gcc` for Tizen 10.0 and later and `llvm` for 9.0 and earlier |
-| `SANITIZER_PROJECT_NOT_FOUND` | The project folder does not exist | Check the path, or tell the assistant which project to use |
-| `SANITIZER_UNKNOWN_TYPE` | The sanitizer type is not ASan or LSan | Ask for ASan or LSan |
-| `SANITIZER_NO_SESSION` | You asked for the report before profiling started | Start profiling first (step 1) |
-| `SANITIZER_SDB_UNAVAILABLE` | `sdb` was not found | Install the Tizen SDK first. Ask "Install the Tizen SDK" |
-| `SANITIZER_DEVICE_NOT_FOUND` | No device is connected | Connect a real device. Ask "Show me the connected devices" |
-| `SANITIZER_MULTIPLE_DEVICES` | More than one device is connected | Tell the assistant which device to use |
-| `SANITIZER_DEVICE_NOT_READY` | The device is connected but not ready | Unlock the device or reconnect it, then try again |
-| `SANITIZER_APP_LAUNCH_FAILED` | The app did not start on the device | Check the device screen. For a crash at startup, ask the assistant to analyze the logs |
-| `SANITIZER_REPORT_PULL_FAILED` | The report could not be copied from the device | Check the connection and ask for the report again |
-| `SANITIZER_REPORT_NOT_FOUND` | The saved report you asked to analyze does not exist | Check the path to `reportASAN.txt` |
-| Build failure | The code does not compile with the sanitizer flags | Fix the compiler error shown in the result, then start again |
-| `SANITIZER_BUILD_ARTIFACT_MISSING` | The build finished but produced no `.tpk` | Build the project once without the sanitizer to check it, then start again |
-| `SANITIZER_EXECUTION_ERROR` | An unexpected error stopped the run | Read the message in the result. If it is not clear, report it as an issue with the result attached |
+| Error code                         | What it means                                                                                                                                     | What to do                                                                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `SANITIZER_VALIDATION_FAILED`      | The project is not native, not a Debug build, or the compiler does not match the platform version                                                 | Follow the message. For example, set `build_type: Debug`, or use `gcc` for Tizen 10.0 and later and `llvm` for 9.0 and earlier |
+| `SANITIZER_PROJECT_NOT_FOUND`      | The project folder does not exist                                                                                                                 | Check the path, or tell the assistant which project to use                                                                     |
+| `SANITIZER_UNKNOWN_TYPE`           | The sanitizer type is not ASan or LSan                                                                                                            | Ask for ASan or LSan                                                                                                           |
+| `SANITIZER_NO_SESSION`             | You asked for the report before profiling started                                                                                                 | Start profiling first (step 1)                                                                                                 |
+| `SANITIZER_SDB_UNAVAILABLE`        | `sdb` was not found                                                                                                                               | Install the Tizen SDK first. Ask "Install the Tizen SDK"                                                                       |
+| `SANITIZER_DEVICE_NOT_FOUND`       | No device is connected                                                                                                                            | Connect a real device. Ask "Show me the connected devices"                                                                     |
+| `SANITIZER_MULTIPLE_DEVICES`       | More than one device is connected                                                                                                                 | Tell the assistant which device to use                                                                                         |
+| `SANITIZER_DEVICE_NOT_READY`       | The device did not report its SDK tool path. This happens when the target is an emulator, which is not supported, or when the device is not ready | Use a real device. If it already is one, unlock or reconnect it and try again                                                  |
+| `SANITIZER_APP_LAUNCH_FAILED`      | The app did not start on the device                                                                                                               | Check the device screen. For a crash at startup, ask the assistant to analyze the logs                                         |
+| `SANITIZER_REPORT_PULL_FAILED`     | The report could not be copied from the device                                                                                                    | Check the connection and ask for the report again                                                                              |
+| `SANITIZER_REPORT_NOT_FOUND`       | The saved report you asked to analyze does not exist                                                                                              | Check the path to `reportASAN.txt`                                                                                             |
+| Build failure                      | The code does not compile with the sanitizer flags                                                                                                | Fix the compiler error shown in the result, then start again                                                                   |
+| `SANITIZER_BUILD_ARTIFACT_MISSING` | The build finished but produced no `.tpk`                                                                                                         | Build the project once without the sanitizer to check it, then start again                                                     |
+| `SANITIZER_EXECUTION_ERROR`        | An unexpected error stopped the run                                                                                                               | Read the message in the result. If it is not clear, report it as an issue with the result attached                             |
 
 **The report shows addresses instead of file names.** The device has no `llvm-symbolizer`.
-Install the `tizen-sanitizer` on-demand package on the device and run the check again.
+The plugin does not install it. If the `tizen-sanitizer` on-demand package is available for
+your device, install it and run the check again.
 
 **I moved or renamed the project folder between runs.** The recovery file for the old
 location is no longer used. It is kept under `~/.tizen-sdk-skills/sanitizer/` and is safe to
