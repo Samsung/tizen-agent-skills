@@ -49,6 +49,7 @@ import {
   removeClineHooks,
   removeCodexHooks,
 } from "./install/hooks";
+import { acquireInstallLock } from "./install/lock";
 import { needsSync, readManifest, writeManifest } from "./install/manifest";
 import {
   validateClaudeInstall,
@@ -131,8 +132,9 @@ export function activate(ctx: vscode.ExtensionContext): void {
       // Defer slightly so we don't block startup
       const timer = setTimeout(() => {
         writeStatus("Auto-sync: starting doInstall...", "Info");
-        doInstall(true)
+        lockedInstall(true)
           .then((ok) => {
+            if (ok === undefined) return undefined; // another window installs
             writeStatus(`Auto-sync: doInstall returned ${ok}`, "Info");
             if (ok) {
               return ctx.globalState.update("installedVersion", extVersion);
@@ -215,7 +217,7 @@ function installedManifestVersions(): (string | undefined)[] {
  *               status bar and the log is not brought to the front.
  * @returns true if the install ran to completion
  */
-function runInstall(silent: boolean): Thenable<boolean> {
+function runInstall(silent: boolean): Thenable<boolean | undefined> {
   return vscode.window.withProgress(
     {
       location: silent
@@ -223,8 +225,31 @@ function runInstall(silent: boolean): Thenable<boolean> {
         : vscode.ProgressLocation.Notification,
       title: "Tizen AI Extension: syncing skills and agents…",
     },
-    () => doInstall(silent),
+    () => lockedInstall(silent),
   );
+}
+
+const INSTALL_BUSY =
+  "Another VS Code window is installing or removing Tizen SDK Skills. Try again when it finishes.";
+
+/**
+ * doInstall() under the install lock, so the windows that all start the
+ * auto-sync at once do not mirror and prune the same directories together.
+ *
+ * @returns doInstall()'s result, or undefined when another window holds the lock
+ */
+async function lockedInstall(silent: boolean): Promise<boolean | undefined> {
+  const release = acquireInstallLock(getHome());
+  if (!release) {
+    writeStatus(`Install skipped: ${INSTALL_BUSY}`, "Info");
+    if (!silent) void vscode.window.showInformationMessage(INSTALL_BUSY);
+    return undefined;
+  }
+  try {
+    return await doInstall(silent);
+  } finally {
+    release();
+  }
 }
 
 async function doInstall(silent: boolean): Promise<boolean> {
@@ -519,8 +544,22 @@ async function runRemove(): Promise<void> {
   );
   if (confirm !== "Remove") return;
 
-  const config = getConfig();
   const home = getHome();
+  const release = acquireInstallLock(home);
+  if (!release) {
+    writeStatus(`Removal skipped: ${INSTALL_BUSY}`, "Info");
+    void vscode.window.showInformationMessage(INSTALL_BUSY);
+    return;
+  }
+  try {
+    await removeInstalled(home);
+  } finally {
+    release();
+  }
+}
+
+async function removeInstalled(home: string): Promise<void> {
+  const config = getConfig();
   const targets = resolveTargets(config.targets, detectHosts());
 
   writeSection("Tizen AI Extension — Remove Installed Skills");
