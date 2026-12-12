@@ -47,6 +47,7 @@ import {
 import {
   CommandSchema,
   buildArgv,
+  installedPlatforms,
   missingRequired,
   pathKind,
   projectNameProblem,
@@ -977,6 +978,23 @@ test("projectNameProblem applies the 10 letters/digits rule", () => {
   assert.match(projectNameProblem("MyApp") ?? "", /has 5/);
   assert.match(projectNameProblem("") ?? "", /Enter an app name/);
   assert.match(projectNameProblem("ws/MyTizenWebApp") ?? "", /not a path/);
+});
+
+test("installedPlatforms lists installed versions newest first", () => {
+  const result = {
+    platforms: [
+      { version: "9.0", status: "installed", profiles: ["tizen", "tv"] },
+      { version: "10.0", status: "installed", profiles: ["tizen"] },
+      { version: "8.0", status: "not_installed", profiles: [] },
+      { version: "11.0", status: "incomplete", profiles: ["tizen"] },
+    ],
+  };
+  assert.deepStrictEqual(installedPlatforms(result), [
+    { version: "10.0", profiles: ["tizen"] },
+    { version: "9.0", profiles: ["tizen", "tv"] },
+  ]);
+  assert.deepStrictEqual(installedPlatforms(null), []);
+  assert.deepStrictEqual(installedPlatforms({ platforms: "x" }), []);
 });
 
 console.log("");

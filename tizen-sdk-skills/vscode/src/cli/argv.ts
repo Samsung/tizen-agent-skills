@@ -98,6 +98,34 @@ export function projectNameProblem(name: string): string | undefined {
     : `Needs at least 10 ASCII letters/digits (has ${count}), e.g. MyTizenWebApp.`;
 }
 
+export interface InstalledPlatform {
+  version: string;
+  profiles: string[];
+}
+
+/**
+ * The installed platforms in a `platform-list` result, newest first, so the
+ * first one is what create-project uses when --platform-version is omitted.
+ */
+export function installedPlatforms(result: unknown): InstalledPlatform[] {
+  const platforms = (result as { platforms?: unknown } | null)?.platforms;
+  if (!Array.isArray(platforms)) return [];
+  const key = (v: string) => v.split(".").map(Number);
+  return platforms
+    .filter(
+      (p) => p?.status === "installed" && /^\d+\.\d+$/.test(String(p.version)),
+    )
+    .map((p) => ({
+      version: String(p.version),
+      profiles: Array.isArray(p.profiles) ? p.profiles.map(String) : [],
+    }))
+    .sort((a, b) => {
+      const [am, an] = key(a.version);
+      const [bm, bn] = key(b.version);
+      return bm - am || bn - an;
+    });
+}
+
 interface EnvelopeError {
   message?: string;
   suggested_fix?: string | { description?: string; command?: string };

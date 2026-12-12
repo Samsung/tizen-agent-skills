@@ -19,8 +19,8 @@ below use those release tags.
 - **VS Code: Command Palette entries for the `tizen-sdk` CLI.** The Tizen AI Extension
   bundles the `tizen-sdk` CLI and adds **Tizen AI: Run SDK Command...** for any command, plus
   **Build Project**, **Install App**, **List Devices**, **Launch Emulator**, **List
-  Templates**, **Install SDK** and **Create Project**, which picks the template from `list-templates` for the
-  chosen type and offers **Open Project** when done. Every option comes from `tizen-sdk --schema`, so the build options
+  Templates**, **Install SDK** and **Create Project**, which offers the installed platform versions (newest first, recommended),
+  picks the template from `list-templates` for the chosen type and version, and offers **Open Project** when done. Every option comes from `tizen-sdk --schema`, so the build options
   (`--build-type`, `--arch`, `--sign-profile`, `--clean`) are all available. Commands run
   with VS Code's own Node in a child process, show a cancellable progress notification, and
   log to the **Tizen AI: SDK** output channel. Installer commands such as `sdk-install` and

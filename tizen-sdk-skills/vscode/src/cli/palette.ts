@@ -12,6 +12,7 @@ import {
   OptionSchema,
   OptionValues,
   buildArgv,
+  installedPlatforms,
   missingRequired,
   pathKind,
   projectNameProblem,
@@ -223,7 +224,18 @@ async function ask(
 ): Promise<string | boolean | undefined> {
   const type = values["--type"];
   if (command === "create-project" && flag === "--template" && type) {
-    return pickTemplate(ctx, String(type), opt);
+    // Templates differ per platform, so the version comes first.
+    if (!("--platform-version" in values)) {
+      const version = await pickPlatformVersion(ctx);
+      if (version === undefined) return undefined;
+      if (version) values["--platform-version"] = version;
+    }
+    return pickTemplate(
+      ctx,
+      String(type),
+      opt,
+      values["--platform-version"] as string | undefined,
+    );
   }
   if (command === "create-project" && flag === "--name") {
     return vscode.window.showInputBox({
@@ -235,17 +247,51 @@ async function ask(
   return askOption(flag, opt);
 }
 
+/**
+ * Picks one of the installed platforms, newest first and marked as the
+ * recommended one. "" when platform-list has none to offer: create-project
+ * then uses its own default and reports a missing platform itself.
+ */
+async function pickPlatformVersion(
+  ctx: vscode.ExtensionContext,
+): Promise<string | undefined> {
+  const { envelope } = await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: "Reading installed Tizen platforms...",
+    },
+    () => runCli(ctx, ["platform-list"]),
+  );
+  const platforms =
+    envelope.status === "success" ? installedPlatforms(envelope.result) : [];
+  if (platforms.length === 0) return "";
+  const picked = await vscode.window.showQuickPick(
+    platforms.map((p, i) => ({
+      label: p.version,
+      description: i === 0 ? "newest installed (recommended)" : undefined,
+      detail: p.profiles.length
+        ? `profiles: ${p.profiles.join(", ")}`
+        : undefined,
+    })),
+    { title: "--platform-version — installed Tizen platform to use" },
+  );
+  return picked?.label;
+}
+
 async function pickTemplate(
   ctx: vscode.ExtensionContext,
   type: string,
   opt: OptionSchema,
+  platformVersion?: string,
 ): Promise<string | undefined> {
+  const args = ["list-templates", "--type", type];
+  if (platformVersion) args.push("--platform-version", platformVersion);
   const { envelope } = await vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.Notification,
       title: `Reading ${type} templates...`,
     },
-    () => runCli(ctx, ["list-templates", "--type", type]),
+    () => runCli(ctx, args),
   );
   const templates = (
     envelope.result as { templates?: Record<string, unknown> } | null
