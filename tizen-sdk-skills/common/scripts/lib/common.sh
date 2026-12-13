@@ -1003,9 +1003,18 @@ admin_script_command() {
       [ -z "$os_id" ] || env="OS_NAME=$os_id "
       ;;
   esac
-  # %q quotes the paths for the shell the user pastes the command into.
-  printf '(cd "$(mktemp -d)" && INSTALLED_PATH=%q %sbash %q) && rm -f %q' \
-    "$1" "$env" "$3" "$3"
+  local sdk script
+  sdk="$(shell_quote "$1")"
+  script="$(shell_quote "$3")"
+  printf '(cd "$(mktemp -d)" && INSTALLED_PATH=%s %sbash %s) && rm -f %s' \
+    "$sdk" "$env" "$script" "$script"
+}
+
+# Single-quote $1 for a POSIX shell. Unlike printf %q, bash 3.2 (macOS) keeps
+# non-ASCII characters readable instead of writing them as octal escapes.
+shell_quote() {
+  local squote="'"
+  printf "'%s'" "${1//$squote/$squote\\$squote$squote}"
 }
 
 # Print PACKAGE_SCRIPT_NEEDS_ADMIN=<command> for every admin script still

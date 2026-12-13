@@ -183,8 +183,9 @@ host_os_id() { echo ubuntu; }
     "it removes the script, so --status stops reporting it",
     !fs.existsSync(path.join(adminDir, "10.0-emulator-qemu-x86.install.sh")),
   );
-  // Quotes, $ and backticks in the path are not expanded when pasted.
-  const odd = path.join(tmp, 'we"ird $HOME `x`');
+  // Quotes, $ and backticks in the path are not expanded when pasted, and
+  // non-ASCII stays readable (bash 3.2's printf %q writes octal escapes).
+  const odd = path.join(tmp, "we\"ird $HOME `x` O'Brien 홍길동");
   fs.mkdirSync(odd);
   const oddScript = path.join(odd, "p.install.sh");
   fs.writeFileSync(
@@ -196,12 +197,17 @@ host_os_id() { echo ubuntu; }
   ).stdout;
   const oddRun = spawnSync("bash", ["-c", oddCmd], { encoding: "utf8" });
   check(
-    "paths with quotes, $ and backticks pass through unchanged",
+    "paths with quotes, ', $ and backticks pass through unchanged",
     oddRun.status === 0 &&
       fs.existsSync(path.join(odd, "got")) &&
       fs.readFileSync(path.join(odd, "got"), "utf8").trim() === odd &&
       !fs.existsSync(oddScript),
     oddCmd + "\n" + oddRun.stderr,
+  );
+  check(
+    "non-ASCII in the path stays readable",
+    oddCmd.includes("홍길동"),
+    oddCmd,
   );
 
   console.log("\n--- updater result marker ---");
