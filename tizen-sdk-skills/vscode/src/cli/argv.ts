@@ -197,6 +197,12 @@ export function adminCommands(env: Envelope): string[] {
     .filter((c): c is string => c !== undefined);
 }
 
+/** "2 setup steps need administrator rights." ("2 more …" with more). */
+export function adminStepsText(count: number, more = false): string {
+  const steps = count === 1 ? "setup step needs" : "setup steps need";
+  return `${count}${more ? " more" : ""} ${steps} administrator rights.`;
+}
+
 /** One-line notification text for an envelope. */
 export function summarizeEnvelope(command: string, env: Envelope): string {
   if (env.status === "success") {
@@ -210,8 +216,7 @@ export function summarizeEnvelope(command: string, env: Envelope): string {
     const warning = env.warnings?.find((w) => adminCommand(w) === undefined);
     if (warning) text += ` Warning: ${warning}`;
     const admin = adminCommands(env).length;
-    if (admin === 1) text += " 1 setup step needs administrator rights.";
-    if (admin > 1) text += ` ${admin} setup steps need administrator rights.`;
+    if (admin > 0) text += ` ${adminStepsText(admin)}`;
     return text;
   }
   const err = env.errors?.[0];

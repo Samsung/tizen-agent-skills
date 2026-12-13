@@ -50,6 +50,7 @@ import {
   Envelope,
   TV_SDK_SOURCES,
   adminCommands,
+  adminStepsText,
   buildArgv,
   fileFilters,
   installedPlatforms,
@@ -1060,6 +1061,37 @@ test("adminCommands returns the commands of sdk.js's admin warnings, in order", 
     "(cd \"$(mktemp -d)\" && bash '/sdk/b.install.sh') && rm -f '/sdk/b.install.sh'",
   ]);
   assert.deepStrictEqual(adminCommands({ status: "success" }), []);
+});
+
+test("adminStepsText counts the steps, and the ones left", () => {
+  assert.strictEqual(
+    adminStepsText(1),
+    "1 setup step needs administrator rights.",
+  );
+  assert.strictEqual(
+    adminStepsText(2, true),
+    "2 more setup steps need administrator rights.",
+  );
+});
+
+test("after one admin step, the ones left are offered again", () => {
+  const palette = fs.readFileSync(
+    path.join(__dirname, "..", "src", "cli", "palette.ts"),
+    "utf-8",
+  );
+  const offer = palette.slice(
+    palette.indexOf("async function offerAdminCommands"),
+  );
+  const body = offer.slice(0, offer.indexOf("\n}\n"));
+  assert.ok(/while \(remaining\.length > 0\)/.test(body));
+  assert.ok(/remaining\.splice\(remaining\.indexOf\(command\), 1\)/.test(body));
+  assert.ok(/adminStepsText\(remaining\.length, true\)/.test(body));
+  // One terminal per step: two unsent commands must not share a prompt line.
+  assert.ok(
+    /createTerminal\(\{ name: "Tizen SDK setup" \}\);[\s\S]*sendText\(command, false\)/.test(
+      palette.slice(palette.indexOf("async function handOverAdminCommand")),
+    ),
+  );
 });
 
 test("summarizeEnvelope counts admin commands instead of quoting them", () => {

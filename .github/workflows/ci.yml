@@ -148,6 +148,12 @@ jobs:
         working-directory: tizen-sdk-skills/vscode
         run: pnpm run build
 
+      # Unit tests for the extension (pure logic, install into a temporary
+      # HOME, hooks). pnpm test builds first, then runs dist/*.js.
+      - name: Test (vscode extension)
+        working-directory: tizen-sdk-skills/vscode
+        run: pnpm test
+
       # Package the VSIX the way release.yml does. Typecheck and build never
       # run vsce, so a vsce upgrade (a higher Node floor, new manifest or
       # secret checks) would otherwise first fail on a release tag. The VSIX

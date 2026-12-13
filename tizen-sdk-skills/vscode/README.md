@@ -60,7 +60,8 @@ its suggested fix. When an install leaves steps that need administrator rights
 (Ubuntu host packages, emulator networking, KVM, HAXM), the notification is a
 warning that counts them and offers **Open in Terminal**: pick a step when
 there are several, and its command is typed into a new **Tizen SDK setup**
-terminal without running, so you read it and press Enter yourself. On Windows
+terminal without running, so you read it and press Enter yourself. The steps
+left are offered again until none remain or you dismiss the offer. On Windows
 the button is **Copy Admin Command**, for a PowerShell opened with **Run as
 administrator**. **List Devices** and **List Templates** open the output
 channel so the list is visible. Installer commands (`sdk-install`,
