@@ -8,6 +8,10 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 
 ### Added
 
+- **Command Palette guide.** `docs/command-palette-guide.md` (and a Korean version) describes
+  each Tizen AI command: what it asks, its options, its result and common problems. Linked from
+  the README.
+
 - **VS Code: administrator steps open in a terminal.** When an install leaves steps that need
   administrator rights (Ubuntu host packages, or a package setup script for emulator networking,
   KVM or HAXM), the Command Palette's result notification becomes a warning that counts them and
