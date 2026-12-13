@@ -37,12 +37,17 @@ function Remove-LegacyPath {
 }
 
 # Keep only $Keep among the X.Y.Z version dirs under $Root; other names stay.
+# A linked version dir is removed itself, as in Remove-LegacyPath.
 function Remove-StaleCacheVersions {
     param([string]$Root, [string]$Keep)
     Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' -and $_.Name -ne $Keep } |
         ForEach-Object {
-            Remove-Item -LiteralPath $_.FullName -Recurse -Force
+            if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                $_.Delete()
+            } else {
+                Remove-Item -LiteralPath $_.FullName -Recurse -Force
+            }
             Write-Status "Removed stale plugin cache version: $($_.Name)" "Success"
         }
 }
