@@ -995,7 +995,7 @@ function ConvertTo-DownloadItems {
 # Returns one [pscustomobject]@{ Pkg; Idx; Status = OK|SKIP|FAIL; Reason }.
 function Get-PackageInstallWorker {
     return {
-        param($Pkg, $Idx, $Url, $Zip, $Stage, $Version, $PkgInfoDir, $DestPath, $PkgOs, $MergeMutexName, $PkgRepo, $BinListCache, $OptionalPattern)
+        param($Pkg, $Idx, $Url, $Zip, $Stage, $Version, $PkgInfoDir, $DestPath, $PkgOs, $MergeMutexName, $PkgRepo, $BinListCache, $OptionalPattern, $KeepInstallScript)
 
         # Fresh process: neither System.IO.Compression.ZipFile nor the parent's
         # TLS 1.2 ServicePointManager setting is present by default.
@@ -1194,6 +1194,12 @@ function Get-PackageInstallWorker {
             # next update-package run can compare against it.
             Set-Content -Path $manifestDest -Value "Package : $Pkg`nVersion : $Version`nOS : $PkgOs`n" -Encoding UTF8
         }
+        # Keep the package's install script (install.bat / install.BAT) when
+        # asked; the caller decides whether to run it once every package is in place.
+        $installScript = Join-Path $Stage "install.bat"
+        if ($KeepInstallScript -and (Test-Path -LiteralPath $installScript)) {
+            Copy-Item -LiteralPath $installScript -Destination (Join-Path $PkgInfoDir "$Pkg.install.bat") -Force
+        }
 
         Remove-Item -Force $Zip -ErrorAction SilentlyContinue
         Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue
@@ -1220,7 +1226,8 @@ function Invoke-ParallelPackageInstall {
         [string]$PkgRepo = "",           # enables the binary/ 404 fallback (tizen-sdk-install)
         [string[]]$BinListCache = @(),   # pre-fetched binary/ listing for that fallback
         [string]$OptionalPattern = "",   # packages matching this are SKIP (not FAIL) on extraction error
-        [int]$TimeoutSec = 1800          # per-package cap on download+extract+merge combined
+        [int]$TimeoutSec = 1800,         # per-package cap on download+extract+merge combined
+        [switch]$KeepInstallScripts      # copy each install.bat to <PkgInfoDir>\<Pkg>.install.bat
     )
     $summary = [pscustomobject]@{ Ok = 0; Skip = 0; Fail = 0; Skipped = @() }
     if ($Items.Count -eq 0) { return $summary }
@@ -1243,7 +1250,7 @@ function Invoke-ParallelPackageInstall {
             $item = $pending.Dequeue()
             $version = if ($item.PSObject.Properties['Version']) { $item.Version } else { $null }
             $job = Start-Job -ScriptBlock $worker -ArgumentList `
-                $item.Pkg, $item.Idx, $item.Url, $item.Zip, $item.Stage, $version, $PkgInfoDir, $DestPath, $PkgOs, $mergeMutexName, $PkgRepo, $BinListCache, $OptionalPattern
+                $item.Pkg, $item.Idx, $item.Url, $item.Zip, $item.Stage, $version, $PkgInfoDir, $DestPath, $PkgOs, $mergeMutexName, $PkgRepo, $BinListCache, $OptionalPattern, $KeepInstallScripts.IsPresent
             $running[$job.Id] = [pscustomobject]@{ Job = $job; Item = $item; Start = Get-Date }
         }
 
@@ -1293,4 +1300,95 @@ function Invoke-ParallelPackageInstall {
         }
     }
     return $summary
+}
+
+# ----------------------------------------------------------------------------
+# Package install scripts (install.bat inside an SDK package zip), which the
+# Tizen Studio package manager runs after extracting. Invoke-ParallelPackageInstall
+# -KeepInstallScripts keeps them as <sdk>\.package\<pkg>.install.bat; the SDK
+# installer and the updater then call Invoke-PackageScripts. The bash
+# counterpart is in lib/common.sh.
+#
+# What to do with each:
+#   run   - changes only the SDK folder or the user's profile
+#   admin - needs an elevated prompt (HAXM driver); the user is told how to run it
+#   skip  - shortcuts, IDE branding, default emulator VM, any package not
+#           reviewed yet, and <ver>-tidlc: it writes the machine PATH with
+#           setx -m "%path%;...", which copies the user PATH into it and
+#           truncates values past 1024 characters
+# ----------------------------------------------------------------------------
+function Get-PackageScriptKind([string]$Pkg) {
+    if ($Pkg -eq 'efl-tools' -or $Pkg -like '*-efl-tools' -or $Pkg -eq 'tizen-core' -or $Pkg -eq 'sdb') { return 'run' }
+    if ($Pkg -eq 'intelhaxm') { return 'admin' }
+    return 'skip'
+}
+
+function Get-AdminScriptsDir([string]$SdkPath) {
+    return (Join-Path $SdkPath ".package\admin-scripts")
+}
+
+# The command the user runs, in an elevated PowerShell, for an admin package script.
+# The call operator runs the .bat through cmd.exe with the path as one argument
+# (spaces in %USERPROFILE% included); a ' in a path is doubled for the quotes.
+function Get-AdminScriptCommand([string]$SdkPath, [string]$Script) {
+    $sdk = $SdkPath -replace "'", "''"
+    $bat = $Script -replace "'", "''"
+    return "`$env:INSTALLED_PATH='$sdk'; & '$bat'; if (`$LASTEXITCODE -eq 0) { Remove-Item -LiteralPath '$bat' }"
+}
+
+# PACKAGE_SCRIPT_NEEDS_ADMIN=<command> for every admin script still pending
+# under $SdkPath; the user's command removes it once it runs.
+function Get-AdminScriptCommandLines([string]$SdkPath) {
+    Get-ChildItem -Path (Get-AdminScriptsDir $SdkPath) -Filter '*.install.bat' -File -ErrorAction SilentlyContinue | ForEach-Object {
+        "PACKAGE_SCRIPT_NEEDS_ADMIN=" + (Get-AdminScriptCommand -SdkPath $SdkPath -Script $_.FullName)
+    }
+}
+
+# Handle every kept package install script under $SdkPath\.package. A failed
+# script is a warning, not a failed install, as in the Tizen Studio package
+# manager. Admin scripts move to Get-AdminScriptsDir and their command is
+# printed as PACKAGE_SCRIPT_NEEDS_ADMIN=<command>.
+function Invoke-PackageScripts([string]$SdkPath) {
+    $adminDir = Get-AdminScriptsDir $SdkPath
+    Get-ChildItem -Path (Join-Path $SdkPath ".package") -Filter '*.install.bat' -File -ErrorAction SilentlyContinue | ForEach-Object {
+        # Inside switch, $_ is the switch value, so keep the file now.
+        $file = $_
+        $script = $file.FullName
+        $pkg = $file.Name -replace '\.install\.bat$', ''
+        switch (Get-PackageScriptKind $pkg) {
+            'run' {
+                Write-Info "Running $pkg install script"
+                $tmp = Join-Path ([IO.Path]::GetTempPath()) ("tizen-pkg-script-" + [guid]::NewGuid().ToString("N"))
+                New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+                $env:INSTALLED_PATH = $SdkPath
+                Push-Location $tmp
+                try {
+                    Invoke-Native -Exe cmd.exe -Arguments @('/d', '/c', $script) -MergeStderr | ForEach-Object { Write-Host "    $_" }
+                    $rc = $LASTEXITCODE
+                } finally {
+                    Pop-Location
+                    Remove-Item Env:INSTALLED_PATH -ErrorAction SilentlyContinue
+                    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+                }
+                if ($rc -eq 0) {
+                    Write-Success "$pkg install script done"
+                } else {
+                    Write-Warn "$pkg install script failed (exit $rc); the package files are installed"
+                }
+                Remove-Item -Force $script -ErrorAction SilentlyContinue
+            }
+            'admin' {
+                New-Item -ItemType Directory -Path $adminDir -Force | Out-Null
+                $dest = Join-Path $adminDir $file.Name
+                Move-Item -Force -Path $script -Destination $dest
+                $cmd = Get-AdminScriptCommand -SdkPath $SdkPath -Script $dest
+                Write-Warn "$pkg install script needs administrator rights and was not run. In an elevated PowerShell run: $cmd"
+                Write-Host "PACKAGE_SCRIPT_NEEDS_ADMIN=$cmd"
+            }
+            default {
+                Write-Info "$pkg install script not run (only reviewed scripts run)"
+                Remove-Item -Force $script -ErrorAction SilentlyContinue
+            }
+        }
+    }
 }

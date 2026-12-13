@@ -956,3 +956,113 @@ version_gt() {
   local a1="${1%%.*}" a2="${1#*.}" b1="${2%%.*}" b2="${2#*.}"
   (( a1 > b1 || (a1 == b1 && a2 > b2) ))
 }
+
+# ----------------------------------------------------------------------------
+# Package install scripts (install.sh inside an SDK package zip), which the
+# Tizen Studio package manager runs after extracting. The SDK installer and
+# the updater keep them as <sdk>/.package/<pkg>.install.sh and then call
+# run_package_scripts. The PowerShell counterpart is in lib/common.ps1.
+#
+# What to do with each:
+#   run   - changes only the SDK folder or the user's shell profile
+#   admin - needs sudo (emulator networking, KVM service, bundled .deb files,
+#           kernel extensions, HAXM); the user is told how to run it
+#   skip  - desktop/menu shortcuts, IDE branding, default emulator VM, and any
+#           package not reviewed yet
+# ----------------------------------------------------------------------------
+package_script_kind() {
+  case "$1" in
+    efl-tools|*-efl-tools|tizen-core|*-tidlc|sdb|tuntaposx) echo run ;;
+    *-emulator-qemu-x86|emulator-supplements|heaptrack-prerequisites|webkit-prerequisites|intelhaxm) echo admin ;;
+    *) echo skip ;;
+  esac
+}
+
+ADMIN_SCRIPTS_DIR=".package/admin-scripts"
+
+# Host OS ID from /etc/os-release ("ubuntu"), empty when unknown.
+host_os_id() {
+  if [ -r /etc/os-release ]; then
+    (. /etc/os-release && echo "${ID:-}")
+  fi
+}
+
+# The command the user runs for an admin package script. The scripts write
+# temporary files to the current directory and call sudo themselves. They
+# also read variables the Tizen Studio package manager exports: the
+# *-prerequisites ones call "$TSUDO", emulator-supplements enables the KVM
+# service at boot only when OS_NAME is ubuntu.
+# Arguments: $1 = SDK path, $2 = package name, $3 = script path
+admin_script_command() {
+  local env=""
+  case "$2" in
+    *-prerequisites) env="TSUDO=sudo " ;;
+    emulator-supplements)
+      local os_id
+      os_id="$(host_os_id)"
+      [ -z "$os_id" ] || env="OS_NAME=$os_id "
+      ;;
+  esac
+  local sdk script
+  sdk="$(shell_quote "$1")"
+  script="$(shell_quote "$3")"
+  printf '(cd "$(mktemp -d)" && INSTALLED_PATH=%s %sbash %s) && rm -f %s' \
+    "$sdk" "$env" "$script" "$script"
+}
+
+# Single-quote $1 for a POSIX shell. Unlike printf %q, bash 3.2 (macOS) keeps
+# non-ASCII characters readable instead of writing them as octal escapes.
+shell_quote() {
+  local squote="'"
+  printf "'%s'" "${1//$squote/$squote\\$squote$squote}"
+}
+
+# Print PACKAGE_SCRIPT_NEEDS_ADMIN=<command> for every admin script still
+# pending under $1 (the SDK path); the user's command removes it once it runs.
+print_admin_script_commands() {
+  local sdk="$1" script
+  for script in "$sdk/$ADMIN_SCRIPTS_DIR"/*.install.sh; do
+    [ -f "$script" ] || continue
+    echo "PACKAGE_SCRIPT_NEEDS_ADMIN=$(admin_script_command "$sdk" "$(basename "$script" .install.sh)" "$script")"
+  done
+}
+
+# Handle every kept package install script under $1 (the SDK path). A failed
+# script is a warning, not a failed install, as in the Tizen Studio package
+# manager. Admin scripts move to $ADMIN_SCRIPTS_DIR and their command is
+# printed as PACKAGE_SCRIPT_NEEDS_ADMIN=<command>.
+run_package_scripts() {
+  local sdk="$1" script pkg rc tmp cmd
+  local admin_dir="$sdk/$ADMIN_SCRIPTS_DIR"
+  for script in "$sdk"/.package/*.install.sh; do
+    [ -f "$script" ] || continue
+    pkg="$(basename "$script" .install.sh)"
+    case "$(package_script_kind "$pkg")" in
+      run)
+        log_info "Running $pkg install script"
+        tmp="$(mktemp -d)"
+        chmod +x "$script"
+        rc=0
+        (cd "$tmp" && INSTALLED_PATH="$sdk" "$script" </dev/null >&2) || rc=$?
+        rm -rf "$tmp"
+        if [ "$rc" -eq 0 ]; then
+          log_success "$pkg install script done"
+        else
+          log_warning "$pkg install script failed (exit $rc); the package files are installed"
+        fi
+        rm -f "$script"
+        ;;
+      admin)
+        mkdir -p "$admin_dir"
+        mv -f "$script" "$admin_dir/$pkg.install.sh"
+        cmd="$(admin_script_command "$sdk" "$pkg" "$admin_dir/$pkg.install.sh")"
+        log_warning "$pkg install script needs administrator rights and was not run. Run: $cmd"
+        echo "PACKAGE_SCRIPT_NEEDS_ADMIN=$cmd"
+        ;;
+      *)
+        log_info "$pkg install script not run (only reviewed scripts run)"
+        rm -f "$script"
+        ;;
+    esac
+  done
+}

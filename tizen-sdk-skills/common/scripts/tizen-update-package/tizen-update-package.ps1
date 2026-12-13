@@ -30,6 +30,8 @@ param(
 # Read back by sdk.js updatePackage() when the agent re-runs the Phase 1 CLI
 # after this script finishes - keep the "Result:" line in the exact
 # "updated X / skipped Y / failed Z / up-to-date W (total N)" shape it parses.
+# Pending admin package scripts follow as PACKAGE_SCRIPT_NEEDS_ADMIN= lines, so
+# the agent's envelope carries them (the updater's own output only reaches the log).
 # -----------------------------------------------------------------------------
 function Write-ResultMarker {
     param([int]$ExitCode, [string]$ResultLine, [int]$OutdatedCount)
@@ -38,6 +40,7 @@ function Write-ResultMarker {
     if ($DryRun) { $mode = "dry-run" }
     $marker = Join-Path $SdkPath ".package-update-result"
     $content = "Package update finished at $(Get-Date -Format 'o')`nMode: $mode`nExit: $ExitCode`nOutdated: $OutdatedCount`nResult: $ResultLine`n"
+    foreach ($line in @(Get-AdminScriptCommandLines $SdkPath)) { $content += "$line`n" }
     try {
         Set-Content -Path $marker -Value $content -Encoding UTF8
     } catch {
@@ -346,11 +349,12 @@ Write-Info "Download phase took $(Format-Duration $downloadTimer.Elapsed)"
 # Extract + merge + manifest phase: shared worker/driver in lib/common.ps1.
 $extractTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $installed = Invoke-ParallelPackageInstall -Items $workItems `
-    -PkgInfoDir $pkgInfoDir -DestPath $SdkPath -PkgOs $PkgOs -Total $total
+    -PkgInfoDir $pkgInfoDir -DestPath $SdkPath -PkgOs $PkgOs -Total $total -KeepInstallScripts
 $ok += $installed.Ok; $skip += $installed.Skip; $fail += $installed.Fail
 
 $extractTimer.Stop()
 Write-Info "Extraction phase took $(Format-Duration $extractTimer.Elapsed)"
+Invoke-PackageScripts -SdkPath $SdkPath
 # $resultLine is also what Write-ResultMarker records; sdk.js parses it back
 # out of the marker, so it must carry the full "updated N / ..." summary.
 $resultLine = "updated $ok / skipped $skip / failed $fail / up-to-date $upToDate (total $($manifestFiles.Count))"

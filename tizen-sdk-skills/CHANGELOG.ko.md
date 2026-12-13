@@ -26,6 +26,25 @@
   `apt-get update`를 먼저 실행합니다. Windows와 macOS 패키지 목록에는
   이 필드가 없으므로 PowerShell 설치 스크립트는 바뀌지 않습니다.
 
+- **SDK 설치 시 패키지 자체 설치 스크립트 실행.** 패키지 zip에는 Tizen Studio 패키지 매니저가 압축을
+  푼 뒤 실행하는 `install.sh`(Linux, macOS) 또는 `install.bat`(Windows)이 들어 있는데, 설치 스크립트가
+  이를 버리고 있었습니다. 이제 `tizen-sdk-install.sh` / `.ps1`과 `tizen-update-package.sh` / `.ps1`이
+  이 스크립트를 보관했다가 모든 패키지 설치가 끝나면 검토한 목록(`lib/common.sh`, `lib/common.ps1`)에
+  따라 처리합니다.
+  - **실행** — SDK 폴더나 사용자 셸 프로필만 바꾸는 것: `efl-tools`, `<버전>-efl-tools`(pkg-config
+    경로, `libudev` 링크, 폰트 캐시), `tizen-core`(오래된 rootstrap 캐시), `<버전>-tidlc`(프로필의
+    TIDL / `actionc` 경로, Linux·macOS), `sdb`(셸 자동완성), `tuntaposx`(`tap.kext` 풀기, macOS).
+    스크립트가 실패해도 설치 실패가 아니라 경고입니다.
+  - **관리자** — `sudo`나 관리자 권한 프롬프트가 필요한 것: `<버전>-emulator-qemu-x86`,
+    `emulator-supplements`, `heaptrack-prerequisites`, `webkit-prerequisites`, `intelhaxm`.
+    실행하지 않고 `.package/admin-scripts`에 보관하며, Tizen Studio 패키지 매니저가 넘겨주던 변수
+    (`TSUDO`, `OS_NAME`)를 포함한 명령을 `PACKAGE_SCRIPT_NEEDS_ADMIN=`으로 출력합니다. 사용자가 실행할
+    때까지 `--status` / `-Status`가 다시 보여주고, 인라인 설치와 업데이트는 경고로 돌려주며, SDK 설치
+    스킬이 사용자에게 전달합니다.
+  - **건너뜀** — 바탕화면·메뉴 바로가기, IDE 브랜딩, 기본 에뮬레이터 VM, 아직 검토하지 않은 패키지,
+    Windows의 `<버전>-tidlc`. 이 스크립트는 `setx -m "%path%;…"`로 시스템 PATH를 쓰는데, 사용자 PATH를
+    함께 복사하고 1024자를 넘는 값을 잘라 버립니다.
+
 - **VS Code: `tizen-sdk` CLI를 커맨드 팔레트에서 실행.** Tizen AI Extension에 `tizen-sdk` CLI를
   포함하고, 모든 명령을 고를 수 있는 **Tizen AI: Run SDK Command...**와 **Build Project**, **Install
   App**, **List Devices**, **Launch Emulator**, **List Templates**, **Create Project**, **Install SDK**를

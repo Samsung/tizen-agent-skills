@@ -59,6 +59,11 @@ $Path = ConvertTo-CanonicalWindowsPath $Path
 $RunningMarker = Join-Path $Path ".install-running"
 $ResultMarker  = Join-Path $Path ".install-result"
 
+function Write-AdminScriptCommands {
+    if (Test-Path $RunningMarker) { return }
+    Get-AdminScriptCommandLines $Path | ForEach-Object { Write-Host $_ }
+}
+
 if ($Status) {
     if (Test-Path $RunningMarker) {
         Write-Host "STATUS=running"
@@ -69,6 +74,7 @@ if ($Status) {
     } else {
         Write-Host "STATUS=none"
     }
+    Write-AdminScriptCommands
     exit 0
 }
 
@@ -86,6 +92,7 @@ if ($Wait) {
     } else {
         Write-Host "STATUS=none"
     }
+    Write-AdminScriptCommands
     exit 0
 }
 
@@ -350,6 +357,8 @@ What it does:
   2) Picks the latest TIZEN-X.Y root package (e.g. 11.0 if present, else 10.0)
   3) Recursively resolves its Install-dependency packages
   4) Downloads each from (repo + Path) and merges data\ into the SDK root
+     Runs the reviewed package install scripts; prints the ones needing an
+     elevated prompt as PACKAGE_SCRIPT_NEEDS_ADMIN=<command> (also shown by -Status)
   5) Enables Windows Long Path Support (requires admin privilege)
 
 Examples:
@@ -779,12 +788,13 @@ function Install-PlatformPackages {
     $extractTimer = [System.Diagnostics.Stopwatch]::StartNew()
     $installed = Invoke-ParallelPackageInstall -Items $workItems `
         -PkgInfoDir $pkgInfoDir -DestPath $Path -PkgOs $PkgOs -Total $total `
-        -PkgRepo $PkgRepo -BinListCache $binListCache -OptionalPattern "-rs-"
+        -PkgRepo $PkgRepo -BinListCache $binListCache -OptionalPattern "-rs-" -KeepInstallScripts
     $ok += $installed.Ok; $skip += $installed.Skip; $fail += $installed.Fail
     $skipped += $installed.Skipped
 
     $extractTimer.Stop()
     Write-Info "Extraction phase took $(Format-Duration $extractTimer.Elapsed)"
+    Invoke-PackageScripts -SdkPath $Path
 
     Write-Success "Platform package result: OK $ok / skipped $skip / failed $fail (total $total)"
     if ($skipped.Count -gt 0) {

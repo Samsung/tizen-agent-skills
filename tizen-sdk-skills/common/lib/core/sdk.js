@@ -101,6 +101,18 @@ function hostPrerequisiteWarning(output) {
     : null;
 }
 
+// The SDK installers print PACKAGE_SCRIPT_NEEDS_ADMIN=<command> for each
+// package install script that needs administrator rights (emulator
+// networking, KVM, HAXM, bundled .deb files). One warning per command.
+function packageScriptWarnings(output) {
+  return [
+    ...String(output || "").matchAll(/^PACKAGE_SCRIPT_NEEDS_ADMIN=(.+)$/gm),
+  ].map(
+    (m) =>
+      `A package setup step needs administrator rights and was not run. Run it yourself: ${m[1].trim()}`,
+  );
+}
+
 /**
  * SDK initialization: set path and create config file
  *
@@ -1496,7 +1508,10 @@ async function installSdkSteps(
           // Auto-init: write SDK path to ~/.tizen.sdk.path.config so that all
           // other skills (build, create, device, debug, etc.) can locate the
           // SDK via readSdkPath().
-          const warnings = [`SDK installed successfully at ${sdkPath}.`];
+          const warnings = [
+            ...packageScriptWarnings(installerOutput),
+            `SDK installed successfully at ${sdkPath}.`,
+          ];
           const prereqWarning = hostPrerequisiteWarning(installerOutput);
           if (prereqWarning) warnings.unshift(prereqWarning);
           const initResult = await initSdk(sdkPath, command);
@@ -2400,7 +2415,7 @@ async function updatePackage(
           };
         }
 
-        const warnings = [];
+        const warnings = packageScriptWarnings(output);
         if (summary.failed > 0) {
           warnings.push(
             `${summary.failed} package(s) failed to update. Check the script output for details.`,
@@ -2440,9 +2455,8 @@ async function updatePackage(
       const markerPath = path.join(sdkPath, UPDATE_RESULT_MARKER);
       let staleNote = "";
       if (fs.existsSync(markerPath)) {
-        const marker = parseUpdateResultMarker(
-          fs.readFileSync(markerPath, "utf-8"),
-        );
+        const markerText = fs.readFileSync(markerPath, "utf-8");
+        const marker = parseUpdateResultMarker(markerText);
         if (
           marker.summary &&
           updateResultSatisfies(marker.mode, { force, dryRun })
@@ -2465,7 +2479,8 @@ async function updatePackage(
                 startTime,
               );
             }
-            const warnings = [];
+            // The updater appends the pending admin package scripts to the marker.
+            const warnings = packageScriptWarnings(markerText);
             if (s.updated > 0) {
               warnings.push(`${s.updated} package(s) updated successfully.`);
             } else if (marker.mode === "dry-run") {
@@ -2541,6 +2556,7 @@ const UPDATE_RESULT_MAX_AGE_MS = 30 * 60 * 1000;
  *   Exit: 0 | 1
  *   Outdated: 3
  *   Result: updated 3 / skipped 0 / failed 0 / up-to-date 120 (total 123)
+ *   PACKAGE_SCRIPT_NEEDS_ADMIN=<command>   (zero or more; see packageScriptWarnings)
  *
  * Missing or malformed fields yield null rather than throwing — the caller
  * treats a marker without a summary as absent.
@@ -3159,6 +3175,7 @@ async function installSdkFromRepoSteps(
         if (missing) return missing;
 
         const warnings = [
+          ...packageScriptWarnings(installerOutput),
           `SDK installed successfully at ${sdkPath} from ${normalizedUrl}${pkgListFile ? ` (${pkgListFile})` : ""}.`,
         ];
         const prereqWarning = hostPrerequisiteWarning(installerOutput);
@@ -4621,6 +4638,7 @@ module.exports = {
   CONFIG_FILE,
   runsInstallerInline,
   hostPrerequisiteWarning,
+  packageScriptWarnings,
   buildJobCommand,
   installerFix,
   installerPathArgs,

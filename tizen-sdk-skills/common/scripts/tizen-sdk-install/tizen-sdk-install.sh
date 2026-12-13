@@ -764,6 +764,11 @@ install_platform_packages() {
     if [ -f "$stage/pkginfo.manifest" ]; then
       cp -f "$stage/pkginfo.manifest" "$INSTALL_PATH/.package/$pkg.manifest"
     fi
+    # Keep the package's install script; run_package_scripts handles it once
+    # every package is in place.
+    if [ -f "$stage/install.sh" ]; then
+      cp -f "$stage/install.sh" "$INSTALL_PATH/.package/$pkg.install.sh"
+    fi
 
     rm -f "$zip"
     rm -rf "$stage"
@@ -771,6 +776,7 @@ install_platform_packages() {
   done
 
   log_info "Extraction phase took $(format_duration $((SECONDS - extract_start)))"
+  run_package_scripts "$INSTALL_PATH"
   log_success "Platform package installation result: success $ok / skipped $skip / failed $fail (total $total)"
   if [ -n "$skipped" ]; then
     log_warning "Skipped packages ($skip) — names and reasons:$skipped"
@@ -1021,6 +1027,8 @@ Operations:
   2) Select latest version among TIZEN-X.Y root packages (e.g., if 11.0 exists, use 11.0)
   3) Recursively resolve all Install-dependency and C-SelectedGroup of selected platform
   4) Download each package from ($PKG_REPO + Path) and merge data/ to SDK root
+     Run the reviewed package install scripts; print the ones needing sudo as
+     PACKAGE_SCRIPT_NEEDS_ADMIN=<command> (also shown by --status)
   5) Check and guide long path (Long Path) support
 
 Examples:
@@ -1086,6 +1094,10 @@ print_status() {
     if [ -n "${still// /}" ]; then
       echo "HOST_PREREQUISITES_MISSING=${update}sudo apt-get install -y$still"
     fi
+  fi
+  # Package install scripts that need administrator rights, until the user runs them.
+  if [ ! -f "$INSTALL_PATH/.install-running" ]; then
+    print_admin_script_commands "$INSTALL_PATH"
   fi
 }
 
