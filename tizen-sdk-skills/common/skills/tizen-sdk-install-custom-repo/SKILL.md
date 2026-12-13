@@ -264,6 +264,10 @@ stalls or the turn ends.
    - `STATUS=done EXIT=0` → done. Re-run the Phase 1 pre-check, then report the envelope
    - `STATUS=done EXIT=1` → failed. Re-run the Phase 1 pre-check, then report the envelope +
      one line on the gist of the cause from `tail -20 /tmp/tizen-sdk-install.log`
+   - A `HOST_PREREQUISITES_MISSING=<command>` line after `STATUS=done` (Ubuntu only) → the SDK is
+     installed, but host packages it needs (emulator libraries and the like) are not, because
+     `sudo` needs a password. Show the user that command and ask them to run it in their own
+     terminal; do not run `sudo` for them.
 
 #### Windows (PowerShell)
 
@@ -297,7 +301,7 @@ The run state is durable on disk, so a lost completion signal is always recovera
 - Windows: `powershell -ExecutionPolicy Bypass -File "<...custom-repo.ps1>" -Status`
 - Linux/macOS: `bash "<...custom-repo.sh>" --status`
 
-Output: `STATUS=running` / `STATUS=done EXIT=<code>` (re-run the Phase 1 pre-check, then report the envelope) / `STATUS=none`.
+Output: `STATUS=running` / `STATUS=done EXIT=<code>` (re-run the Phase 1 pre-check, then report the envelope) / `STATUS=none`. A `HOST_PREREQUISITES_MISSING=<command>` line after `STATUS=done` means host packages are still missing: show the user the command to run.
 
 **Do NOT (any harness):**
 

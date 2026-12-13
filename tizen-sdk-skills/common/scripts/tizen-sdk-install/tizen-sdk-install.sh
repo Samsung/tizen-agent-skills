@@ -237,6 +237,12 @@ check_requirements() {
 # Platform package installation (pkg_list based)
 # -----------------------------------------------------------------------------
 
+# Host release as "<ID> <VERSION_ID>" (e.g. "ubuntu 22.04"), empty when unknown.
+host_release() {
+  [ -r /etc/os-release ] || return 0
+  (. /etc/os-release && echo "${ID:-} ${VERSION_ID:-}")
+}
+
 # Parse pkg_list to TSV format: name<TAB>path<TAB>version<TAB>"dep1 dep2 ..."<TAB>"group1 group2 ..."<TAB>"prereq1 prereq2 ..."
 # Arguments: $1 = pkg_list file path, $2 = output TSV path
 parse_pkg_list() {
@@ -252,10 +258,8 @@ parse_pkg_list() {
   # include only when matching current OS, and store package name without suffix separated by spaces.
   # C-Prerequisites items may instead name a host release ("libfoo [ubuntu 18.04]"),
   # matched against /etc/os-release.
-  local hostrel=""
-  if [ -r /etc/os-release ]; then
-    hostrel="$(. /etc/os-release && echo "${ID:-} ${VERSION_ID:-}")"
-  fi
+  local hostrel
+  hostrel="$(host_release)"
   awk -v osmatch="$PKG_OS" -v hostrel="$hostrel" '
     function clean_deps(s,    n, arr, i, item, cond, m, carr, j, ok, out) {
       n = split(s, arr, ",")
@@ -303,11 +307,20 @@ parse_pkg_list() {
 # Install the host (apt) packages that the resolved SDK packages list under
 # C-Prerequisites. Ubuntu only. Installs them when running as root or with
 # passwordless sudo; otherwise prints the command to run and lets the SDK
-# install continue. Never fails the SDK install.
+# install continue. Never fails the SDK install. Packages still missing are
+# recorded in $HOST_PREREQ_MARKER so that --status can report them later.
 # Arguments: $1 = TSV db, $2... = resolved package names
+HOST_PREREQ_MARKER=".host-prerequisites-missing"
+
+host_package_installed() {
+  dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed"
+}
+
 install_host_prerequisites() {
   [ "$PKG_OS" = "ubuntu-64" ] || return 0
   local pkgdb="$1"; shift
+  local marker="$INSTALL_PATH/$HOST_PREREQ_MARKER"
+  [ "$DRY_RUN" = true ] || rm -f "$marker"
   local wanted="" pkg item
   for pkg in "$@"; do
     for item in $(lookup_field "$pkgdb" "$pkg" 6); do
@@ -321,12 +334,18 @@ install_host_prerequisites() {
     return 0
   fi
 
+  # An empty apt index (fresh container, minimal image) makes every package
+  # look unavailable; treat them all as missing and refresh the index first.
+  local index_empty=false
+  if [ -z "$(apt-cache pkgnames 2>/dev/null | head -n 1)" ]; then
+    index_empty=true
+    log_warning "The apt package index is empty; host prerequisites need 'sudo apt-get update' first."
+  fi
+
   local missing="" unavailable=""
   for item in $wanted; do
-    if dpkg-query -W -f='${Status}' "$item" 2>/dev/null | grep -q "install ok installed"; then
-      continue
-    fi
-    if apt-cache show "$item" >/dev/null 2>&1; then
+    host_package_installed "$item" && continue
+    if [ "$index_empty" = true ] || apt-cache show "$item" >/dev/null 2>&1; then
       missing="$missing $item"
     else
       unavailable="$unavailable $item"
@@ -336,11 +355,12 @@ install_host_prerequisites() {
     log_warning "Host prerequisites not available from apt on this system, skipped:$unavailable"
   fi
   if [ -z "$missing" ]; then
-    log_info "Host prerequisites already installed."
+    log_info "No host prerequisites left to install."
     return 0
   fi
 
   local cmd="sudo apt-get install -y$missing"
+  [ "$index_empty" = true ] && cmd="sudo apt-get update && $cmd"
   if [ "$DRY_RUN" = true ]; then
     log_warning "[DRY-RUN] Missing host prerequisites would be installed with: $cmd"
     return 0
@@ -352,20 +372,32 @@ install_host_prerequisites() {
       sudo_cmd="sudo -n"
     else
       log_warning "Host prerequisites missing and sudo needs a password. Run: $cmd"
-      echo "HOST_PREREQUISITES_MISSING=$cmd"
+      report_host_prerequisites "$marker" "$cmd" "$missing"
       return 0
     fi
   fi
 
   log_step "Installing host prerequisites:$missing"
+  if [ "$index_empty" = true ] && ! $sudo_cmd apt-get update >&2; then
+    log_warning "apt-get update failed. Run: $cmd"
+    report_host_prerequisites "$marker" "$cmd" "$missing"
+    return 0
+  fi
   # shellcheck disable=SC2086
   if $sudo_cmd env DEBIAN_FRONTEND=noninteractive apt-get install -y $missing >&2; then
     log_success "Host prerequisites installed."
   else
     log_warning "Host prerequisites install failed. Run: $cmd"
-    echo "HOST_PREREQUISITES_MISSING=$cmd"
+    report_host_prerequisites "$marker" "$cmd" "$missing"
   fi
   return 0
+}
+
+# Print the command for the inline installer and record the packages for --status.
+# Arguments: $1 = marker path, $2 = command, $3 = package names
+report_host_prerequisites() {
+  echo "HOST_PREREQUISITES_MISSING=$2"
+  printf '%s\n' "$3" > "$1" 2>/dev/null || true
 }
 
 # Look up specific package field in TSV. Arguments: $1 db, $2 name, $3 field-index(2=path,3=ver,4=deps)
@@ -1004,6 +1036,17 @@ print_status() {
     echo "STATUS=done EXIT=0"
   else
     echo "STATUS=none"
+  fi
+  # Host prerequisites the finished install could not install, minus the ones
+  # installed since.
+  local marker="$INSTALL_PATH/$HOST_PREREQ_MARKER" still="" pkg
+  if [ ! -f "$INSTALL_PATH/.install-running" ] && [ -f "$marker" ]; then
+    for pkg in $(cat "$marker"); do
+      host_package_installed "$pkg" || still="$still $pkg"
+    done
+    if [ -n "$still" ]; then
+      echo "HOST_PREREQUISITES_MISSING=sudo apt-get install -y$still"
+    fi
   fi
 }
 

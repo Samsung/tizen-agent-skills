@@ -21,8 +21,11 @@ below use those release tags.
   example the emulator's `libsdl1.2debian` and `bridge-utils`) and installs the missing ones
   with `apt-get` when it runs as root or with passwordless `sudo`. Otherwise it prints the
   `sudo apt-get install -y ...` command, the SDK install still finishes, and the inline
-  installer (VS Code, standalone CLI) returns that command as a warning. Packages that apt
-  does not know on the host (such as `python2.7` on newer Ubuntu) are skipped with a warning.
+  installer (VS Code, standalone CLI) returns that command as a warning. A background
+  (agent) install records the packages, `--status` prints the command after `STATUS=done`
+  until they are installed, and the SDK install skills tell the agent to pass it on.
+  Packages that apt does not know on the host (such as `python2.7` on newer Ubuntu) are
+  skipped with a warning; an empty apt index puts `apt-get update` first.
   Windows and macOS package lists carry no such field, so the PowerShell installer is
   unchanged.
 
