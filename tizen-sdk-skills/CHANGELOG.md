@@ -16,6 +16,16 @@ below use those release tags.
 
 ### Added
 
+- **Ubuntu SDK install also installs the host packages the SDK lists.** `tizen-sdk-install.sh`
+  now reads `C-Prerequisites` from `pkg_list_ubuntu-64` for every package it installs (for
+  example the emulator's `libsdl1.2debian` and `bridge-utils`) and installs the missing ones
+  with `apt-get` when it runs as root or with passwordless `sudo`. Otherwise it prints the
+  `sudo apt-get install -y ...` command, the SDK install still finishes, and the inline
+  installer (VS Code, standalone CLI) returns that command as a warning. Packages that apt
+  does not know on the host (such as `python2.7` on newer Ubuntu) are skipped with a warning.
+  Windows and macOS package lists carry no such field, so the PowerShell installer is
+  unchanged.
+
 - **VS Code: Command Palette entries for the `tizen-sdk` CLI.** The Tizen AI Extension
   bundles the `tizen-sdk` CLI and adds **Tizen AI: Run SDK Command...** for any command, plus
   **Build Project**, **Install App**, **List Devices**, **Launch Emulator**, **List

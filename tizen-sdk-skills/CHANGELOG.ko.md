@@ -15,6 +15,14 @@
 
 ### 추가
 
+- **Ubuntu SDK 설치 시 SDK가 요구하는 호스트 패키지도 설치.** `tizen-sdk-install.sh`가 설치하는
+  패키지마다 `pkg_list_ubuntu-64`의 `C-Prerequisites`(예: 에뮬레이터의 `libsdl1.2debian`,
+  `bridge-utils`)를 읽어, root이거나 비밀번호 없는 `sudo`를 쓸 수 있으면 빠진 패키지를 `apt-get`으로
+  설치합니다. 그렇지 않으면 `sudo apt-get install -y ...` 명령을 출력하고 SDK 설치는 그대로 끝나며,
+  인라인 설치(VS Code, 독립 실행 CLI)는 이 명령을 경고로 돌려줍니다. 호스트의 apt에 없는
+  패키지(최신 Ubuntu의 `python2.7` 등)는 경고와 함께 건너뜁니다. Windows와 macOS 패키지 목록에는
+  이 필드가 없으므로 PowerShell 설치 스크립트는 바뀌지 않습니다.
+
 - **VS Code: `tizen-sdk` CLI를 커맨드 팔레트에서 실행.** Tizen AI Extension에 `tizen-sdk` CLI를
   포함하고, 모든 명령을 고를 수 있는 **Tizen AI: Run SDK Command...**와 **Build Project**, **Install
   App**, **List Devices**, **Launch Emulator**, **List Templates**, **Create Project**, **Install SDK**를

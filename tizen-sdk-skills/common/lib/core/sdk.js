@@ -91,6 +91,16 @@ function runsInstallerInline() {
   return !!process.pkg || process.env.TIZEN_SDK_INLINE_INSTALLER === "1";
 }
 
+// tizen-sdk-install.sh prints HOST_PREREQUISITES_MISSING=<apt command> when
+// Ubuntu host packages (C-Prerequisites) could not be installed without a
+// password. Turn it into a warning that names the command to run.
+function hostPrerequisiteWarning(output) {
+  const match = /^HOST_PREREQUISITES_MISSING=(.+)$/m.exec(String(output || ""));
+  return match
+    ? `Some host packages the SDK needs are not installed. Run: ${match[1].trim()}`
+    : null;
+}
+
 /**
  * SDK initialization: set path and create config file
  *
@@ -1458,7 +1468,7 @@ async function installSdkSteps(
       // Direct execution: run installer script synchronously (10-15 min)
       console.error(`[tizen-sdk] Running installer: ${installer.scriptPath}`);
       try {
-        execPluginScript(
+        const installerOutput = execPluginScript(
           installer.scriptPath,
           winFlags.join(" "),
           unixFlags.join(" "),
@@ -1487,6 +1497,8 @@ async function installSdkSteps(
           // other skills (build, create, device, debug, etc.) can locate the
           // SDK via readSdkPath().
           const warnings = [`SDK installed successfully at ${sdkPath}.`];
+          const prereqWarning = hostPrerequisiteWarning(installerOutput);
+          if (prereqWarning) warnings.unshift(prereqWarning);
           const initResult = await initSdk(sdkPath, command);
           if (initResult.status === "success") {
             console.error("[tizen-sdk] SDK path config written automatically.");
@@ -3118,7 +3130,7 @@ async function installSdkFromRepoSteps(
         `[tizen-sdk-repo] Running installer: ${installer.scriptPath}`,
       );
       try {
-        execPluginScript(
+        const installerOutput = execPluginScript(
           installer.scriptPath,
           winFlags.join(" "),
           unixFlags.join(" "),
@@ -3149,6 +3161,8 @@ async function installSdkFromRepoSteps(
         const warnings = [
           `SDK installed successfully at ${sdkPath} from ${normalizedUrl}${pkgListFile ? ` (${pkgListFile})` : ""}.`,
         ];
+        const prereqWarning = hostPrerequisiteWarning(installerOutput);
+        if (prereqWarning) warnings.unshift(prereqWarning);
         const initResult = await initSdk(sdkPath);
         if (initResult.status === "success") {
           warnings.push(
@@ -4606,6 +4620,7 @@ async function installTvSdkFromZip(
 module.exports = {
   CONFIG_FILE,
   runsInstallerInline,
+  hostPrerequisiteWarning,
   buildJobCommand,
   installerFix,
   installerPathArgs,

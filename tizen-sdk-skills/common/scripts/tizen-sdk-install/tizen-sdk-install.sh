@@ -237,7 +237,7 @@ check_requirements() {
 # Platform package installation (pkg_list based)
 # -----------------------------------------------------------------------------
 
-# Parse pkg_list to TSV format: name<TAB>path<TAB>version<TAB>"dep1 dep2 ..."<TAB>"group1 group2 ..."
+# Parse pkg_list to TSV format: name<TAB>path<TAB>version<TAB>"dep1 dep2 ..."<TAB>"group1 group2 ..."<TAB>"prereq1 prereq2 ..."
 # Arguments: $1 = pkg_list file path, $2 = output TSV path
 parse_pkg_list() {
   local pkglist="$1"
@@ -250,7 +250,13 @@ parse_pkg_list() {
   # Install-dependency and C-SelectedGroup items are comma-separated; each item may have
   # OS condition suffix in "package-name [os...]" form (e.g., "sdb [windows-64]"). If condition exists,
   # include only when matching current OS, and store package name without suffix separated by spaces.
-  awk -v osmatch="$PKG_OS" '
+  # C-Prerequisites items may instead name a host release ("libfoo [ubuntu 18.04]"),
+  # matched against /etc/os-release.
+  local hostrel=""
+  if [ -r /etc/os-release ]; then
+    hostrel="$(. /etc/os-release && echo "${ID:-} ${VERSION_ID:-}")"
+  fi
+  awk -v osmatch="$PKG_OS" -v hostrel="$hostrel" '
     function clean_deps(s,    n, arr, i, item, cond, m, carr, j, ok, out) {
       n = split(s, arr, ",")
       out = ""
@@ -265,7 +271,7 @@ parse_pkg_list() {
           gsub(/[ \t]+$/, "", item)
         }
         if (cond != "") {
-          ok = 0
+          ok = (cond == hostrel)
           m = split(cond, carr, /[ ,]+/)
           for (j = 1; j <= m; j++) if (carr[j] == osmatch) ok = 1
           if (!ok) continue
@@ -275,8 +281,8 @@ parse_pkg_list() {
       return out
     }
     function flush() {
-      if (name != "") print name "\t" path "\t" ver "\t" deps "\t" groups
-      name=""; path=""; ver=""; deps=""; groups=""
+      if (name != "") print name "\t" path "\t" ver "\t" deps "\t" groups "\t" prereq
+      name=""; path=""; ver=""; deps=""; groups=""; prereq=""
     }
     /^Package : / { flush(); name=substr($0, 11) }
     /^Version : / { if (ver  == "") ver  = substr($0, 11) }
@@ -287,8 +293,79 @@ parse_pkg_list() {
     /^C-SelectedGroup : / {
       if (groups == "") groups = clean_deps(substr($0, 18))
     }
+    /^C-Prerequisites : / {
+      if (prereq == "") prereq = clean_deps(substr($0, 19))
+    }
     END { flush() }
   ' "$pkglist" > "$pkgdb"
+}
+
+# Install the host (apt) packages that the resolved SDK packages list under
+# C-Prerequisites. Ubuntu only. Installs them when running as root or with
+# passwordless sudo; otherwise prints the command to run and lets the SDK
+# install continue. Never fails the SDK install.
+# Arguments: $1 = TSV db, $2... = resolved package names
+install_host_prerequisites() {
+  [ "$PKG_OS" = "ubuntu-64" ] || return 0
+  local pkgdb="$1"; shift
+  local wanted="" pkg item
+  for pkg in "$@"; do
+    for item in $(lookup_field "$pkgdb" "$pkg" 6); do
+      case " $wanted " in *" $item "*) ;; *) wanted="$wanted $item" ;; esac
+    done
+  done
+  [ -n "$wanted" ] || return 0
+
+  if ! command -v dpkg-query >/dev/null 2>&1 || ! command -v apt-get >/dev/null 2>&1; then
+    log_warning "Host prerequisites not checked (dpkg-query/apt-get not found):$wanted"
+    return 0
+  fi
+
+  local missing="" unavailable=""
+  for item in $wanted; do
+    if dpkg-query -W -f='${Status}' "$item" 2>/dev/null | grep -q "install ok installed"; then
+      continue
+    fi
+    if apt-cache show "$item" >/dev/null 2>&1; then
+      missing="$missing $item"
+    else
+      unavailable="$unavailable $item"
+    fi
+  done
+  if [ -n "$unavailable" ]; then
+    log_warning "Host prerequisites not available from apt on this system, skipped:$unavailable"
+  fi
+  if [ -z "$missing" ]; then
+    log_info "Host prerequisites already installed."
+    return 0
+  fi
+
+  local cmd="sudo apt-get install -y$missing"
+  if [ "$DRY_RUN" = true ]; then
+    log_warning "[DRY-RUN] Missing host prerequisites would be installed with: $cmd"
+    return 0
+  fi
+
+  local sudo_cmd=""
+  if [ "$(id -u)" -ne 0 ]; then
+    if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+      sudo_cmd="sudo -n"
+    else
+      log_warning "Host prerequisites missing and sudo needs a password. Run: $cmd"
+      echo "HOST_PREREQUISITES_MISSING=$cmd"
+      return 0
+    fi
+  fi
+
+  log_step "Installing host prerequisites:$missing"
+  # shellcheck disable=SC2086
+  if $sudo_cmd env DEBIAN_FRONTEND=noninteractive apt-get install -y $missing >&2; then
+    log_success "Host prerequisites installed."
+  else
+    log_warning "Host prerequisites install failed. Run: $cmd"
+    echo "HOST_PREREQUISITES_MISSING=$cmd"
+  fi
+  return 0
 }
 
 # Look up specific package field in TSV. Arguments: $1 db, $2 name, $3 field-index(2=path,3=ver,4=deps)
@@ -479,6 +556,8 @@ install_platform_packages() {
   set -- $resolved
   local total=$#
   log_success "Total resolved packages: $total"
+
+  install_host_prerequisites "$pkgdb" $resolved
 
   # Dry-run: print list without installing
   if [ "$DRY_RUN" = true ]; then
