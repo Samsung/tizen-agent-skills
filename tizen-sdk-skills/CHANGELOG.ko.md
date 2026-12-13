@@ -15,6 +15,11 @@
 
 ### 추가
 
+- **VS Code: Tizen AI: Install TV SDK.** TV SDK 확장을 설치하는 커맨드 팔레트 명령을
+  추가했습니다. 기본은 Tizen 패키지 저장소에서 설치(`tv-sdk-install`)하고, 오프라인이면 가지고 있는
+  TV SDK ZIP으로 설치(`tv-sdk-install-from-zip`)할 수 있습니다. `--zip-path` 옵션의 파일 선택 창은
+  이제 `.zip` 파일만 보여 줍니다.
+
 - **Ubuntu SDK 설치 시 SDK가 요구하는 호스트 패키지도 설치.** `tizen-sdk-install.sh`가 설치하는
   패키지마다 `pkg_list_ubuntu-64`의 `C-Prerequisites`(예: 에뮬레이터의 `libsdl1.2debian`,
   `bridge-utils`)를 읽어, root이거나 비밀번호 없는 `sudo`를 쓸 수 있으면 빠진 패키지를 `apt-get`으로
