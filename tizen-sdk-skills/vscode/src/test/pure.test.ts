@@ -976,6 +976,18 @@ test("every palette shortcut is contributed in package.json, and only those", ()
   assert.deepStrictEqual([...registered].sort(), [...contributed].sort());
 });
 
+test("palette shortcuts check workspace trust before any pick", () => {
+  const palette = fs.readFileSync(
+    path.join(__dirname, "..", "src", "cli", "palette.ts"),
+    "utf-8",
+  );
+  const handler = palette.slice(palette.indexOf("registerCommand(s.id"));
+  const trust = handler.indexOf("if (!workspaceTrusted()) return;");
+  assert.ok(trust > 0, "the shortcut handler checks workspace trust");
+  assert.ok(trust < handler.indexOf("await s.command()"));
+  assert.ok(trust < handler.indexOf("await s.presets()"));
+});
+
 test("summarizeEnvelope reports success, failure and the suggested fix", () => {
   assert.strictEqual(
     summarizeEnvelope("tizen-sdk build-project", { status: "success" }),

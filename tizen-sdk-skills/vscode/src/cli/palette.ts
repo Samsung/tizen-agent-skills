@@ -69,6 +69,8 @@ export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
     ),
     ...SHORTCUTS.map((s) =>
       vscode.commands.registerCommand(s.id, async () => {
+        // Before any pick, so an untrusted workspace is not asked first.
+        if (!workspaceTrusted()) return;
         const command =
           typeof s.command === "string" ? s.command : await s.command();
         if (!command) return;
@@ -87,6 +89,15 @@ export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
   );
 }
 
+/** Whether the workspace is trusted; warns when it is not. */
+function workspaceTrusted(): boolean {
+  if (vscode.workspace.isTrusted) return true;
+  vscode.window.showWarningMessage(
+    "Tizen SDK commands build and run code from this workspace. Trust the workspace first (Workspaces: Manage Workspace Trust).",
+  );
+  return false;
+}
+
 async function promptAndRun(
   ctx: vscode.ExtensionContext,
   name?: string,
@@ -94,12 +105,7 @@ async function promptAndRun(
   askOptional = true,
   showResult = false,
 ): Promise<void> {
-  if (!vscode.workspace.isTrusted) {
-    vscode.window.showWarningMessage(
-      "Tizen SDK commands build and run code from this workspace. Trust the workspace first (Workspaces: Manage Workspace Trust).",
-    );
-    return;
-  }
+  if (!workspaceTrusted()) return;
   let schema: Record<string, CommandSchema>;
   try {
     schema = await loadSchema(ctx);
