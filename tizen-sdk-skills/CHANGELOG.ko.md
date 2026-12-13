@@ -15,6 +15,10 @@
 
 ### 추가
 
+- **VS Code: 커맨드 팔레트 가이드.** `vscode/docs/command-palette-guide.ko.md`(영문:
+  `command-palette-guide.md`)에서 Tizen AI 명령마다 묻는 항목, 옵션, 결과, 자주 겪는 문제를
+  설명합니다.
+
 - **VS Code: 관리자 권한이 필요한 단계를 터미널에서 열기.** 설치 후 관리자 권한이 필요한 단계(Ubuntu
   호스트 패키지, 에뮬레이터 네트워크·KVM·HAXM용 패키지 설정 스크립트)가 남으면, 커맨드 팔레트의 결과
   알림이 그 개수를 알려 주는 경고로 바뀌고 **Open in Terminal** 버튼을 보여 줍니다. 단계가 여러 개면

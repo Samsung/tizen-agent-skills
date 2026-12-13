@@ -24,6 +24,8 @@ Installing this extension produces **exactly the same on-disk layout** as runnin
 
 ## Commands
 
+For a step-by-step description of every command, see the [Command Palette guide](https://github.com/Samsung/tizen-agent-skills/blob/main/tizen-sdk-skills/vscode/docs/command-palette-guide.md) ([한국어](https://github.com/Samsung/tizen-agent-skills/blob/main/tizen-sdk-skills/vscode/docs/command-palette-guide.ko.md)).
+
 | Command | Description |
 |---|---|
 | **Tizen AI: Install / Re-sync Skills** | Manually re-run the installation (idempotent) |

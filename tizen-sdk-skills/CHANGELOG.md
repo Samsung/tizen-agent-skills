@@ -16,6 +16,10 @@ below use those release tags.
 
 ### Added
 
+- **VS Code: Command Palette guide.** `vscode/docs/command-palette-guide.md` (and a Korean
+  version) describes each Tizen AI command: what it asks, its options, its result and common
+  problems.
+
 - **VS Code: administrator steps open in a terminal.** When an install leaves steps that need
   administrator rights (Ubuntu host packages, or a package setup script for emulator networking,
   KVM or HAXM), the Command Palette's result notification becomes a warning that counts them and

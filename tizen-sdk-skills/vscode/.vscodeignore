@@ -12,3 +12,4 @@ pnpm-workspace.yaml
 .gitattributes
 dist/tests.js
 dist/*.test.js
+docs/**
