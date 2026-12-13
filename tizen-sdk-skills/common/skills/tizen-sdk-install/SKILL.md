@@ -340,6 +340,10 @@ consume tens of thousands of tokens.
      installed, but host packages it needs (emulator libraries and the like) are not, because
      `sudo` needs a password. Show the user that command and ask them to run it in their own
      terminal; do not run `sudo` for them.
+   - Each `PACKAGE_SCRIPT_NEEDS_ADMIN=<command>` line after `STATUS=done` → the SDK is installed,
+     but a package setup step needs administrator rights (emulator networking, KVM, HAXM, bundled
+     host libraries) and was not run. Show the user each command and ask them to run it in their
+     own terminal; do not run `sudo` for them.
 
    **`sleep 25` completes safely within Cline's 30-second timeout.**
    Do not run `--status` alone in a row — it returns immediately and becomes tight-loop polling.
@@ -372,6 +376,10 @@ consume tens of thousands of tokens.
      "설치 진행 상태를 알려줘" and then check the status and resume. (Check directly: `powershell -ExecutionPolicy Bypass -File "<installer.ps1 path>" -Status`)
    - `STATUS=done EXIT=0` → done. Re-run the Phase 1 pre-check, then report the envelope
    - `STATUS=done EXIT=1` → failed. Re-run the Phase 1 pre-check, then report the envelope + one line on the gist of the cause from the log file
+   - Each `PACKAGE_SCRIPT_NEEDS_ADMIN=<command>` line after `STATUS=done` → the SDK is installed,
+     but a package setup step needs an elevated PowerShell (HAXM, the tidlc machine PATH) and was
+     not run. Show the user each command and ask them to run it in an elevated PowerShell; do not
+     elevate for them.
 
    **`Start-Sleep 25` completes safely within Cline's 30-second timeout.**
    Do not run `-Status` alone in a row — it returns immediately and becomes tight-loop polling.
@@ -390,7 +398,8 @@ If a previous session was interrupted, the completion signal was lost, or the us
 Output: `STATUS=running` (in progress — tell the user and end the turn) /
 `STATUS=done EXIT=<code>` (finished — re-run the Phase 1 pre-check, then report the envelope) /
 `STATUS=none` (never run). A `HOST_PREREQUISITES_MISSING=<command>` line after `STATUS=done`
-means host packages are still missing: show the user the command to run.
+means host packages are still missing, and each `PACKAGE_SCRIPT_NEEDS_ADMIN=<command>` line is a
+package setup step that needs administrator rights: show the user every such command to run.
 
 **Do NOT (any harness):**
 

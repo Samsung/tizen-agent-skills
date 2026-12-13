@@ -101,6 +101,18 @@ function hostPrerequisiteWarning(output) {
     : null;
 }
 
+// The SDK installers print PACKAGE_SCRIPT_NEEDS_ADMIN=<command> for each
+// package install script that needs administrator rights (emulator
+// networking, KVM, HAXM, bundled .deb files). One warning per command.
+function packageScriptWarnings(output) {
+  return [
+    ...String(output || "").matchAll(/^PACKAGE_SCRIPT_NEEDS_ADMIN=(.+)$/gm),
+  ].map(
+    (m) =>
+      `A package setup step needs administrator rights and was not run. Run it yourself: ${m[1].trim()}`,
+  );
+}
+
 /**
  * SDK initialization: set path and create config file
  *
@@ -1496,7 +1508,10 @@ async function installSdkSteps(
           // Auto-init: write SDK path to ~/.tizen.sdk.path.config so that all
           // other skills (build, create, device, debug, etc.) can locate the
           // SDK via readSdkPath().
-          const warnings = [`SDK installed successfully at ${sdkPath}.`];
+          const warnings = [
+            ...packageScriptWarnings(installerOutput),
+            `SDK installed successfully at ${sdkPath}.`,
+          ];
           const prereqWarning = hostPrerequisiteWarning(installerOutput);
           if (prereqWarning) warnings.unshift(prereqWarning);
           const initResult = await initSdk(sdkPath, command);
@@ -3159,6 +3174,7 @@ async function installSdkFromRepoSteps(
         if (missing) return missing;
 
         const warnings = [
+          ...packageScriptWarnings(installerOutput),
           `SDK installed successfully at ${sdkPath} from ${normalizedUrl}${pkgListFile ? ` (${pkgListFile})` : ""}.`,
         ];
         const prereqWarning = hostPrerequisiteWarning(installerOutput);
@@ -4621,6 +4637,7 @@ module.exports = {
   CONFIG_FILE,
   runsInstallerInline,
   hostPrerequisiteWarning,
+  packageScriptWarnings,
   buildJobCommand,
   installerFix,
   installerPathArgs,

@@ -18,7 +18,11 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { runsInstallerInline, hostPrerequisiteWarning } = require("../core/sdk");
+const {
+  runsInstallerInline,
+  hostPrerequisiteWarning,
+  packageScriptWarnings,
+} = require("../core/sdk");
 
 let passed = 0;
 let failed = 0;
@@ -113,6 +117,16 @@ test("hostPrerequisiteWarning names the apt command the installer printed", () =
 test("hostPrerequisiteWarning returns null without the marker", () => {
   assert.strictEqual(hostPrerequisiteWarning("done\n"), null);
   assert.strictEqual(hostPrerequisiteWarning(undefined), null);
+});
+
+test("packageScriptWarnings returns one warning per admin command", () => {
+  const out =
+    "x\nPACKAGE_SCRIPT_NEEDS_ADMIN=cmd one\ny\nPACKAGE_SCRIPT_NEEDS_ADMIN=cmd two\n";
+  assert.deepStrictEqual(packageScriptWarnings(out), [
+    "A package setup step needs administrator rights and was not run. Run it yourself: cmd one",
+    "A package setup step needs administrator rights and was not run. Run it yourself: cmd two",
+  ]);
+  assert.deepStrictEqual(packageScriptWarnings(undefined), []);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

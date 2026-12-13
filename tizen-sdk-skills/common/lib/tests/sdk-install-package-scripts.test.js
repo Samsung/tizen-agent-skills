@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Samsung Electronics Co., Ltd.
+
+/**
+ * Package install scripts (install.sh / install.bat inside each SDK package
+ * zip), which the SDK installers used to drop without running.
+ *
+ * Bash (run in a throwaway SDK folder with fixture scripts):
+ *   - reviewed scripts run with INSTALLED_PATH, stdin closed, in a temp dir
+ *   - a failing script is a warning, never a failed install
+ *   - scripts that need sudo are kept under .package/admin-scripts and their
+ *     command is printed (PACKAGE_SCRIPT_NEEDS_ADMIN=), also by --status
+ *   - the printed command runs the script and then removes it
+ *   - shortcut / IDE / unreviewed scripts are removed without running
+ *
+ * PowerShell (source guards; no pwsh on every CI host):
+ *   - the shared worker keeps install.bat only when the SDK installer asks
+ *   - the same three kinds, with tidlc as admin (it writes the machine PATH)
+ *   - -Status / -Wait print the pending admin commands
+ *
+ * Run: node lib/tests/sdk-install-package-scripts.test.js
+ */
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { spawnSync } = require("child_process");
+
+console.log("=== SDK installer package install scripts tests ===\n");
+
+let failures = 0;
+function check(name, ok, detail) {
+  if (!ok) failures++;
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}`);
+  if (!ok && detail) console.log(`     ${detail}`);
+}
+
+const scriptDir = path.join(
+  __dirname,
+  "..",
+  "..",
+  "scripts",
+  "tizen-sdk-install",
+);
+const sh = path.join(scriptDir, "tizen-sdk-install.sh");
+const commonSh = path.join(scriptDir, "..", "lib", "common.sh");
+
+if (process.platform !== "win32") {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "pkg-scripts-"));
+  process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const sdk = path.join(tmp, "sdk dir");
+  const pkgDir = path.join(sdk, ".package");
+  fs.mkdirSync(pkgDir, { recursive: true });
+  // Each fixture records that it ran, where, and with which INSTALLED_PATH.
+  const fixture = (name, body = "") =>
+    fs.writeFileSync(
+      path.join(pkgDir, `${name}.install.sh`),
+      `#!/bin/sh\necho "$(pwd)|$INSTALLED_PATH|\${TSUDO:-}" > "$INSTALLED_PATH/ran-${name}"\n${body}`,
+    );
+  fixture(
+    "tizen-core",
+    'read -r line && echo stdin-open > "$INSTALLED_PATH/stdin"\nexit 0\n',
+  );
+  fixture("10.0-tidlc", "exit 3\n");
+  fixture("10.0-emulator-qemu-x86");
+  fixture("heaptrack-prerequisites");
+  fixture("base-ide-product");
+  fixture("brand-new-package");
+
+  const HARNESS = `
+set -euo pipefail
+source "${commonSh}"
+eval "$(awk '/^[a-z_]+\\(\\) \\{$/{f=1} f{print} f&&/^}$/{f=0}' "${sh}")"
+ADMIN_SCRIPTS_DIR=".package/admin-scripts"
+`;
+  const bash = (body) =>
+    spawnSync("bash", ["-c", HARNESS + body], {
+      encoding: "utf8",
+      env: { ...process.env, INSTALL_PATH: sdk },
+      input: "should not be read\n",
+    });
+  const exists = (f) => fs.existsSync(path.join(sdk, f));
+  const ran = (name) =>
+    exists(`ran-${name}`)
+      ? fs.readFileSync(path.join(sdk, `ran-${name}`), "utf8").trim()
+      : null;
+
+  console.log("--- run_package_scripts ---");
+  const r = bash("run_package_scripts");
+  check("exit 0 even though one script failed", r.status === 0, r.stderr);
+
+  const core = ran("tizen-core");
+  check("a reviewed script runs", core !== null);
+  const [cwd, installed] = (core || "").split("|");
+  check("it gets INSTALLED_PATH", installed === sdk, core);
+  check(
+    "it runs outside the SDK folder (scripts drop temp files in the cwd)",
+    cwd && !cwd.startsWith(sdk),
+    cwd,
+  );
+  check("its stdin is closed", !exists("stdin"));
+  check(
+    "a failing script is a warning with its exit code",
+    ran("10.0-tidlc") !== null &&
+      /10\.0-tidlc install script failed \(exit 3\)/.test(r.stderr),
+    r.stderr,
+  );
+  check(
+    "scripts needing sudo are not run",
+    ran("10.0-emulator-qemu-x86") === null &&
+      ran("heaptrack-prerequisites") === null,
+  );
+  check(
+    "shortcut and unreviewed scripts are not run",
+    ran("base-ide-product") === null && ran("brand-new-package") === null,
+  );
+  const left = fs.readdirSync(pkgDir).filter((f) => f.endsWith(".install.sh"));
+  check("no script is left in .package", left.length === 0, left.join(" "));
+  const adminDir = path.join(pkgDir, "admin-scripts");
+  const kept = fs.existsSync(adminDir) ? fs.readdirSync(adminDir).sort() : [];
+  check(
+    "the sudo scripts are kept under admin-scripts",
+    kept.join(" ") ===
+      "10.0-emulator-qemu-x86.install.sh heaptrack-prerequisites.install.sh",
+    kept.join(" "),
+  );
+
+  const lines = r.stdout
+    .split("\n")
+    .filter((l) => l.startsWith("PACKAGE_SCRIPT_NEEDS_ADMIN="));
+  check("one command per sudo script on stdout", lines.length === 2, r.stdout);
+  const qemuCmd = lines.find((l) => l.includes("qemu")) || "";
+  const heapCmd = lines.find((l) => l.includes("heaptrack")) || "";
+  check(
+    "only the *-prerequisites command sets TSUDO=sudo",
+    heapCmd.includes("TSUDO=sudo ") && !qemuCmd.includes("TSUDO"),
+    lines.join("\n"),
+  );
+
+  console.log("\n--- --status ---");
+  const st = bash("print_status");
+  check(
+    "--status repeats the pending commands",
+    st.stdout
+      .split("\n")
+      .filter((l) => l.startsWith("PACKAGE_SCRIPT_NEEDS_ADMIN=")).length === 2,
+    st.stdout,
+  );
+  fs.writeFileSync(path.join(sdk, ".install-running"), "");
+  const busy = bash("print_status");
+  check(
+    "not while an install is running",
+    busy.stdout === "STATUS=running\n",
+    busy.stdout,
+  );
+  fs.rmSync(path.join(sdk, ".install-running"));
+
+  console.log("\n--- the printed command ---");
+  const cmd = qemuCmd.replace(/^PACKAGE_SCRIPT_NEEDS_ADMIN=/, "");
+  const run = spawnSync("bash", ["-c", cmd], { encoding: "utf8" });
+  check("it exits 0", run.status === 0, run.stderr);
+  check(
+    "it runs the script with INSTALLED_PATH",
+    (ran("10.0-emulator-qemu-x86") || "").split("|")[1] === sdk,
+    ran("10.0-emulator-qemu-x86"),
+  );
+  check(
+    "it removes the script, so --status stops reporting it",
+    !fs.existsSync(path.join(adminDir, "10.0-emulator-qemu-x86.install.sh")),
+  );
+} else {
+  console.log("SKIP bash checks on Windows");
+}
+
+console.log("\n--- PowerShell (source) ---");
+// The .ps1 files are checked out with CRLF.
+const ps1 = fs
+  .readFileSync(path.join(scriptDir, "tizen-sdk-install.ps1"), "utf8")
+  .replace(/\r\n/g, "\n");
+const commonPs1 = fs
+  .readFileSync(path.join(scriptDir, "..", "lib", "common.ps1"), "utf8")
+  .replace(/\r\n/g, "\n");
+check(
+  "the worker copies install.bat only when asked",
+  /if \(\$KeepInstallScript -and \(Test-Path -LiteralPath \$installScript\)\)/.test(
+    commonPs1,
+  ),
+);
+check(
+  "the SDK installer asks for the scripts and handles them",
+  /-OptionalPattern "-rs-" -KeepInstallScripts/.test(ps1) &&
+    /Invoke-PackageScripts -PkgInfoDir \$pkgInfoDir/.test(ps1),
+);
+const otherCallers = fs
+  .readdirSync(path.join(scriptDir, ".."))
+  .filter((d) => d !== "tizen-sdk-install" && d !== "lib")
+  .flatMap((d) => {
+    const dir = path.join(scriptDir, "..", d);
+    return fs.statSync(dir).isDirectory()
+      ? fs
+          .readdirSync(dir)
+          .filter((f) => f.endsWith(".ps1"))
+          .map((f) => fs.readFileSync(path.join(dir, f), "utf8"))
+      : [];
+  });
+check(
+  "no other installer keeps the scripts",
+  otherCallers.every((src) => !src.includes("-KeepInstallScripts")),
+);
+const kind = (re) => (ps1.match(re) || [""])[0];
+check(
+  "run: efl-tools, *-efl-tools, tizen-core, sdb",
+  /\$Pkg -eq 'efl-tools' -or \$Pkg -like '\*-efl-tools' -or \$Pkg -eq 'tizen-core' -or \$Pkg -eq 'sdb'\) \{ return 'run' \}/.test(
+    ps1,
+  ),
+  kind(/.*return 'run'.*/),
+);
+check(
+  "admin: intelhaxm and *-tidlc (setx -m needs elevation)",
+  /\$Pkg -eq 'intelhaxm' -or \$Pkg -like '\*-tidlc'\) \{ return 'admin' \}/.test(
+    ps1,
+  ),
+  kind(/.*return 'admin'.*/),
+);
+const invokeBody = (ps1.match(
+  /function Invoke-PackageScripts[\s\S]*?\n}\n/,
+) || [""])[0];
+check(
+  "the file is kept before switch rebinds $_",
+  /\$file = \$_/.test(invokeBody) && !/\$_\.(Name|FullName)/.test(invokeBody),
+);
+check(
+  "a failed script is a warning",
+  /install script failed \(exit \$rc\); the package files are installed/.test(
+    ps1,
+  ),
+);
+check(
+  "-Status and -Wait both print the pending commands",
+  (ps1.match(/^\s+Write-AdminScriptCommands$/gm) || []).length === 2,
+);
+
+console.log(`\n${failures === 0 ? "All passed" : `${failures} failed`}`);
+process.exit(failures ? 1 : 0);

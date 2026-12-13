@@ -995,7 +995,7 @@ function ConvertTo-DownloadItems {
 # Returns one [pscustomobject]@{ Pkg; Idx; Status = OK|SKIP|FAIL; Reason }.
 function Get-PackageInstallWorker {
     return {
-        param($Pkg, $Idx, $Url, $Zip, $Stage, $Version, $PkgInfoDir, $DestPath, $PkgOs, $MergeMutexName, $PkgRepo, $BinListCache, $OptionalPattern)
+        param($Pkg, $Idx, $Url, $Zip, $Stage, $Version, $PkgInfoDir, $DestPath, $PkgOs, $MergeMutexName, $PkgRepo, $BinListCache, $OptionalPattern, $KeepInstallScript)
 
         # Fresh process: neither System.IO.Compression.ZipFile nor the parent's
         # TLS 1.2 ServicePointManager setting is present by default.
@@ -1194,6 +1194,12 @@ function Get-PackageInstallWorker {
             # next update-package run can compare against it.
             Set-Content -Path $manifestDest -Value "Package : $Pkg`nVersion : $Version`nOS : $PkgOs`n" -Encoding UTF8
         }
+        # Keep the package's install script (install.bat / install.BAT) when
+        # asked; the caller decides whether to run it once every package is in place.
+        $installScript = Join-Path $Stage "install.bat"
+        if ($KeepInstallScript -and (Test-Path -LiteralPath $installScript)) {
+            Copy-Item -LiteralPath $installScript -Destination (Join-Path $PkgInfoDir "$Pkg.install.bat") -Force
+        }
 
         Remove-Item -Force $Zip -ErrorAction SilentlyContinue
         Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue
@@ -1220,7 +1226,8 @@ function Invoke-ParallelPackageInstall {
         [string]$PkgRepo = "",           # enables the binary/ 404 fallback (tizen-sdk-install)
         [string[]]$BinListCache = @(),   # pre-fetched binary/ listing for that fallback
         [string]$OptionalPattern = "",   # packages matching this are SKIP (not FAIL) on extraction error
-        [int]$TimeoutSec = 1800          # per-package cap on download+extract+merge combined
+        [int]$TimeoutSec = 1800,         # per-package cap on download+extract+merge combined
+        [switch]$KeepInstallScripts      # copy each install.bat to <PkgInfoDir>\<Pkg>.install.bat
     )
     $summary = [pscustomobject]@{ Ok = 0; Skip = 0; Fail = 0; Skipped = @() }
     if ($Items.Count -eq 0) { return $summary }
@@ -1243,7 +1250,7 @@ function Invoke-ParallelPackageInstall {
             $item = $pending.Dequeue()
             $version = if ($item.PSObject.Properties['Version']) { $item.Version } else { $null }
             $job = Start-Job -ScriptBlock $worker -ArgumentList `
-                $item.Pkg, $item.Idx, $item.Url, $item.Zip, $item.Stage, $version, $PkgInfoDir, $DestPath, $PkgOs, $mergeMutexName, $PkgRepo, $BinListCache, $OptionalPattern
+                $item.Pkg, $item.Idx, $item.Url, $item.Zip, $item.Stage, $version, $PkgInfoDir, $DestPath, $PkgOs, $mergeMutexName, $PkgRepo, $BinListCache, $OptionalPattern, $KeepInstallScripts.IsPresent
             $running[$job.Id] = [pscustomobject]@{ Job = $job; Item = $item; Start = Get-Date }
         }
 
