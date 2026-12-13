@@ -297,6 +297,8 @@ echo "[INFO] Update check result: $OUTDATED_COUNT outdated / $UP_TO_DATE up-to-d
 # Read back by sdk.js updatePackage() when the agent re-runs the Phase 1 CLI after
 # this script finishes — keep the "Result:" line in the exact
 # "updated X / skipped Y / failed Z / up-to-date W (total N)" shape it parses.
+# Pending admin package scripts follow as PACKAGE_SCRIPT_NEEDS_ADMIN= lines, so
+# the agent's envelope carries them (the updater's own stdout only reaches the log).
 RESULT_MARKER="${SDK_PATH}/.package-update-result"
 write_result_marker() {
     local exit_code="$1" result_line="$2" mode="update"
@@ -308,6 +310,7 @@ write_result_marker() {
         echo "Exit: $exit_code"
         echo "Outdated: $OUTDATED_COUNT"
         echo "Result: $result_line"
+        print_admin_script_commands "$SDK_PATH"
     } > "$RESULT_MARKER" 2>/dev/null || echo "[WARN] Could not write $RESULT_MARKER"
 }
 

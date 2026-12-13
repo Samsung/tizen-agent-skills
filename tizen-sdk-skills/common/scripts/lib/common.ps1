@@ -1332,6 +1332,14 @@ function Get-AdminScriptCommand([string]$SdkPath, [string]$Script) {
     return "`$env:INSTALLED_PATH='$SdkPath'; cmd /d /c `"`"$Script`"`"; if (`$LASTEXITCODE -eq 0) { Remove-Item '$Script' }"
 }
 
+# PACKAGE_SCRIPT_NEEDS_ADMIN=<command> for every admin script still pending
+# under $SdkPath; the user's command removes it once it runs.
+function Get-AdminScriptCommandLines([string]$SdkPath) {
+    Get-ChildItem -Path (Get-AdminScriptsDir $SdkPath) -Filter '*.install.bat' -File -ErrorAction SilentlyContinue | ForEach-Object {
+        "PACKAGE_SCRIPT_NEEDS_ADMIN=" + (Get-AdminScriptCommand -SdkPath $SdkPath -Script $_.FullName)
+    }
+}
+
 # Handle every kept package install script under $SdkPath\.package. A failed
 # script is a warning, not a failed install, as in the Tizen Studio package
 # manager. Admin scripts move to Get-AdminScriptsDir and their command is

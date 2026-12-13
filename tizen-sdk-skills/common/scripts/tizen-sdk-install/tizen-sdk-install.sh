@@ -1096,12 +1096,8 @@ print_status() {
     fi
   fi
   # Package install scripts that need administrator rights, until the user runs them.
-  local script
   if [ ! -f "$INSTALL_PATH/.install-running" ]; then
-    for script in "$INSTALL_PATH/$ADMIN_SCRIPTS_DIR"/*.install.sh; do
-      [ -f "$script" ] || continue
-      echo "PACKAGE_SCRIPT_NEEDS_ADMIN=$(admin_script_command "$INSTALL_PATH" "$(basename "$script" .install.sh)" "$script")"
-    done
+    print_admin_script_commands "$INSTALL_PATH"
   fi
 }
 

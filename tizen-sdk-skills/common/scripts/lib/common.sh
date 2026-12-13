@@ -1007,6 +1007,16 @@ admin_script_command() {
     "$1" "$env" "$3" "$3"
 }
 
+# Print PACKAGE_SCRIPT_NEEDS_ADMIN=<command> for every admin script still
+# pending under $1 (the SDK path); the user's command removes it once it runs.
+print_admin_script_commands() {
+  local sdk="$1" script
+  for script in "$sdk/$ADMIN_SCRIPTS_DIR"/*.install.sh; do
+    [ -f "$script" ] || continue
+    echo "PACKAGE_SCRIPT_NEEDS_ADMIN=$(admin_script_command "$sdk" "$(basename "$script" .install.sh)" "$script")"
+  done
+}
+
 # Handle every kept package install script under $1 (the SDK path). A failed
 # script is a warning, not a failed install, as in the Tizen Studio package
 # manager. Admin scripts move to $ADMIN_SCRIPTS_DIR and their command is

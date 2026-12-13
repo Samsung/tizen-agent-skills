@@ -58,13 +58,10 @@ $Path = ConvertTo-CanonicalWindowsPath $Path
 # -----------------------------------------------------------------------------
 $RunningMarker = Join-Path $Path ".install-running"
 $ResultMarker  = Join-Path $Path ".install-result"
-$AdminScriptsDir = Get-AdminScriptsDir $Path
 
 function Write-AdminScriptCommands {
     if (Test-Path $RunningMarker) { return }
-    Get-ChildItem -Path $AdminScriptsDir -Filter '*.install.bat' -ErrorAction SilentlyContinue | ForEach-Object {
-        Write-Host ("PACKAGE_SCRIPT_NEEDS_ADMIN=" + (Get-AdminScriptCommand -SdkPath $Path -Script $_.FullName))
-    }
+    Get-AdminScriptCommandLines $Path | ForEach-Object { Write-Host $_ }
 }
 
 if ($Status) {

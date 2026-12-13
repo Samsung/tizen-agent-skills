@@ -12,7 +12,9 @@
  *     command is printed (PACKAGE_SCRIPT_NEEDS_ADMIN=), also by --status
  *   - the printed command runs the script and then removes it, passing the
  *     variables the scripts read (TSUDO, OS_NAME)
- *   - the updater keeps the scripts and runs them too
+ *   - the updater keeps the scripts and runs them too, and its result
+ *     marker carries the pending commands, so the agent's Phase 1 envelope
+ *     (built from the marker, not the updater's stdout) warns about them
  *   - shortcut / IDE / unreviewed scripts are removed without running
  *
  * PowerShell (source guards; no pwsh on every CI host):
@@ -180,6 +182,49 @@ host_os_id() { echo ubuntu; }
     "it removes the script, so --status stops reporting it",
     !fs.existsSync(path.join(adminDir, "10.0-emulator-qemu-x86.install.sh")),
   );
+
+  console.log("\n--- updater result marker ---");
+  const updaterSh = path.join(
+    scriptDir,
+    "..",
+    "tizen-update-package",
+    "tizen-update-package.sh",
+  );
+  const marker = spawnSync(
+    "bash",
+    [
+      "-c",
+      `set -euo pipefail
+source "${commonSh}"
+eval "$(awk '/^[a-z_]+\\(\\) \\{$/{f=1} f{print} f&&/^}$/{f=0}' "${updaterSh}")"
+FORCE=false DRY_RUN=false OUTDATED_COUNT=1 RESULT_MARKER="$SDK_PATH/.package-update-result"
+write_result_marker 0 "updated 1 / skipped 0 / failed 0 / up-to-date 5 (total 6)"`,
+    ],
+    { encoding: "utf8", env: { ...process.env, SDK_PATH: sdk } },
+  );
+  check("write_result_marker exits 0", marker.status === 0, marker.stderr);
+  const markerText = fs.readFileSync(
+    path.join(sdk, ".package-update-result"),
+    "utf8",
+  );
+  const {
+    parseUpdateResultMarker,
+    packageScriptWarnings,
+  } = require("../core/sdk");
+  const parsed = parseUpdateResultMarker(markerText);
+  check(
+    "the marker still parses",
+    parsed.exit_code === 0 && parsed.summary && parsed.summary.updated === 1,
+    markerText,
+  );
+  const fromMarker = packageScriptWarnings(markerText);
+  check(
+    "the marker carries one command per pending admin script",
+    fromMarker.length === 2 &&
+      fromMarker.some((w) => w.includes("emulator-supplements")) &&
+      fromMarker.some((w) => w.includes("heaptrack-prerequisites")),
+    markerText,
+  );
 } else {
   console.log("SKIP bash checks on Windows");
 }
@@ -222,6 +267,20 @@ check(
   "the updater asks for the scripts and handles them (.ps1)",
   /-Total \$total -KeepInstallScripts/.test(updaterPs1) &&
     /Invoke-PackageScripts -SdkPath \$SdkPath/.test(updaterPs1),
+);
+const sdkJs = fs.readFileSync(
+  path.join(__dirname, "..", "core", "sdk.js"),
+  "utf8",
+);
+check(
+  "the Phase 1 envelope reads the warnings from the marker",
+  /const warnings = packageScriptWarnings\(markerText\);/.test(sdkJs),
+);
+check(
+  "the .ps1 marker writer appends the pending commands",
+  /foreach \(\$line in @\(Get-AdminScriptCommandLines \$SdkPath\)\) \{ \$content \+= "\$line`n" \}/.test(
+    updaterPs1,
+  ),
 );
 check(
   "the updater keeps install.sh and handles it (.sh)",

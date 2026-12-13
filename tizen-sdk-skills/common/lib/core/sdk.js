@@ -2455,9 +2455,8 @@ async function updatePackage(
       const markerPath = path.join(sdkPath, UPDATE_RESULT_MARKER);
       let staleNote = "";
       if (fs.existsSync(markerPath)) {
-        const marker = parseUpdateResultMarker(
-          fs.readFileSync(markerPath, "utf-8"),
-        );
+        const markerText = fs.readFileSync(markerPath, "utf-8");
+        const marker = parseUpdateResultMarker(markerText);
         if (
           marker.summary &&
           updateResultSatisfies(marker.mode, { force, dryRun })
@@ -2480,7 +2479,8 @@ async function updatePackage(
                 startTime,
               );
             }
-            const warnings = [];
+            // The updater appends the pending admin package scripts to the marker.
+            const warnings = packageScriptWarnings(markerText);
             if (s.updated > 0) {
               warnings.push(`${s.updated} package(s) updated successfully.`);
             } else if (marker.mode === "dry-run") {
@@ -2556,6 +2556,7 @@ const UPDATE_RESULT_MAX_AGE_MS = 30 * 60 * 1000;
  *   Exit: 0 | 1
  *   Outdated: 3
  *   Result: updated 3 / skipped 0 / failed 0 / up-to-date 120 (total 123)
+ *   PACKAGE_SCRIPT_NEEDS_ADMIN=<command>   (zero or more; see packageScriptWarnings)
  *
  * Missing or malformed fields yield null rather than throwing — the caller
  * treats a marker without a summary as absent.
