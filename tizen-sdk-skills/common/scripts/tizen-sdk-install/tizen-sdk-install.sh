@@ -453,72 +453,6 @@ resolve_published_binary() {
   grep -E "^${esc}_[^_/]+_${os}\.zip$" "$listing" 2>/dev/null | sort -V | tail -1
 }
 
-# What to do with a package's own install.sh (kept as .package/<pkg>.install.sh):
-#   run   - changes only the SDK folder or the user's shell profile
-#   admin - needs sudo (emulator networking, KVM service, bundled .deb files,
-#           kernel extensions, HAXM); the user is told how to run it
-#   skip  - desktop/menu shortcuts, IDE branding, default emulator VM, and any
-#           package not reviewed yet
-package_script_kind() {
-  case "$1" in
-    efl-tools|*-efl-tools|tizen-core|*-tidlc|sdb|tuntaposx) echo run ;;
-    *-emulator-qemu-x86|emulator-supplements|heaptrack-prerequisites|webkit-prerequisites|intelhaxm) echo admin ;;
-    *) echo skip ;;
-  esac
-}
-
-ADMIN_SCRIPTS_DIR=".package/admin-scripts"
-
-# The command the user runs for an admin package script. The scripts write
-# temporary files to the current directory and call sudo themselves; the
-# *-prerequisites ones call "$TSUDO" for it.
-# Arguments: $1 = package name, $2 = script path
-admin_script_command() {
-  local tsudo=""
-  case "$1" in *-prerequisites) tsudo="TSUDO=sudo " ;; esac
-  printf '(cd "$(mktemp -d)" && INSTALLED_PATH="%s" %sbash "%s") && rm -f "%s"' \
-    "$INSTALL_PATH" "$tsudo" "$2" "$2"
-}
-
-# Handle every kept package install script. A failed script is a warning, not
-# a failed install, as in the Tizen Studio package manager.
-run_package_scripts() {
-  local script pkg kind rc admin_dir="$INSTALL_PATH/$ADMIN_SCRIPTS_DIR" tmp
-  for script in "$INSTALL_PATH"/.package/*.install.sh; do
-    [ -f "$script" ] || continue
-    pkg="$(basename "$script" .install.sh)"
-    kind="$(package_script_kind "$pkg")"
-    case "$kind" in
-      run)
-        log_info "Running $pkg install script"
-        tmp="$(mktemp -d)"
-        chmod +x "$script"
-        rc=0
-        (cd "$tmp" && INSTALLED_PATH="$INSTALL_PATH" "$script" </dev/null >&2) || rc=$?
-        rm -rf "$tmp"
-        if [ "$rc" -eq 0 ]; then
-          log_success "$pkg install script done"
-        else
-          log_warning "$pkg install script failed (exit $rc); the package files are installed"
-        fi
-        rm -f "$script"
-        ;;
-      admin)
-        mkdir -p "$admin_dir"
-        mv -f "$script" "$admin_dir/$pkg.install.sh"
-        local cmd
-        cmd="$(admin_script_command "$pkg" "$admin_dir/$pkg.install.sh")"
-        log_warning "$pkg install script needs administrator rights and was not run. Run: $cmd"
-        echo "PACKAGE_SCRIPT_NEEDS_ADMIN=$cmd"
-        ;;
-      *)
-        log_info "$pkg install script not run (only reviewed scripts run)"
-        rm -f "$script"
-        ;;
-    esac
-  done
-}
-
 install_platform_packages() {
   log_step "=== Installing Tizen platform packages ==="
 
@@ -842,7 +776,7 @@ install_platform_packages() {
   done
 
   log_info "Extraction phase took $(format_duration $((SECONDS - extract_start)))"
-  run_package_scripts
+  run_package_scripts "$INSTALL_PATH"
   log_success "Platform package installation result: success $ok / skipped $skip / failed $fail (total $total)"
   if [ -n "$skipped" ]; then
     log_warning "Skipped packages ($skip) — names and reasons:$skipped"
@@ -1166,7 +1100,7 @@ print_status() {
   if [ ! -f "$INSTALL_PATH/.install-running" ]; then
     for script in "$INSTALL_PATH/$ADMIN_SCRIPTS_DIR"/*.install.sh; do
       [ -f "$script" ] || continue
-      echo "PACKAGE_SCRIPT_NEEDS_ADMIN=$(admin_script_command "$(basename "$script" .install.sh)" "$script")"
+      echo "PACKAGE_SCRIPT_NEEDS_ADMIN=$(admin_script_command "$INSTALL_PATH" "$(basename "$script" .install.sh)" "$script")"
     done
   fi
 }

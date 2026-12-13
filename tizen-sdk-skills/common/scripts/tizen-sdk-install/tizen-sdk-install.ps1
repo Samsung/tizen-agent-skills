@@ -58,29 +58,12 @@ $Path = ConvertTo-CanonicalWindowsPath $Path
 # -----------------------------------------------------------------------------
 $RunningMarker = Join-Path $Path ".install-running"
 $ResultMarker  = Join-Path $Path ".install-result"
-$AdminScriptsDir = Join-Path $Path ".package\admin-scripts"
-
-# What to do with a package's own install.bat (kept as .package\<pkg>.install.bat):
-#   run   - changes only the SDK folder or the user's profile
-#   admin - needs an elevated prompt (HAXM driver; tidlc writes the machine
-#           PATH with setx -m); the user is told how to run it
-#   skip  - shortcuts, IDE branding, default emulator VM, and any package not
-#           reviewed yet
-function Get-PackageScriptKind([string]$Pkg) {
-    if ($Pkg -eq 'efl-tools' -or $Pkg -like '*-efl-tools' -or $Pkg -eq 'tizen-core' -or $Pkg -eq 'sdb') { return 'run' }
-    if ($Pkg -eq 'intelhaxm' -or $Pkg -like '*-tidlc') { return 'admin' }
-    return 'skip'
-}
-
-# The command the user runs, in an elevated PowerShell, for an admin package script.
-function Get-AdminScriptCommand([string]$Script) {
-    return "`$env:INSTALLED_PATH='$Path'; cmd /d /c `"`"$Script`"`"; if (`$LASTEXITCODE -eq 0) { Remove-Item '$Script' }"
-}
+$AdminScriptsDir = Get-AdminScriptsDir $Path
 
 function Write-AdminScriptCommands {
     if (Test-Path $RunningMarker) { return }
     Get-ChildItem -Path $AdminScriptsDir -Filter '*.install.bat' -ErrorAction SilentlyContinue | ForEach-Object {
-        Write-Host ("PACKAGE_SCRIPT_NEEDS_ADMIN=" + (Get-AdminScriptCommand $_.FullName))
+        Write-Host ("PACKAGE_SCRIPT_NEEDS_ADMIN=" + (Get-AdminScriptCommand -SdkPath $Path -Script $_.FullName))
     }
 }
 
@@ -559,52 +542,6 @@ function Parse-PkgList {
     return $db
 }
 
-# Handle every kept package install script. A failed script is a warning, not
-# a failed install, as in the Tizen Studio package manager.
-function Invoke-PackageScripts([string]$PkgInfoDir) {
-    Get-ChildItem -Path $PkgInfoDir -Filter '*.install.bat' -File -ErrorAction SilentlyContinue | ForEach-Object {
-        # Inside switch, $_ is the switch value, so keep the file now.
-        $file = $_
-        $script = $file.FullName
-        $pkg = $file.Name -replace '\.install\.bat$', ''
-        switch (Get-PackageScriptKind $pkg) {
-            'run' {
-                Write-Info "Running $pkg install script"
-                $tmp = Join-Path ([IO.Path]::GetTempPath()) ("tizen-pkg-script-" + [guid]::NewGuid().ToString("N"))
-                New-Item -ItemType Directory -Path $tmp -Force | Out-Null
-                $env:INSTALLED_PATH = $Path
-                Push-Location $tmp
-                try {
-                    Invoke-Native -Exe cmd.exe -Arguments @('/d', '/c', $script) -MergeStderr | ForEach-Object { Write-Host "    $_" }
-                    $rc = $LASTEXITCODE
-                } finally {
-                    Pop-Location
-                    Remove-Item Env:INSTALLED_PATH -ErrorAction SilentlyContinue
-                    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
-                }
-                if ($rc -eq 0) {
-                    Write-Success "$pkg install script done"
-                } else {
-                    Write-Warn "$pkg install script failed (exit $rc); the package files are installed"
-                }
-                Remove-Item -Force $script -ErrorAction SilentlyContinue
-            }
-            'admin' {
-                New-Item -ItemType Directory -Path $AdminScriptsDir -Force | Out-Null
-                $dest = Join-Path $AdminScriptsDir $file.Name
-                Move-Item -Force -Path $script -Destination $dest
-                $cmd = Get-AdminScriptCommand $dest
-                Write-Warn "$pkg install script needs administrator rights and was not run. In an elevated PowerShell run: $cmd"
-                Write-Host "PACKAGE_SCRIPT_NEEDS_ADMIN=$cmd"
-            }
-            default {
-                Write-Info "$pkg install script not run (only reviewed scripts run)"
-                Remove-Item -Force $script -ErrorAction SilentlyContinue
-            }
-        }
-    }
-}
-
 function Install-PlatformPackages {
     Write-Step "=== Installing Tizen platform packages ==="
 
@@ -860,7 +797,7 @@ function Install-PlatformPackages {
 
     $extractTimer.Stop()
     Write-Info "Extraction phase took $(Format-Duration $extractTimer.Elapsed)"
-    Invoke-PackageScripts -PkgInfoDir $pkgInfoDir
+    Invoke-PackageScripts -SdkPath $Path
 
     Write-Success "Platform package result: OK $ok / skipped $skip / failed $fail (total $total)"
     if ($skipped.Count -gt 0) {

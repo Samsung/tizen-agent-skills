@@ -346,11 +346,12 @@ Write-Info "Download phase took $(Format-Duration $downloadTimer.Elapsed)"
 # Extract + merge + manifest phase: shared worker/driver in lib/common.ps1.
 $extractTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $installed = Invoke-ParallelPackageInstall -Items $workItems `
-    -PkgInfoDir $pkgInfoDir -DestPath $SdkPath -PkgOs $PkgOs -Total $total
+    -PkgInfoDir $pkgInfoDir -DestPath $SdkPath -PkgOs $PkgOs -Total $total -KeepInstallScripts
 $ok += $installed.Ok; $skip += $installed.Skip; $fail += $installed.Fail
 
 $extractTimer.Stop()
 Write-Info "Extraction phase took $(Format-Duration $extractTimer.Elapsed)"
+Invoke-PackageScripts -SdkPath $SdkPath
 # $resultLine is also what Write-ResultMarker records; sdk.js parses it back
 # out of the marker, so it must carry the full "updated N / ..." summary.
 $resultLine = "updated $ok / skipped $skip / failed $fail / up-to-date $upToDate (total $($manifestFiles.Count))"

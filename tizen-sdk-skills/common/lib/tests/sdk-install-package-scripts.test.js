@@ -10,12 +10,16 @@
  *   - a failing script is a warning, never a failed install
  *   - scripts that need sudo are kept under .package/admin-scripts and their
  *     command is printed (PACKAGE_SCRIPT_NEEDS_ADMIN=), also by --status
- *   - the printed command runs the script and then removes it
+ *   - the printed command runs the script and then removes it, passing the
+ *     variables the scripts read (TSUDO, OS_NAME)
+ *   - the updater keeps the scripts and runs them too
  *   - shortcut / IDE / unreviewed scripts are removed without running
  *
  * PowerShell (source guards; no pwsh on every CI host):
- *   - the shared worker keeps install.bat only when the SDK installer asks
- *   - the same three kinds, with tidlc as admin (it writes the machine PATH)
+ *   - the shared worker keeps install.bat only when the SDK installer or
+ *     the updater asks, and both handle the kept scripts
+ *   - the same three kinds, with tidlc skipped (it writes the machine PATH
+ *     with setx -m, which copies the user PATH and truncates past 1024 chars)
  *   - -Status / -Wait print the pending admin commands
  *
  * Run: node lib/tests/sdk-install-package-scripts.test.js
@@ -65,6 +69,7 @@ if (process.platform !== "win32") {
   fixture("10.0-tidlc", "exit 3\n");
   fixture("10.0-emulator-qemu-x86");
   fixture("heaptrack-prerequisites");
+  fixture("emulator-supplements");
   fixture("base-ide-product");
   fixture("brand-new-package");
 
@@ -72,7 +77,7 @@ if (process.platform !== "win32") {
 set -euo pipefail
 source "${commonSh}"
 eval "$(awk '/^[a-z_]+\\(\\) \\{$/{f=1} f{print} f&&/^}$/{f=0}' "${sh}")"
-ADMIN_SCRIPTS_DIR=".package/admin-scripts"
+host_os_id() { echo ubuntu; }
 `;
   const bash = (body) =>
     spawnSync("bash", ["-c", HARNESS + body], {
@@ -87,7 +92,7 @@ ADMIN_SCRIPTS_DIR=".package/admin-scripts"
       : null;
 
   console.log("--- run_package_scripts ---");
-  const r = bash("run_package_scripts");
+  const r = bash('run_package_scripts "$INSTALL_PATH"');
   check("exit 0 even though one script failed", r.status === 0, r.stderr);
 
   const core = ran("tizen-core");
@@ -122,19 +127,25 @@ ADMIN_SCRIPTS_DIR=".package/admin-scripts"
   check(
     "the sudo scripts are kept under admin-scripts",
     kept.join(" ") ===
-      "10.0-emulator-qemu-x86.install.sh heaptrack-prerequisites.install.sh",
+      "10.0-emulator-qemu-x86.install.sh emulator-supplements.install.sh heaptrack-prerequisites.install.sh",
     kept.join(" "),
   );
 
   const lines = r.stdout
     .split("\n")
     .filter((l) => l.startsWith("PACKAGE_SCRIPT_NEEDS_ADMIN="));
-  check("one command per sudo script on stdout", lines.length === 2, r.stdout);
+  check("one command per sudo script on stdout", lines.length === 3, r.stdout);
   const qemuCmd = lines.find((l) => l.includes("qemu")) || "";
   const heapCmd = lines.find((l) => l.includes("heaptrack")) || "";
   check(
     "only the *-prerequisites command sets TSUDO=sudo",
     heapCmd.includes("TSUDO=sudo ") && !qemuCmd.includes("TSUDO"),
+    lines.join("\n"),
+  );
+  const kvmCmd = lines.find((l) => l.includes("emulator-supplements")) || "";
+  check(
+    "emulator-supplements gets OS_NAME (it enables the KVM service at boot only on ubuntu)",
+    kvmCmd.includes("OS_NAME=ubuntu ") && !qemuCmd.includes("OS_NAME"),
     lines.join("\n"),
   );
 
@@ -144,7 +155,7 @@ ADMIN_SCRIPTS_DIR=".package/admin-scripts"
     "--status repeats the pending commands",
     st.stdout
       .split("\n")
-      .filter((l) => l.startsWith("PACKAGE_SCRIPT_NEEDS_ADMIN=")).length === 2,
+      .filter((l) => l.startsWith("PACKAGE_SCRIPT_NEEDS_ADMIN=")).length === 3,
     st.stdout,
   );
   fs.writeFileSync(path.join(sdk, ".install-running"), "");
@@ -187,14 +198,43 @@ check(
     commonPs1,
   ),
 );
+const updaterPs1 = fs
+  .readFileSync(
+    path.join(
+      scriptDir,
+      "..",
+      "tizen-update-package",
+      "tizen-update-package.ps1",
+    ),
+    "utf8",
+  )
+  .replace(/\r\n/g, "\n");
+const updaterSh = fs.readFileSync(
+  path.join(scriptDir, "..", "tizen-update-package", "tizen-update-package.sh"),
+  "utf8",
+);
 check(
   "the SDK installer asks for the scripts and handles them",
   /-OptionalPattern "-rs-" -KeepInstallScripts/.test(ps1) &&
-    /Invoke-PackageScripts -PkgInfoDir \$pkgInfoDir/.test(ps1),
+    /Invoke-PackageScripts -SdkPath \$Path/.test(ps1),
+);
+check(
+  "the updater asks for the scripts and handles them (.ps1)",
+  /-Total \$total -KeepInstallScripts/.test(updaterPs1) &&
+    /Invoke-PackageScripts -SdkPath \$SdkPath/.test(updaterPs1),
+);
+check(
+  "the updater keeps install.sh and handles it (.sh)",
+  /cp -f "\$\{STAGE\}\/install\.sh" "\$\{PKG_INFO_DIR\}\/\$\{PKG\}\.install\.sh"/.test(
+    updaterSh,
+  ) && /^run_package_scripts "\$SDK_PATH"$/m.test(updaterSh),
 );
 const otherCallers = fs
   .readdirSync(path.join(scriptDir, ".."))
-  .filter((d) => d !== "tizen-sdk-install" && d !== "lib")
+  .filter(
+    (d) =>
+      d !== "tizen-sdk-install" && d !== "tizen-update-package" && d !== "lib",
+  )
   .flatMap((d) => {
     const dir = path.join(scriptDir, "..", d);
     return fs.statSync(dir).isDirectory()
@@ -208,22 +248,21 @@ check(
   "no other installer keeps the scripts",
   otherCallers.every((src) => !src.includes("-KeepInstallScripts")),
 );
-const kind = (re) => (ps1.match(re) || [""])[0];
+const kind = (re) => (commonPs1.match(re) || [""])[0];
 check(
   "run: efl-tools, *-efl-tools, tizen-core, sdb",
   /\$Pkg -eq 'efl-tools' -or \$Pkg -like '\*-efl-tools' -or \$Pkg -eq 'tizen-core' -or \$Pkg -eq 'sdb'\) \{ return 'run' \}/.test(
-    ps1,
+    commonPs1,
   ),
   kind(/.*return 'run'.*/),
 );
 check(
-  "admin: intelhaxm and *-tidlc (setx -m needs elevation)",
-  /\$Pkg -eq 'intelhaxm' -or \$Pkg -like '\*-tidlc'\) \{ return 'admin' \}/.test(
-    ps1,
-  ),
+  "admin: intelhaxm only; tidlc (setx -m) is skipped",
+  /if \(\$Pkg -eq 'intelhaxm'\) \{ return 'admin' \}/.test(commonPs1) &&
+    !/tidlc'?\)? *\{ return/.test(commonPs1),
   kind(/.*return 'admin'.*/),
 );
-const invokeBody = (ps1.match(
+const invokeBody = (commonPs1.match(
   /function Invoke-PackageScripts[\s\S]*?\n}\n/,
 ) || [""])[0];
 check(
@@ -233,7 +272,7 @@ check(
 check(
   "a failed script is a warning",
   /install script failed \(exit \$rc\); the package files are installed/.test(
-    ps1,
+    invokeBody,
   ),
 );
 check(

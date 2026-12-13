@@ -377,7 +377,7 @@ consume tens of thousands of tokens.
    - `STATUS=done EXIT=0` → done. Re-run the Phase 1 pre-check, then report the envelope
    - `STATUS=done EXIT=1` → failed. Re-run the Phase 1 pre-check, then report the envelope + one line on the gist of the cause from the log file
    - Each `PACKAGE_SCRIPT_NEEDS_ADMIN=<command>` line after `STATUS=done` → the SDK is installed,
-     but a package setup step needs an elevated PowerShell (HAXM, the tidlc machine PATH) and was
+     but a package setup step needs an elevated PowerShell (the HAXM driver) and was
      not run. Show the user each command and ask them to run it in an elevated PowerShell; do not
      elevate for them.
 

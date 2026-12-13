@@ -413,6 +413,11 @@ for ((i=0; i<OUTDATED_COUNT; i++)); do
         # If no pkginfo.manifest in the zip, create one from the pkg_list entry
         printf "Package : %s\nVersion : %s\nOS : %s\n" "$PKG" "$AVAIL_VER" "$PKG_OS" > "${PKG_INFO_DIR}/${PKG}.manifest"
     fi
+    # Keep the package's install script; run_package_scripts handles it once
+    # every package is updated.
+    if [[ -f "${STAGE}/install.sh" ]]; then
+        cp -f "${STAGE}/install.sh" "${PKG_INFO_DIR}/${PKG}.install.sh"
+    fi
 
     cleanup_pkg_stage "$ZIP" "$STAGE"
     OK=$((OK+1))
@@ -420,6 +425,7 @@ for ((i=0; i<OUTDATED_COUNT; i++)); do
 done
 
 echo "[INFO] Extraction phase took $(format_duration $((SECONDS - EXTRACT_START)))"
+run_package_scripts "$SDK_PATH"
 # RESULT_LINE is also what write_result_marker records; sdk.js parses it back
 # out of the marker, so it must carry the full "updated N / ..." summary.
 RESULT_LINE="updated $OK / skipped $SKIP / failed $FAIL / up-to-date $UP_TO_DATE (total $MANIFEST_COUNT)"

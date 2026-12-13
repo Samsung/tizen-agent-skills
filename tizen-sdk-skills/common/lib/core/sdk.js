@@ -2415,7 +2415,7 @@ async function updatePackage(
           };
         }
 
-        const warnings = [];
+        const warnings = packageScriptWarnings(output);
         if (summary.failed > 0) {
           warnings.push(
             `${summary.failed} package(s) failed to update. Check the script output for details.`,

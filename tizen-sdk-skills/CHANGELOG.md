@@ -31,21 +31,25 @@ below use those release tags.
 
 - **SDK install runs the packages' own install scripts.** Package zips carry an `install.sh`
   (Linux, macOS) or `install.bat` (Windows) that the Tizen Studio package manager runs after
-  extracting; the installers dropped them. `tizen-sdk-install.sh` / `.ps1` now keep them and,
-  once every package is in place, handle each by a reviewed list:
+  extracting; the installers dropped them. `tizen-sdk-install.sh` / `.ps1` and
+  `tizen-update-package.sh` / `.ps1` now keep them and, once every package is in place, handle
+  each by a reviewed list (`lib/common.sh`, `lib/common.ps1`):
   - **run** — changes only the SDK folder or the user's shell profile: `efl-tools` and
     `<ver>-efl-tools` (pkg-config prefixes, `libudev` links, font cache), `tizen-core` (stale
     rootstrap cache), `<ver>-tidlc` (TIDL / `actionc` paths in the profile; Linux, macOS),
     `sdb` (shell completion), `tuntaposx` (unpacks `tap.kext`; macOS). A failed script is a
     warning, not a failed install.
   - **admin** — needs `sudo` or an elevated prompt: `<ver>-emulator-qemu-x86`,
-    `emulator-supplements`, `heaptrack-prerequisites`, `webkit-prerequisites`, `intelhaxm`,
-    and on Windows `<ver>-tidlc` (`setx -m`). Not run; each is kept under
-    `.package/admin-scripts` and its command is printed as `PACKAGE_SCRIPT_NEEDS_ADMIN=`,
-    repeated by `--status` / `-Status` until the user runs it, returned as a warning by the
-    inline installer, and relayed by the SDK install skills.
-  - **skip** — desktop and menu shortcuts, IDE branding, the default emulator VM, and any
-    package not reviewed yet.
+    `emulator-supplements`, `heaptrack-prerequisites`, `webkit-prerequisites`, `intelhaxm`.
+    Not run; each is kept under `.package/admin-scripts` and its command is printed as
+    `PACKAGE_SCRIPT_NEEDS_ADMIN=`, with the variables the scripts read from the Tizen Studio
+    package manager (`TSUDO`, `OS_NAME`). `--status` / `-Status` repeats it until the user runs
+    it, the inline installer and the updater return it as a warning, and the SDK install skills
+    relay it.
+  - **skip** — desktop and menu shortcuts, IDE branding, the default emulator VM, any package
+    not reviewed yet, and `<ver>-tidlc` on Windows: it writes the machine PATH with
+    `setx -m "%path%;…"`, which copies the user PATH into it and truncates values past 1024
+    characters.
 
 - **VS Code: Command Palette entries for the `tizen-sdk` CLI.** The Tizen AI Extension
   bundles the `tizen-sdk` CLI and adds **Tizen AI: Run SDK Command...** for any command, plus
