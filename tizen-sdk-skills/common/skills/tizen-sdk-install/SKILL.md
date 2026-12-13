@@ -336,6 +336,10 @@ consume tens of thousands of tokens.
    - `STATUS=done EXIT=0` → done. Re-run the Phase 1 pre-check, then report the envelope
    - `STATUS=done EXIT=1` → failed. Re-run the Phase 1 pre-check, then report the envelope +
      one line on the gist of the cause from `tail -20 /tmp/tizen-sdk-install.log`
+   - A `HOST_PREREQUISITES_MISSING=<command>` line after `STATUS=done` (Ubuntu only) → the SDK is
+     installed, but host packages it needs (emulator libraries and the like) are not, because
+     `sudo` needs a password. Show the user that command and ask them to run it in their own
+     terminal; do not run `sudo` for them.
 
    **`sleep 25` completes safely within Cline's 30-second timeout.**
    Do not run `--status` alone in a row — it returns immediately and becomes tight-loop polling.
@@ -385,7 +389,8 @@ If a previous session was interrupted, the completion signal was lost, or the us
 
 Output: `STATUS=running` (in progress — tell the user and end the turn) /
 `STATUS=done EXIT=<code>` (finished — re-run the Phase 1 pre-check, then report the envelope) /
-`STATUS=none` (never run).
+`STATUS=none` (never run). A `HOST_PREREQUISITES_MISSING=<command>` line after `STATUS=done`
+means host packages are still missing: show the user the command to run.
 
 **Do NOT (any harness):**
 

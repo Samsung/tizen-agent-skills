@@ -18,7 +18,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
-const { runsInstallerInline } = require("../core/sdk");
+const { runsInstallerInline, hostPrerequisiteWarning } = require("../core/sdk");
 
 let passed = 0;
 let failed = 0;
@@ -99,6 +99,20 @@ test("every installer branch in sdk.js goes through the helper", () => {
     9,
     `expected 9 gates, found ${viaHelper.length}`,
   );
+});
+
+test("hostPrerequisiteWarning names the apt command the installer printed", () => {
+  const out =
+    "PKG list\nHOST_PREREQUISITES_MISSING=sudo apt-get install -y acl libsm6\n";
+  assert.strictEqual(
+    hostPrerequisiteWarning(out),
+    "Some host packages the SDK needs are not installed. Run: sudo apt-get install -y acl libsm6",
+  );
+});
+
+test("hostPrerequisiteWarning returns null without the marker", () => {
+  assert.strictEqual(hostPrerequisiteWarning("done\n"), null);
+  assert.strictEqual(hostPrerequisiteWarning(undefined), null);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
