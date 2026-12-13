@@ -272,6 +272,28 @@ console.log("\n--- --status ---");
     ),
     empty.stdout,
   );
+  const unknown = `printf 'EXIT=0\\n' > "$INSTALL_PATH/.install-result"; printf ' a gone\\n' > "$INSTALL_PATH/$HOST_PREREQ_MARKER"; print_status`;
+  const known = run(unknown);
+  check(
+    "with an apt index, packages apt does not know are left out",
+    known.stdout ===
+      "STATUS=done EXIT=0\nHOST_PREREQUISITES_MISSING=sudo apt-get install -y a\n",
+    known.stdout,
+  );
+  const onlyUnknown = run(unknown, { STUB_INSTALLED: "a" });
+  check(
+    "no line when only unknown packages are left",
+    onlyUnknown.stdout === "STATUS=done EXIT=0\n",
+    onlyUnknown.stdout,
+  );
+  const noIndex = run(unknown, { STUB_INDEX_EMPTY: "1" });
+  check(
+    "without an index nothing can be checked, so every package stays",
+    noIndex.stdout.endsWith(
+      "HOST_PREREQUISITES_MISSING=sudo apt-get update && sudo apt-get install -y a gone\n",
+    ),
+    noIndex.stdout,
+  );
   const plain = run(
     `printf 'EXIT=0\\n' > "$INSTALL_PATH/.install-result"; print_status`,
   );

@@ -1066,15 +1066,24 @@ print_status() {
     echo "STATUS=none"
   fi
   # Host prerequisites the finished install could not install, minus the ones
-  # installed since.
+  # installed since and, with an apt index, the ones apt does not know.
   local marker="$INSTALL_PATH/$HOST_PREREQ_MARKER" still="" pkg
   if [ ! -f "$INSTALL_PATH/.install-running" ] && [ -f "$marker" ]; then
     for pkg in $(cat "$marker"); do
       host_package_installed "$pkg" || still="$still $pkg"
     done
+    # Recorded without an apt index, the list may name packages this host
+    # does not ship; drop them once the index is there.
+    local update=""
     if [ -n "$still" ]; then
-      local update=""
-      apt_index_empty && update="sudo apt-get update && "
+      if apt_index_empty; then
+        update="sudo apt-get update && "
+      else
+        # shellcheck disable=SC2086
+        still="$(apt_available $still)"
+      fi
+    fi
+    if [ -n "${still// /}" ]; then
       echo "HOST_PREREQUISITES_MISSING=${update}sudo apt-get install -y$still"
     fi
   fi
