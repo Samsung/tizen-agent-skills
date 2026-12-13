@@ -46,7 +46,9 @@ import {
 
 import {
   CommandSchema,
+  TV_SDK_SOURCES,
   buildArgv,
+  fileFilters,
   installedPlatforms,
   missingRequired,
   pathKind,
@@ -934,6 +936,44 @@ test("pathKind picks file and folder dialogs", () => {
   assert.strictEqual(pathKind("--project"), "folder");
   assert.strictEqual(pathKind("--output-dir"), "folder");
   assert.strictEqual(pathKind("--sign-profile"), undefined);
+});
+
+test("fileFilters offers only .zip files for --zip-path", () => {
+  assert.deepStrictEqual(fileFilters("--zip-path"), {
+    "ZIP archives": ["zip"],
+  });
+  assert.strictEqual(fileFilters("--package"), undefined);
+});
+
+test("Install TV SDK offers the repository first, then a local ZIP", () => {
+  assert.deepStrictEqual(
+    TV_SDK_SOURCES.map((s) => s.command),
+    ["tv-sdk-install", "tv-sdk-install-from-zip"],
+  );
+  assert.strictEqual(TV_SDK_SOURCES[0].description, "default");
+});
+
+test("every palette shortcut is contributed in package.json, and only those", () => {
+  const root = path.join(__dirname, "..");
+  const palette = fs.readFileSync(
+    path.join(root, "src", "cli", "palette.ts"),
+    "utf-8",
+  );
+  const registered = [
+    ...palette.matchAll(/id: "(tizenAiExtension\.cli\.\w+)"/g),
+  ].map((m) => m[1]);
+  const pkg = JSON.parse(
+    fs.readFileSync(path.join(root, "package.json"), "utf-8"),
+  );
+  const contributed = (pkg.contributes.commands as { command: string }[])
+    .map((c) => c.command)
+    .filter(
+      (c) =>
+        c.startsWith("tizenAiExtension.cli.") &&
+        c !== "tizenAiExtension.cli.run",
+    );
+  assert.ok(registered.includes("tizenAiExtension.cli.installTvSdk"));
+  assert.deepStrictEqual([...registered].sort(), [...contributed].sort());
 });
 
 test("summarizeEnvelope reports success, failure and the suggested fix", () => {

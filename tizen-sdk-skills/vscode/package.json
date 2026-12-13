@@ -127,6 +127,11 @@
         "command": "tizenAiExtension.cli.installSdk",
         "title": "Install SDK",
         "category": "Tizen AI"
+      },
+      {
+        "command": "tizenAiExtension.cli.installTvSdk",
+        "title": "Install TV SDK",
+        "category": "Tizen AI"
       }
     ],
     "configuration": {

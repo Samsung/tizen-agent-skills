@@ -16,6 +16,11 @@ below use those release tags.
 
 ### Added
 
+- **VS Code: Tizen AI: Install TV SDK.** A Command Palette entry that installs the TV SDK
+  extension from the Tizen package repository (the default, `tv-sdk-install`) or, offline,
+  from a local TV SDK ZIP (`tv-sdk-install-from-zip`). The ZIP file dialog of every
+  `--zip-path` option now shows only `.zip` files.
+
 - **Ubuntu SDK install also installs the host packages the SDK lists.** `tizen-sdk-install.sh`
   now reads `C-Prerequisites` from `pkg_list_ubuntu-64` for every package it installs (for
   example the emulator's `libsdl1.2debian` and `bridge-utils`) and installs the missing ones

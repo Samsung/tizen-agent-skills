@@ -83,6 +83,36 @@ export function pathKind(flag: string): "file" | "folder" | undefined {
   return undefined;
 }
 
+/** File dialog filters for a file option: --zip-path offers only .zip files. */
+export function fileFilters(
+  flag: string,
+): Record<string, string[]> | undefined {
+  return flag === "--zip-path" ? { "ZIP archives": ["zip"] } : undefined;
+}
+
+/**
+ * Where Tizen AI: Install TV SDK installs from, and the CLI command for each.
+ * The repository is first: it is the default.
+ */
+export const TV_SDK_SOURCES: readonly {
+  label: string;
+  description?: string;
+  detail: string;
+  command: string;
+}[] = [
+  {
+    label: "From the Tizen package repository",
+    description: "default",
+    detail: "Downloads TV-SAMSUNG-Public and the packages it needs",
+    command: "tv-sdk-install",
+  },
+  {
+    label: "From a local ZIP file...",
+    detail: "Offline: a TV SDK ZIP that already bundles every package",
+    command: "tv-sdk-install-from-zip",
+  },
+];
+
 /**
  * Why a create-project --name would be refused, or undefined when it is fine.
  * Tizen derives the 10-character package ID from its ASCII letters/digits.

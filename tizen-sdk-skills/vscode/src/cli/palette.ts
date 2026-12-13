@@ -11,7 +11,9 @@ import {
   CommandSchema,
   OptionSchema,
   OptionValues,
+  TV_SDK_SOURCES,
   buildArgv,
+  fileFilters,
   installedPlatforms,
   missingRequired,
   pathKind,
@@ -23,7 +25,8 @@ import { cliOutput, loadSchema, runCli } from "./run";
 
 interface Shortcut {
   id: string;
-  command: string;
+  /** The CLI command, or a pick that returns it; undefined cancels. */
+  command: string | (() => Promise<string | undefined>);
   /** Fills option values before the prompts; undefined cancels. */
   presets?: () => Promise<OptionValues | undefined>;
   askOptional?: boolean;
@@ -56,6 +59,7 @@ const SHORTCUTS: readonly Shortcut[] = [
   },
   { id: "tizenAiExtension.cli.createProject", command: "create-project" },
   { id: "tizenAiExtension.cli.installSdk", command: "sdk-install" },
+  { id: "tizenAiExtension.cli.installTvSdk", command: pickTvSdkSource },
 ];
 
 export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
@@ -65,11 +69,14 @@ export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
     ),
     ...SHORTCUTS.map((s) =>
       vscode.commands.registerCommand(s.id, async () => {
+        const command =
+          typeof s.command === "string" ? s.command : await s.command();
+        if (!command) return;
         const presets = s.presets ? await s.presets() : {};
         if (presets) {
           await promptAndRun(
             ctx,
-            s.command,
+            command,
             presets,
             s.askOptional,
             s.showResult,
@@ -368,6 +375,7 @@ async function askOption(
       canSelectFiles: kind === "file",
       canSelectFolders: kind === "folder",
       canSelectMany: false,
+      filters: fileFilters(flag),
       defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri,
     });
     return uris?.[0]?.fsPath;
@@ -378,6 +386,14 @@ async function askOption(
     password: opt.sensitive === true,
     ignoreFocusOut: true,
   });
+}
+
+/** Install TV SDK: the package repository (default) or a local ZIP file. */
+async function pickTvSdkSource(): Promise<string | undefined> {
+  const picked = await vscode.window.showQuickPick(TV_SDK_SOURCES, {
+    title: "Install the Tizen TV SDK from",
+  });
+  return picked?.command;
 }
 
 async function pickWorkspaceFolder(): Promise<string | undefined> {

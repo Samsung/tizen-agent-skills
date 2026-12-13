@@ -8,6 +8,11 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 
 ### Added
 
+- **VS Code: Tizen AI: Install TV SDK.** A Command Palette entry that installs the TV SDK
+  extension from the Tizen package repository (the default, `tv-sdk-install`) or, offline,
+  from a local TV SDK ZIP (`tv-sdk-install-from-zip`). The ZIP file dialog of every
+  `--zip-path` option now shows only `.zip` files.
+
 - **Command Palette entries for the `tizen-sdk` CLI.** **Tizen AI: Run SDK Command...** runs any
   `tizen-sdk` command, and **Build Project**, **Install App**, **List Devices**, **Launch
   Emulator**, **List Templates**, **Create Project** and **Install SDK** run the common ones directly (Create
