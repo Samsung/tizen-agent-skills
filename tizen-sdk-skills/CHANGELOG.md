@@ -93,6 +93,12 @@ below use those release tags.
 
 ### Fixed
 
+- **Script installs keep one plugin cache version.** `setup.sh` / `setup.ps1` (and the
+  `setup-all` / `setup-remote` scripts that call them) now remove the other `X.Y.Z` folders under
+  `~/.<host>/plugins/cache/tizen-platform/tizen-sdk-skills/` once the new version is copied, as the
+  VS Code extension already did. Earlier releases piled up one near-identical copy per version.
+  Restart sessions that were open during the update.
+
 - **VS Code: only one window installs at a time.** Every open VS Code window started the
   auto-sync at once after an extension update, and the windows mirrored and pruned the same
   directories together, so the install could end up without some agents and skills. The

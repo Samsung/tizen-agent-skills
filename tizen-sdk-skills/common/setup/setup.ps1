@@ -113,6 +113,7 @@ try {
     Write-Step 2 "Plugin cache sync"
     if (-not (Test-Path $cacheBase)) { Write-Status "Cache directory not found. Creating: $cacheBase" "Warning" }
     Sync-Cache $RepoPath $cacheBase $script:CacheSubDirs
+    Remove-StaleCacheVersions (Join-Path $script:HostHome $script:CacheTail) $pluginVersion
     # The runner lookup only scans the current plugin name; a cache left by a
     # pre-rename install is dead weight (and a stale copy of the scripts).
     foreach ($legacy in $script:LegacyPluginNames) {

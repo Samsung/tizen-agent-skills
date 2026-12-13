@@ -36,6 +36,17 @@ function Remove-LegacyPath {
     Write-Status "Removed legacy $Label`: $Target" "Success"
 }
 
+# Keep only $Keep among the X.Y.Z version dirs under $Root; other names stay.
+function Remove-StaleCacheVersions {
+    param([string]$Root, [string]$Keep)
+    Get-ChildItem -LiteralPath $Root -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' -and $_.Name -ne $Keep } |
+        ForEach-Object {
+            Remove-Item -LiteralPath $_.FullName -Recurse -Force
+            Write-Status "Removed stale plugin cache version: $($_.Name)" "Success"
+        }
+}
+
 # $HOME is defined on every PowerShell platform; $env:USERPROFILE is Windows-only
 # (empty under pwsh on macOS/Linux) - prefer $HOME.
 $script:UserHome = if ($HOME) { $HOME } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { [Environment]::GetFolderPath('UserProfile') }

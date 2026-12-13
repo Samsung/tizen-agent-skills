@@ -84,6 +84,7 @@ CACHE_BASE="$HOST_HOME/$CACHE_TAIL/$PLUGIN_VERSION"
 step 2 "Plugin cache sync"
 [[ -d "$CACHE_BASE" ]] || write_status "Cache directory not found. Creating: $CACHE_BASE" "Warning"
 sync_cache "$REPO_PATH" "$CACHE_BASE" "${CACHE_SUBDIRS[@]}"
+prune_cache_versions "$HOST_HOME/$CACHE_TAIL" "$PLUGIN_VERSION"
 # The runner lookup only scans the current plugin name; a cache left by a
 # pre-rename install is dead weight (and a stale copy of the scripts).
 for legacy in "${LEGACY_PLUGIN_NAMES[@]}"; do

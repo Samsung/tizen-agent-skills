@@ -40,6 +40,18 @@ remove_legacy_path() { # <path> <label>
   write_status "Removed legacy $label: $target" "Success"
 }
 
+# Keep only <keep> among the X.Y.Z version dirs under <root>; other names stay.
+prune_cache_versions() { # <root> <keep>
+  local root="$1" keep="$2" dir name
+  for dir in "$root"/*/; do
+    [[ -d "$dir" ]] || continue
+    name="$(basename "$dir")"
+    [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$name" != "$keep" ]] || continue
+    rm -rf "${dir%/}"
+    write_status "Removed stale plugin cache version: $name" "Success"
+  done
+}
+
 # ----------------------------------------------------------------------------
 # Output
 # ----------------------------------------------------------------------------
