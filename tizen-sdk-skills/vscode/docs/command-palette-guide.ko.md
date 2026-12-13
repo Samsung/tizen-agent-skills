@@ -33,7 +33,7 @@ VS Code 커맨드 팔레트의 **Tizen AI** 명령을 하나씩 설명합니다.
 | [Install App](#install-app) | 디바이스·에뮬레이터에 패키지 설치 | 예 |
 | [List Devices](#list-devices) | `sdb`가 보는 디바이스·에뮬레이터 목록 | 예 |
 | [Launch Emulator](#launch-emulator) | 기존 에뮬레이터 VM 실행 | 예 |
-| [Run SDK Command...](#run-sdk-command) | `tizen-sdk` 명령 37개 중 아무거나 실행 | 명령에 따라 다름 |
+| [Run SDK Command...](#run-sdk-command) | `tizen-sdk` 명령 아무거나 실행 | 명령에 따라 다름 |
 
 스킬 관리 명령 네 개는 액티비티 바의 **Tizen AI** 뷰에도 있습니다.
 
@@ -298,7 +298,7 @@ AI 호스트(Claude Code, Cline, Codex CLI)용으로 확장이 설치하는 파�
 
 **Tizen AI: Run SDK Command...**는 모든 `tizen-sdk` 명령을 설명과 함께 보여 줍니다. 하나를 고른 뒤 [SDK 명령의 공통 동작](#sdk-명령의-공통-동작)에 나온 방식으로 질문에 답합니다. 이름이나 설명 일부를 입력하면 목록이 좁혀집니다.
 
-확장 1.12.0의 CLI에는 명령이 37개 있습니다.
+CLI 명령을 분야별로 나누면 다음과 같습니다.
 
 | 분야 | 명령 |
 |---|---|

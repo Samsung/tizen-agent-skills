@@ -33,7 +33,7 @@ To open the Command Palette, press `Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS. Ty
 | [Install App](#install-app) | Install a package on a device or emulator | Yes |
 | [List Devices](#list-devices) | See the devices and emulators that `sdb` reports | Yes |
 | [Launch Emulator](#launch-emulator) | Start an existing emulator VM | Yes |
-| [Run SDK Command...](#run-sdk-command) | Run any of the 37 `tizen-sdk` commands | Depends on the command |
+| [Run SDK Command...](#run-sdk-command) | Run any `tizen-sdk` command | Depends on the command |
 
 The four skill management commands are also in the **Tizen AI** view in the Activity Bar.
 
@@ -298,7 +298,7 @@ It asks nothing. Copy a serial from the list when **Install App** or another com
 
 **Tizen AI: Run SDK Command...** lists every `tizen-sdk` command with its description. Pick one, then answer its prompts as described in [How the SDK commands work](#how-the-sdk-commands-work). Type part of a name or description to filter the list.
 
-The CLI in extension version 1.12.0 has 37 commands:
+The CLI's commands, grouped by area:
 
 | Area | Commands |
 |---|---|
