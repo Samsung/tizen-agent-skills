@@ -1328,8 +1328,12 @@ function Get-AdminScriptsDir([string]$SdkPath) {
 }
 
 # The command the user runs, in an elevated PowerShell, for an admin package script.
+# The call operator runs the .bat through cmd.exe with the path as one argument
+# (spaces in %USERPROFILE% included); a ' in a path is doubled for the quotes.
 function Get-AdminScriptCommand([string]$SdkPath, [string]$Script) {
-    return "`$env:INSTALLED_PATH='$SdkPath'; cmd /d /c `"`"$Script`"`"; if (`$LASTEXITCODE -eq 0) { Remove-Item '$Script' }"
+    $sdk = $SdkPath -replace "'", "''"
+    $bat = $Script -replace "'", "''"
+    return "`$env:INSTALLED_PATH='$sdk'; & '$bat'; if (`$LASTEXITCODE -eq 0) { Remove-Item -LiteralPath '$bat' }"
 }
 
 # PACKAGE_SCRIPT_NEEDS_ADMIN=<command> for every admin script still pending

@@ -1003,7 +1003,8 @@ admin_script_command() {
       [ -z "$os_id" ] || env="OS_NAME=$os_id "
       ;;
   esac
-  printf '(cd "$(mktemp -d)" && INSTALLED_PATH="%s" %sbash "%s") && rm -f "%s"' \
+  # %q quotes the paths for the shell the user pastes the command into.
+  printf '(cd "$(mktemp -d)" && INSTALLED_PATH=%q %sbash %q) && rm -f %q' \
     "$1" "$env" "$3" "$3"
 }
 

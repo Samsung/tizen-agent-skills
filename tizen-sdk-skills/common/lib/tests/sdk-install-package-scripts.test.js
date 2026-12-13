@@ -183,6 +183,26 @@ host_os_id() { echo ubuntu; }
     "it removes the script, so --status stops reporting it",
     !fs.existsSync(path.join(adminDir, "10.0-emulator-qemu-x86.install.sh")),
   );
+  // Quotes, $ and backticks in the path are not expanded when pasted.
+  const odd = path.join(tmp, 'we"ird $HOME `x`');
+  fs.mkdirSync(odd);
+  const oddScript = path.join(odd, "p.install.sh");
+  fs.writeFileSync(
+    oddScript,
+    'echo "$INSTALLED_PATH" > "$INSTALLED_PATH/got"\n',
+  );
+  const oddCmd = bash(
+    `admin_script_command '${odd.replace(/'/g, "'\\''")}' p '${oddScript.replace(/'/g, "'\\''")}'`,
+  ).stdout;
+  const oddRun = spawnSync("bash", ["-c", oddCmd], { encoding: "utf8" });
+  check(
+    "paths with quotes, $ and backticks pass through unchanged",
+    oddRun.status === 0 &&
+      fs.existsSync(path.join(odd, "got")) &&
+      fs.readFileSync(path.join(odd, "got"), "utf8").trim() === odd &&
+      !fs.existsSync(oddScript),
+    oddCmd + "\n" + oddRun.stderr,
+  );
 
   console.log("\n--- updater result marker ---");
   const updaterSh = path.join(
@@ -238,6 +258,12 @@ const ps1 = fs
 const commonPs1 = fs
   .readFileSync(path.join(scriptDir, "..", "lib", "common.ps1"), "utf8")
   .replace(/\r\n/g, "\n");
+check(
+  "the admin command runs the script with & and doubles ' (a space in the path stays one argument)",
+  /& '\$bat'/.test(commonPs1) &&
+    /\$Script -replace "'", "''"/.test(commonPs1) &&
+    !/`"`"\$Script`"`"/.test(commonPs1),
+);
 check(
   "the worker copies install.bat only when asked",
   /if \(\$KeepInstallScript -and \(Test-Path -LiteralPath \$installScript\)\)/.test(
