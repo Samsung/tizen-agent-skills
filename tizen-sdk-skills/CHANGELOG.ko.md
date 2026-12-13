@@ -15,6 +15,12 @@
 
 ### 추가
 
+- **VS Code: 관리자 권한이 필요한 단계를 터미널에서 열기.** 설치 후 관리자 권한이 필요한 단계(Ubuntu
+  호스트 패키지, 에뮬레이터 네트워크·KVM·HAXM용 패키지 설정 스크립트)가 남으면, 커맨드 팔레트의 결과
+  알림이 그 개수를 알려 주는 경고로 바뀌고 **Open in Terminal** 버튼을 보여 줍니다. 단계가 여러 개면
+  목록에서 고르고, 고른 명령은 실행하지 않은 채 새 터미널에 입력해 둔 뒤 남은 단계를 다시 보여 줍니다. Windows에서는 관리자
+  PowerShell용으로 **Copy Admin Command** 버튼이 명령을 복사합니다.
+
 - **VS Code: Tizen AI: Install TV SDK.** TV SDK 확장을 설치하는 커맨드 팔레트 명령을
   추가했습니다. 기본은 Tizen 패키지 저장소에서 설치(`tv-sdk-install`)하고, 오프라인이면 가지고 있는
   TV SDK ZIP으로 설치(`tv-sdk-install-from-zip`)할 수 있습니다. `--zip-path` 옵션의 파일 선택 창은

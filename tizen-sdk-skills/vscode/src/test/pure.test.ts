@@ -9,6 +9,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { createRequire } from "module";
 import { matchHostByExtensionId, resolveTargets } from "../install/targets";
 import {
   buildCodexHooksJson,
@@ -46,7 +47,10 @@ import {
 
 import {
   CommandSchema,
+  Envelope,
   TV_SDK_SOURCES,
+  adminCommands,
+  adminStepsText,
   buildArgv,
   fileFilters,
   installedPlatforms,
@@ -1022,6 +1026,86 @@ test("summarizeEnvelope reports success, failure and the suggested fix", () => {
       warnings: ["No device is connected."],
     }),
     "x succeeded. Warning: No device is connected.",
+  );
+});
+
+// The warnings come from sdk.js itself, so a change to their wording there
+// fails here instead of silently dropping the button.
+const sdkJs = createRequire(__filename)(
+  path.join(__dirname, "..", "..", "common", "lib", "core", "sdk.js"),
+) as {
+  hostPrerequisiteWarning: (_installerOutput: string) => string | null;
+  packageScriptWarnings: (_installerOutput: string) => string[];
+};
+const ADMIN_ENVELOPE: Envelope = {
+  status: "success",
+  warnings: [
+    sdkJs.hostPrerequisiteWarning(
+      "HOST_PREREQUISITES_MISSING=sudo apt-get install -y acl",
+    ) as string,
+    ...sdkJs.packageScriptWarnings(
+      [
+        "PACKAGE_SCRIPT_NEEDS_ADMIN=(cd \"$(mktemp -d)\" && bash '/sdk/a.install.sh') && rm -f '/sdk/a.install.sh'",
+        "PACKAGE_SCRIPT_NEEDS_ADMIN=(cd \"$(mktemp -d)\" && bash '/sdk/b.install.sh') && rm -f '/sdk/b.install.sh'",
+      ].join("\n"),
+    ),
+    "SDK installed successfully at /sdk.",
+    'SDK path config could not be written automatically. Run "tizen-sdk sdk-init" manually.',
+  ],
+};
+
+test("adminCommands returns the commands of sdk.js's admin warnings, in order", () => {
+  assert.deepStrictEqual(adminCommands(ADMIN_ENVELOPE), [
+    "sudo apt-get install -y acl",
+    "(cd \"$(mktemp -d)\" && bash '/sdk/a.install.sh') && rm -f '/sdk/a.install.sh'",
+    "(cd \"$(mktemp -d)\" && bash '/sdk/b.install.sh') && rm -f '/sdk/b.install.sh'",
+  ]);
+  assert.deepStrictEqual(adminCommands({ status: "success" }), []);
+});
+
+test("adminStepsText counts the steps, and the ones left", () => {
+  assert.strictEqual(
+    adminStepsText(1),
+    "1 setup step needs administrator rights.",
+  );
+  assert.strictEqual(
+    adminStepsText(2, true),
+    "2 more setup steps need administrator rights.",
+  );
+});
+
+test("after one admin step, the ones left are offered again", () => {
+  const palette = fs.readFileSync(
+    path.join(__dirname, "..", "src", "cli", "palette.ts"),
+    "utf-8",
+  );
+  const offer = palette.slice(
+    palette.indexOf("async function offerAdminCommands"),
+  );
+  const body = offer.slice(0, offer.indexOf("\n}\n"));
+  assert.ok(/while \(remaining\.length > 0\)/.test(body));
+  assert.ok(/remaining\.splice\(remaining\.indexOf\(command\), 1\)/.test(body));
+  assert.ok(/adminStepsText\(remaining\.length, true\)/.test(body));
+  // One terminal per step: two unsent commands must not share a prompt line.
+  assert.ok(
+    /createTerminal\(\{ name: "Tizen SDK setup" \}\);[\s\S]*sendText\(command, false\)/.test(
+      palette.slice(palette.indexOf("async function handOverAdminCommand")),
+    ),
+  );
+});
+
+test("summarizeEnvelope counts admin commands instead of quoting them", () => {
+  const text = summarizeEnvelope("tizen-sdk sdk-install", ADMIN_ENVELOPE);
+  assert.strictEqual(
+    text,
+    "tizen-sdk sdk-install succeeded. Warning: SDK installed successfully at /sdk. 3 setup steps need administrator rights.",
+  );
+  assert.strictEqual(
+    summarizeEnvelope("x", {
+      status: "success",
+      warnings: [ADMIN_ENVELOPE.warnings![0]],
+    }),
+    "x succeeded. 1 setup step needs administrator rights.",
   );
 });
 
