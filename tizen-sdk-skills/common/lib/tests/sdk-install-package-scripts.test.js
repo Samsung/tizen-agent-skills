@@ -79,6 +79,7 @@ if (process.platform !== "win32") {
 set -euo pipefail
 source "${commonSh}"
 eval "$(awk '/^[a-z_]+\\(\\) \\{$/{f=1} f{print} f&&/^}$/{f=0}' "${sh}")"
+eval "$(grep '^HOST_PREREQ_MARKER=' "${sh}")"
 host_os_id() { echo ubuntu; }
 `;
   const bash = (body) =>
