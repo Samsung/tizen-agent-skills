@@ -12,6 +12,7 @@ import {
   OptionSchema,
   OptionValues,
   TV_SDK_SOURCES,
+  adminCommands,
   buildArgv,
   fileFilters,
   installedPlatforms,
@@ -205,11 +206,19 @@ async function execute(
   const projectPath = (envelope.result as { project_path?: unknown } | null)
     ?.project_path;
   const openable = name === "create-project" && typeof projectPath === "string";
-  const buttons = openable ? ["Open Project", "Show Output"] : ["Show Output"];
-  const choice = await (envelope.status === "success"
-    ? vscode.window.showInformationMessage(text, ...buttons)
-    : vscode.window.showErrorMessage(text, "Show Output"));
+  const admin = envelope.status === "success" ? adminCommands(envelope) : [];
+  const buttons = [
+    ...(openable ? ["Open Project"] : []),
+    ...(admin.length > 0 ? [ADMIN_BUTTON] : []),
+    "Show Output",
+  ];
+  const choice = await (envelope.status !== "success"
+    ? vscode.window.showErrorMessage(text, "Show Output")
+    : admin.length > 0
+      ? vscode.window.showWarningMessage(text, ...buttons)
+      : vscode.window.showInformationMessage(text, ...buttons));
   if (choice === "Show Output") out.show(true);
+  if (choice === ADMIN_BUTTON) await offerAdminCommand(admin);
   if (choice === "Open Project" && openable) {
     // Prefer the .code-workspace create-project writes next to the sources.
     const ws = path.join(
@@ -222,6 +231,36 @@ async function execute(
       { forceNewWindow: true },
     );
   }
+}
+
+// Windows commands need an elevated PowerShell, which a VS Code terminal is not,
+// so there the command is copied instead of typed into a terminal.
+const ADMIN_BUTTON =
+  process.platform === "win32" ? "Copy Admin Command" : "Open in Terminal";
+
+/**
+ * Lets the user pick one administrator command (when there are several) and
+ * types it into a new terminal without running it: the user reads it, presses
+ * Enter and types the sudo password. On Windows it is copied to the clipboard.
+ */
+async function offerAdminCommand(commands: string[]): Promise<void> {
+  const command =
+    commands.length === 1
+      ? commands[0]
+      : await vscode.window.showQuickPick(commands, {
+          title: "Setup step to run with administrator rights",
+        });
+  if (!command) return;
+  if (process.platform === "win32") {
+    await vscode.env.clipboard.writeText(command);
+    vscode.window.showInformationMessage(
+      "Copied. Paste it into a PowerShell opened with Run as administrator.",
+    );
+    return;
+  }
+  const terminal = vscode.window.createTerminal({ name: "Tizen SDK setup" });
+  terminal.show();
+  terminal.sendText(command, false);
 }
 
 /**

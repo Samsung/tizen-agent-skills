@@ -9,6 +9,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { createRequire } from "module";
 import { matchHostByExtensionId, resolveTargets } from "../install/targets";
 import {
   buildCodexHooksJson,
@@ -46,7 +47,9 @@ import {
 
 import {
   CommandSchema,
+  Envelope,
   TV_SDK_SOURCES,
+  adminCommands,
   buildArgv,
   fileFilters,
   installedPlatforms,
@@ -1022,6 +1025,55 @@ test("summarizeEnvelope reports success, failure and the suggested fix", () => {
       warnings: ["No device is connected."],
     }),
     "x succeeded. Warning: No device is connected.",
+  );
+});
+
+// The warnings come from sdk.js itself, so a change to their wording there
+// fails here instead of silently dropping the button.
+const sdkJs = createRequire(__filename)(
+  path.join(__dirname, "..", "..", "common", "lib", "core", "sdk.js"),
+) as {
+  hostPrerequisiteWarning: (_installerOutput: string) => string | null;
+  packageScriptWarnings: (_installerOutput: string) => string[];
+};
+const ADMIN_ENVELOPE: Envelope = {
+  status: "success",
+  warnings: [
+    sdkJs.hostPrerequisiteWarning(
+      "HOST_PREREQUISITES_MISSING=sudo apt-get install -y acl",
+    ) as string,
+    ...sdkJs.packageScriptWarnings(
+      [
+        "PACKAGE_SCRIPT_NEEDS_ADMIN=(cd \"$(mktemp -d)\" && bash '/sdk/a.install.sh') && rm -f '/sdk/a.install.sh'",
+        "PACKAGE_SCRIPT_NEEDS_ADMIN=(cd \"$(mktemp -d)\" && bash '/sdk/b.install.sh') && rm -f '/sdk/b.install.sh'",
+      ].join("\n"),
+    ),
+    "SDK installed successfully at /sdk.",
+    'SDK path config could not be written automatically. Run "tizen-sdk sdk-init" manually.',
+  ],
+};
+
+test("adminCommands returns the commands of sdk.js's admin warnings, in order", () => {
+  assert.deepStrictEqual(adminCommands(ADMIN_ENVELOPE), [
+    "sudo apt-get install -y acl",
+    "(cd \"$(mktemp -d)\" && bash '/sdk/a.install.sh') && rm -f '/sdk/a.install.sh'",
+    "(cd \"$(mktemp -d)\" && bash '/sdk/b.install.sh') && rm -f '/sdk/b.install.sh'",
+  ]);
+  assert.deepStrictEqual(adminCommands({ status: "success" }), []);
+});
+
+test("summarizeEnvelope counts admin commands instead of quoting them", () => {
+  const text = summarizeEnvelope("tizen-sdk sdk-install", ADMIN_ENVELOPE);
+  assert.strictEqual(
+    text,
+    "tizen-sdk sdk-install succeeded. Warning: SDK installed successfully at /sdk. 3 setup steps need administrator rights.",
+  );
+  assert.strictEqual(
+    summarizeEnvelope("x", {
+      status: "success",
+      warnings: [ADMIN_ENVELOPE.warnings![0]],
+    }),
+    "x succeeded. 1 setup step needs administrator rights.",
   );
 });
 

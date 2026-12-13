@@ -16,6 +16,13 @@ below use those release tags.
 
 ### Added
 
+- **VS Code: administrator steps open in a terminal.** When an install leaves steps that need
+  administrator rights (Ubuntu host packages, or a package setup script for emulator networking,
+  KVM or HAXM), the Command Palette's result notification becomes a warning that counts them and
+  offers **Open in Terminal**. It lets you pick a step when there are several and types its
+  command into a new terminal without running it. On Windows it is **Copy Admin Command**
+  instead, for an elevated PowerShell.
+
 - **VS Code: Tizen AI: Install TV SDK.** A Command Palette entry that installs the TV SDK
   extension from the Tizen package repository (the default, `tv-sdk-install`) or, offline,
   from a local TV SDK ZIP (`tv-sdk-install-from-zip`). The ZIP file dialog of every

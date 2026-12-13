@@ -56,7 +56,13 @@ Progress shows in a notification with a **Cancel** button, which stops the
 CLI and every script, `tz` and download it started. The CLI's log goes
 to the **Tizen AI: SDK** output channel together with the full JSON result; the
 notification shows the result message and the first warning, or the error and
-its suggested fix. **List Devices** and **List Templates** open the output
+its suggested fix. When an install leaves steps that need administrator rights
+(Ubuntu host packages, emulator networking, KVM, HAXM), the notification is a
+warning that counts them and offers **Open in Terminal**: pick a step when
+there are several, and its command is typed into a new **Tizen SDK setup**
+terminal without running, so you read it and press Enter yourself. On Windows
+the button is **Copy Admin Command**, for a PowerShell opened with **Run as
+administrator**. **List Devices** and **List Templates** open the output
 channel so the list is visible. Installer commands (`sdk-install`,
 `platform-install`, `tv-sdk-install`, `update-package` and the others) run the
 installer themselves and report the installed result; an installer may run

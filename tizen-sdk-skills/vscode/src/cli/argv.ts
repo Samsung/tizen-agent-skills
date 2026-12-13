@@ -175,16 +175,44 @@ export interface Envelope {
   errors?: EnvelopeError[];
 }
 
+/**
+ * The warnings sdk.js writes for a command the user has to run with
+ * administrator rights (hostPrerequisiteWarning, packageScriptWarnings in
+ * common/lib/core/sdk.js); the command follows the prefix.
+ */
+export const ADMIN_COMMAND_PREFIXES = [
+  "Some host packages the SDK needs are not installed. Run: ",
+  "A package setup step needs administrator rights and was not run. Run it yourself: ",
+];
+
+function adminCommand(warning: string): string | undefined {
+  const prefix = ADMIN_COMMAND_PREFIXES.find((p) => warning.startsWith(p));
+  return prefix ? warning.slice(prefix.length).trim() || undefined : undefined;
+}
+
+/** The administrator commands an envelope's warnings ask the user to run. */
+export function adminCommands(env: Envelope): string[] {
+  return (env.warnings ?? [])
+    .map(adminCommand)
+    .filter((c): c is string => c !== undefined);
+}
+
 /** One-line notification text for an envelope. */
 export function summarizeEnvelope(command: string, env: Envelope): string {
   if (env.status === "success") {
     const msg = (env.result as { message?: unknown } | null)?.message;
-    const text =
+    let text =
       typeof msg === "string" && msg
         ? `${command}: ${msg}`
         : `${command} succeeded.`;
-    const warning = env.warnings?.[0];
-    return warning ? `${text} Warning: ${warning}` : text;
+    // Administrator commands are counted, not quoted: the notification
+    // offers them through its own button.
+    const warning = env.warnings?.find((w) => adminCommand(w) === undefined);
+    if (warning) text += ` Warning: ${warning}`;
+    const admin = adminCommands(env).length;
+    if (admin === 1) text += " 1 setup step needs administrator rights.";
+    if (admin > 1) text += ` ${admin} setup steps need administrator rights.`;
+    return text;
   }
   const err = env.errors?.[0];
   let text = `${command} failed: ${err?.message || "no error message"}`;
