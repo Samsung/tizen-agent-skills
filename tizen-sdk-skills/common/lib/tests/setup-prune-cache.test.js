@@ -128,8 +128,9 @@ if (pwsh.status === 0) {
 const sh = fs.readFileSync(path.join(setupDir, "setup.sh"), "utf8");
 const ps1 = fs.readFileSync(path.join(setupDir, "setup.ps1"), "utf8");
 const lib = fs.readFileSync(path.join(setupDir, "setup-lib.ps1"), "utf8");
-const pruneBody =
-  (lib.match(/function Remove-StaleCacheVersions \{[\s\S]*?\n\}/) || [""])[0];
+const pruneBody = (lib.match(
+  /function Remove-StaleCacheVersions \{[\s\S]*?\n\}/,
+) || [""])[0];
 check(
   "setup-lib.ps1 removes a linked version dir itself, not its contents",
   /ReparsePoint\) \{\s+\$_\.Delete\(\)\s+\} else \{\s+Remove-Item -LiteralPath \$_\.FullName -Recurse -Force/.test(
