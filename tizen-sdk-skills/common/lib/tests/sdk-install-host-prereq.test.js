@@ -72,13 +72,18 @@ eval "$(awk '/^[a-z_]+\\(\\) \\{$/{f=1} f{print} f&&/^}$/{f=0}' "${script}")"
 HOST_PREREQ_MARKER=".host-prerequisites-missing"
 host_release() { echo "$STUB_RELEASE"; }
 dpkg-query() { case " $STUB_INSTALLED " in *" \${@: -1} "*) echo "install ok installed" ;; *) return 1 ;; esac; }
+# The index stays empty until the stubbed apt-get update has run.
+index_empty() { [ "\${STUB_INDEX_EMPTY:-0}" = 1 ] && [ ! -f "$INSTALL_PATH/updated" ]; }
 apt-cache() {
   case "$1" in
-    pkgnames) [ "\${STUB_INDEX_EMPTY:-0}" = 1 ] || echo acl ;;
-    show) [ "\${STUB_INDEX_EMPTY:-0}" != 1 ] && [ "$2" != gone ] ;;
+    pkgnames) index_empty || echo acl ;;
+    show) ! index_empty && [ "$2" != gone ] ;;
   esac
 }
-apt-get() { echo "apt-get $*" >> "$INSTALL_PATH/apt.log"; }
+apt-get() {
+  echo "apt-get $*" >> "$INSTALL_PATH/apt.log"
+  [ "$1" != update ] || touch "$INSTALL_PATH/updated"
+}
 env() { while [[ "$1" == *=* ]]; do export "$1"; shift; done; "$@"; }
 id() { echo "\${STUB_UID:-1000}"; }
 sudo() {
@@ -190,12 +195,16 @@ console.log("\n--- empty apt index ---");
 {
   const r = run(install, { STUB_INDEX_EMPTY: "1", STUB_UID: "0" });
   check(
-    "as root the index is refreshed before installing",
-    /^apt-get update\napt-get install -y libsdl1\.2debian acl libsm6 gone\n$/.test(
-      r.read("apt.log") || "",
-    ),
+    "as root the index is refreshed, then unknown packages are left out",
+    r.read("apt.log") ===
+      "apt-get update\napt-get install -y libsdl1.2debian acl libsm6\n",
     r.read("apt.log"),
   );
+  check(
+    "the package left out is named in a warning",
+    /skipped: gone/.test(r.stderr),
+  );
+  check("nothing is recorded", r.read(".host-prerequisites-missing") === null);
 }
 
 console.log("\n--- root / passwordless sudo ---");
@@ -254,6 +263,14 @@ console.log("\n--- --status ---");
     "nothing more once they are installed",
     all.stdout === "STATUS=done EXIT=0\n",
     all.stdout,
+  );
+  const empty = run(body, { STUB_INDEX_EMPTY: "1" });
+  check(
+    "an empty index puts apt-get update in front",
+    empty.stdout.endsWith(
+      "HOST_PREREQUISITES_MISSING=sudo apt-get update && sudo apt-get install -y a b\n",
+    ),
+    empty.stdout,
   );
   const plain = run(
     `printf 'EXIT=0\\n' > "$INSTALL_PATH/.install-result"; print_status`,

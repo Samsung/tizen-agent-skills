@@ -304,18 +304,41 @@ parse_pkg_list() {
   ' "$pkglist" > "$pkgdb"
 }
 
-# Install the host (apt) packages that the resolved SDK packages list under
-# C-Prerequisites. Ubuntu only. Installs them when running as root or with
-# passwordless sudo; otherwise prints the command to run and lets the SDK
-# install continue. Never fails the SDK install. Packages still missing are
-# recorded in $HOST_PREREQ_MARKER so that --status can report them later.
-# Arguments: $1 = TSV db, $2... = resolved package names
+# Host packages (C-Prerequisites) a finished install could not install; --status reports them.
 HOST_PREREQ_MARKER=".host-prerequisites-missing"
 
 host_package_installed() {
   dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed"
 }
 
+# True when the apt package index is empty (fresh container, minimal image).
+apt_index_empty() {
+  [ -z "$(apt-cache pkgnames 2>/dev/null | head -n 1)" ]
+}
+
+# Print the given packages that apt knows (space-prefixed) and warn about the rest:
+# apt-get install aborts the whole transaction on one unknown name.
+apt_available() {
+  local item out="" skipped=""
+  for item in "$@"; do
+    if apt-cache show "$item" >/dev/null 2>&1; then
+      out="$out $item"
+    else
+      skipped="$skipped $item"
+    fi
+  done
+  if [ -n "$skipped" ]; then
+    log_warning "Host prerequisites not available from apt on this system, skipped:$skipped"
+  fi
+  echo "$out"
+}
+
+# Install the host (apt) packages that the resolved SDK packages list under
+# C-Prerequisites. Ubuntu only. Installs them when running as root or with
+# passwordless sudo; otherwise prints the command to run and lets the SDK
+# install continue. Never fails the SDK install. Packages still missing are
+# recorded in $HOST_PREREQ_MARKER so that --status can report them later.
+# Arguments: $1 = TSV db, $2... = resolved package names
 install_host_prerequisites() {
   [ "$PKG_OS" = "ubuntu-64" ] || return 0
   local pkgdb="$1"; shift
@@ -334,27 +357,22 @@ install_host_prerequisites() {
     return 0
   fi
 
-  # An empty apt index (fresh container, minimal image) makes every package
-  # look unavailable; treat them all as missing and refresh the index first.
+  local missing=""
+  for item in $wanted; do
+    host_package_installed "$item" || missing="$missing $item"
+  done
+
+  # An empty apt index makes every package look unavailable: keep them all
+  # until apt-get update has run, then filter again.
   local index_empty=false
-  if [ -z "$(apt-cache pkgnames 2>/dev/null | head -n 1)" ]; then
+  if [ -n "$missing" ] && apt_index_empty; then
     index_empty=true
     log_warning "The apt package index is empty; host prerequisites need 'sudo apt-get update' first."
+  elif [ -n "$missing" ]; then
+    # shellcheck disable=SC2086
+    missing="$(apt_available $missing)"
   fi
-
-  local missing="" unavailable=""
-  for item in $wanted; do
-    host_package_installed "$item" && continue
-    if [ "$index_empty" = true ] || apt-cache show "$item" >/dev/null 2>&1; then
-      missing="$missing $item"
-    else
-      unavailable="$unavailable $item"
-    fi
-  done
-  if [ -n "$unavailable" ]; then
-    log_warning "Host prerequisites not available from apt on this system, skipped:$unavailable"
-  fi
-  if [ -z "$missing" ]; then
+  if [ -z "${missing// /}" ]; then
     log_info "No host prerequisites left to install."
     return 0
   fi
@@ -377,12 +395,22 @@ install_host_prerequisites() {
     fi
   fi
 
-  log_step "Installing host prerequisites:$missing"
-  if [ "$index_empty" = true ] && ! $sudo_cmd apt-get update >&2; then
-    log_warning "apt-get update failed. Run: $cmd"
-    report_host_prerequisites "$marker" "$cmd" "$missing"
-    return 0
+  if [ "$index_empty" = true ]; then
+    if ! $sudo_cmd apt-get update >&2; then
+      log_warning "apt-get update failed. Run: $cmd"
+      report_host_prerequisites "$marker" "$cmd" "$missing"
+      return 0
+    fi
+    # shellcheck disable=SC2086
+    missing="$(apt_available $missing)"
+    if [ -z "${missing// /}" ]; then
+      log_info "No host prerequisites left to install."
+      return 0
+    fi
+    cmd="sudo apt-get install -y$missing"
   fi
+
+  log_step "Installing host prerequisites:$missing"
   # shellcheck disable=SC2086
   if $sudo_cmd env DEBIAN_FRONTEND=noninteractive apt-get install -y $missing >&2; then
     log_success "Host prerequisites installed."
@@ -1045,7 +1073,9 @@ print_status() {
       host_package_installed "$pkg" || still="$still $pkg"
     done
     if [ -n "$still" ]; then
-      echo "HOST_PREREQUISITES_MISSING=sudo apt-get install -y$still"
+      local update=""
+      apt_index_empty && update="sudo apt-get update && "
+      echo "HOST_PREREQUISITES_MISSING=${update}sudo apt-get install -y$still"
     fi
   fi
 }
