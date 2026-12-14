@@ -33,6 +33,7 @@ let clockShift = 0;
 const realNow = Date.now;
 Date.now = () => realNow() + clockShift;
 let launchFails = false;
+let launchOkOut = "DEVICE_SERIAL=emulator-26101";
 
 const emulatorPath = require.resolve("../core/emulator");
 const originalLoad = Module._load;
@@ -73,7 +74,7 @@ Module._load = function mockPluginCache(request, parent, isMain) {
             error.stdout = launchErrorOut;
             throw error;
           }
-          return "DEVICE_SERIAL=emulator-26101";
+          return launchOkOut;
         }
         return "";
       },
@@ -126,6 +127,34 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
     launchCall(),
   );
 
+  launchOkOut =
+    "TV_V2_LAUNCH=1\nTV_V2_DISK_REBASED=1\nDEVICE_SERIAL=emulator-26101";
+  calls.length = 0;
+  r = await launchEmulator({ profile: "tv" });
+  check(
+    "a TV VM created in this call gets no 'apps and data are gone' warning",
+    r.status === "success" &&
+      !r.warnings?.some((w) =>
+        /apps and data installed before are gone/.test(w),
+      ),
+    JSON.stringify(r.warnings),
+  );
+  vmList = [
+    "VM_LIST=my-tv",
+    "VM_DETAIL=my-tv|tv-samsung-10.0-x86_64|HD1080 TV|1920x1080|2048|x86_64|4|default|/skins",
+  ].join("\n");
+  r = await launchEmulator({ profile: "tv" });
+  check(
+    "an existing TV VM whose disk was rebased still gets that warning",
+    r.status === "success" &&
+      r.warnings?.some((w) =>
+        /apps and data installed before are gone/.test(w),
+      ),
+    JSON.stringify(r.warnings),
+  );
+  vmList = "VM_LIST=";
+  launchOkOut = "DEVICE_SERIAL=emulator-26101";
+
   listPlatformFails = true;
   calls.length = 0;
   r = await launchEmulator({});
@@ -174,10 +203,10 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   r = await launchEmulator({ timeoutSec: 540 });
   const launchWait = Number((launchCall().match(/-t (\d+)/) || [])[1]);
   check(
-    "a 100 s create leaves the boot wait at most 440 s, and says so",
+    "a 100 s create leaves the boot wait at most 410 s (540 - 30 s launch overhead - 100), and says so",
     r.status === "success" &&
-      launchWait <= 440 &&
-      launchWait >= 430 &&
+      launchWait <= 410 &&
+      launchWait >= 400 &&
       r.warnings?.some((w) => /boot wait was shortened/.test(w)),
     `${launchCall()} | ${JSON.stringify(r.warnings)}`,
   );
@@ -190,7 +219,7 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   const winLaunch = winCalls.find((a) => /-Action launch/.test(a)) || "";
   check(
     "after a shortened wait the .ps1 gets -RetryTimeout 540 for its relaunch lines",
-    /-Timeout 4[34]\d\b/.test(winLaunch) &&
+    /-Timeout 4[01]\d\b/.test(winLaunch) &&
       /-RetryTimeout 540\b/.test(winLaunch),
     winLaunch,
   );
@@ -203,10 +232,10 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   calls.length = 0;
   r = await launchEmulator({ profile: "tv" });
   check(
-    "a just-created TV VM's consent retry keeps --rebase-disk",
+    "a just-created TV VM's consent retry asks for its own consent, never adds --rebase-disk",
     r.status === "failure" &&
       /--clear-quarantine/.test(r.errors?.[0]?.suggested_fix?.command || "") &&
-      /--rebase-disk/.test(r.errors?.[0]?.suggested_fix?.command || ""),
+      !/--rebase-disk/.test(r.errors?.[0]?.suggested_fix?.command || ""),
     JSON.stringify(r.errors?.[0]).slice(0, 400),
   );
   launchFails = false;
@@ -216,11 +245,11 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   calls.length = 0;
   r = await launchEmulator({ profile: "tv", timeoutSec: 540 });
   check(
-    "too little time after creating a TV VM: the retry carries --rebase-disk",
+    "too little time after creating a TV VM: the retry has no --rebase-disk",
     r.status === "failure" &&
       !launchCall() &&
       r.errors?.[0]?.suggested_fix?.command ===
-        "node emulator-manager-cli.js launch --vm-name tv-vm --timeout 540 --rebase-disk",
+        "node emulator-manager-cli.js launch --vm-name tv-vm --timeout 540",
     JSON.stringify(r.errors?.[0]).slice(0, 400),
   );
   createSeconds = 0;
@@ -246,7 +275,7 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   check(
     "a boot timeout after a shortened wait reports the time actually waited",
     r.status === "failure" &&
-      /within 4[34]\ds/.test(r.errors?.[0]?.message || "") &&
+      /within 4[01]\ds/.test(r.errors?.[0]?.message || "") &&
       !/within 540s/.test(r.errors?.[0]?.message || ""),
     r.errors?.[0]?.message,
   );

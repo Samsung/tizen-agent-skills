@@ -241,6 +241,9 @@ function tvV2FailureMessage(output, vmName) {
  * Warnings for what a successful emulator-v2 run did: how the VM was booted,
  * and each change it made (reported whether or not a new emulator started).
  */
+const TV_V2_REBASED_WARNING =
+  "The VM's disk was recreated on the emulator-v2 base image; apps and data installed before are gone.";
+
 function tvV2LaunchWarnings(output) {
   const warnings = [];
   if (/^TV_V2_ALREADY_RUNNING=/m.test(output)) {
@@ -257,9 +260,7 @@ function tvV2LaunchWarnings(output) {
   }
   // A VM created in the same run had nothing installed to lose.
   if (/^TV_V2_DISK_REBASED=/m.test(output) && !/^VM_CREATED=/m.test(output)) {
-    warnings.push(
-      "The VM's disk was recreated on the emulator-v2 base image; apps and data installed before are gone.",
-    );
+    warnings.push(TV_V2_REBASED_WARNING);
   }
   if (/^TV_V2_QUARANTINE_CLEARED=1$/m.test(output)) {
     warnings.push(
@@ -2745,7 +2746,7 @@ async function createMissingVm(scriptPath, profile, command, startTime) {
   // Each step starts its own em-cli JVM: stop between them once too little of
   // the 540 s cap is left for the create and a boot.
   const outOfTime = () =>
-    secondsLeft(startTime) < MIN_BOOT_WAIT_SEC
+    bootWaitLeft(startTime) < MIN_BOOT_WAIT_SEC
       ? {
           error: formatError(
             command,
@@ -2820,9 +2821,15 @@ async function createMissingVm(scriptPath, profile, command, startTime) {
 /** Shortest sdb wait worth starting a boot for after a create. */
 const MIN_BOOT_WAIT_SEC = 60;
 
-/** Seconds left of the 540 s launch cap (Bash tool max is 600 s). */
-function secondsLeft(startTime) {
-  return 540 - Math.ceil((Date.now() - startTime) / 1000);
+/** Time the launch itself and the post-boot steps take on top of the sdb wait. */
+const LAUNCH_OVERHEAD_SEC = 30;
+
+/**
+ * Seconds of sdb wait still possible within the 540 s launch cap (Bash tool
+ * max is 600 s), after the launch overhead.
+ */
+function bootWaitLeft(startTime) {
+  return 540 - LAUNCH_OVERHEAD_SEC - Math.ceil((Date.now() - startTime) / 1000);
 }
 
 /** Put `notes` first in the envelope's warnings. */
@@ -2856,7 +2863,8 @@ async function launchEmulator(
 ) {
   let vmName = opts.vmName;
   const createdNotes = [];
-  // Set when this call created the VM: its disk is new, nothing to lose.
+  // Set when this call created the VM: its disk is new, nothing to lose. It
+  // covers this launch only; retry commands never get --rebase-disk from it.
   let createdHere = false;
   // Only an absent value takes the default; 0 must reach the range check.
   const timeoutSec = isBlank(opts.timeoutSec) ? 300 : opts.timeoutSec;
@@ -2901,7 +2909,7 @@ async function launchEmulator(
         // The create ran inside this call: the sdb wait gets what is left of
         // the 540 s cap, which keeps the whole run under the Bash tool's 600 s.
         // Retry commands keep the timeout the caller asked for.
-        const left = secondsLeft(startTime);
+        const left = bootWaitLeft(startTime);
         if (left < MIN_BOOT_WAIT_SEC) {
           return withNotes(
             formatError(
@@ -2909,12 +2917,11 @@ async function launchEmulator(
               "execution_error",
               `'${vmName}' was created, but too little of the time limit is left to wait for ` +
                 `its boot. Launch it now.`,
-              // The new disk holds nothing: the retry may rebase it (TV, Apple Silicon).
+              // No --rebase-disk: by the time this is run the VM may hold data.
               [
                 launchRetryCommand(vmName, timeout),
                 ...tvV2ConsentFlags([], {
                   clearQuarantine: opts.clearQuarantine,
-                  rebaseDisk: profile === "tv",
                 }),
               ].join(" "),
               startTime,
@@ -2966,7 +2973,7 @@ async function launchEmulator(
           startTime,
           {
             clearQuarantine: opts.clearQuarantine,
-            rebaseDisk: opts.rebaseDisk || createdHere,
+            rebaseDisk: opts.rebaseDisk,
           },
           wait,
         ),
@@ -2974,10 +2981,19 @@ async function launchEmulator(
       );
     }
 
-    return withNotes(
-      launchedResult(output, { vmName, timeout: wait, command, startTime }),
-      createdNotes,
-    );
+    const launched = launchedResult(output, {
+      vmName,
+      timeout: wait,
+      command,
+      startTime,
+    });
+    // A VM created in this call had nothing installed to lose.
+    if (createdHere && launched.warnings) {
+      launched.warnings = launched.warnings.filter(
+        (w) => w !== TV_V2_REBASED_WARNING,
+      );
+    }
+    return withNotes(launched, createdNotes);
   } catch (error) {
     return withNotes(
       formatError(
