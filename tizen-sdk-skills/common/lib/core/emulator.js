@@ -2410,7 +2410,7 @@ function selectLaunchVm(listOutput, profile, command, startTime, timeout) {
   const vmDetails = parseVmDetails(listOutput);
 
   if (vmNames.length === 0 && vmDetails.length === 0) {
-    return { error: noVmsError(command, startTime) };
+    return { error: noVmsError(command, startTime), missing: true, taken: [] };
   }
   if (vmDetails.length === 0) {
     return {
@@ -2441,6 +2441,8 @@ function selectLaunchVm(listOutput, profile, command, startTime, timeout) {
         `node emulator-manager-cli.js list-vm --detail`,
         startTime,
       ),
+      missing: true,
+      taken: [...vmNames, ...vmDetails.map((vm) => vm.name)],
     };
   }
 
@@ -2705,11 +2707,42 @@ function launchedResult(output, { vmName, timeout, command, startTime }) {
 }
 
 /**
- * Launch an existing Tizen emulator VM via em-cli.
+ * No VM of the profile exists: create '<profile>-vm' (or '-2', '-3', … when a
+ * VM of another profile holds that name) at the default size on an installed
+ * platform, and launch it.
+ */
+async function createMissingVm(profile, taken, timeout, command) {
+  let vmName = `${profile}-vm`;
+  for (let n = 2; taken.includes(vmName); n++) vmName = `${profile}-vm-${n}`;
+  console.error(
+    `[tizen-emulator] No '${profile}' profile VM exists — creating '${vmName}' (${DEFAULT_SIZE}) and launching it...`,
+  );
+  const result = await createEmulator(
+    {
+      action: "create",
+      vmName,
+      profile,
+      size: DEFAULT_SIZE,
+      launch: true,
+      timeoutSec: timeout,
+    },
+    command,
+  );
+  if (result.status === "success") {
+    result.warnings.unshift(
+      `No '${profile}' profile VM existed, so '${vmName}' was created at ${DEFAULT_SIZE} to launch.`,
+    );
+  }
+  return result;
+}
+
+/**
+ * Launch a Tizen emulator VM via em-cli.
  *
  * If no vmName is given, picks a VM from `em-cli list-vm --detail`: the
  * highest platform version among the VMs of the requested profile
- * (see selectVmForLaunch).
+ * (see selectVmForLaunch). When the profile is tizen or tv and no VM of it
+ * exists, one is created and launched (see createMissingVm).
  * After launching, waits for the emulator to connect via sdb.
  *
  * @param {object} opts - Options object
@@ -2744,13 +2777,17 @@ async function launchEmulator(
     }
 
     if (!vmName) {
+      const profile = opts.profile || "tizen";
       const selection = autoSelectLaunchVm(
         resolved.scriptPath,
-        opts.profile || "tizen",
+        profile,
         command,
         startTime,
         timeout,
       );
+      if (selection.missing && (profile === "tizen" || profile === "tv")) {
+        return createMissingVm(profile, selection.taken, timeout, command);
+      }
       if (selection.error) return selection.error;
       vmName = selection.vmName;
     }

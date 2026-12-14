@@ -16,6 +16,13 @@ below use those release tags.
 
 ### Added
 
+- **Launch Emulator creates a VM when there is none.** `launch-emulator` without `--vm-name`
+  used to stop with "No emulator VMs exist yet" when no `tizen` (or, with `--profile tv`, `tv`)
+  VM existed. It now creates `tizen-vm` (`tv-vm` for TV; `-2`, `-3`… when another VM holds the
+  name) at 1080 on an installed platform and launches it, and the first warning names the new
+  VM. This covers the VS Code **Launch Emulator** command too. A `--vm-name` that does not
+  exist is still an error, and `mobile`, `wearable` and `iot` profiles are never created.
+
 - **VS Code: Command Palette guide.** `vscode/docs/command-palette-guide.md` (and a Korean
   version) describes each Tizen AI command: what it asks, its options, its result and common
   problems.

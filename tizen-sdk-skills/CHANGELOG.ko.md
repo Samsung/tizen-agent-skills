@@ -15,6 +15,13 @@
 
 ### 추가
 
+- **Launch Emulator가 VM이 없으면 만들어서 켭니다.** 지금까지 `--vm-name` 없이
+  `launch-emulator`를 실행하면, `tizen` VM(`--profile tv`이면 `tv` VM)이 없을 때 "No emulator VMs
+  exist yet"으로 멈췄습니다. 이제는 설치된 플랫폼으로 `tizen-vm`(TV는 `tv-vm`, 이름이 이미
+  있으면 `-2`, `-3`…)을 1080으로 만들어 켜고, 첫 번째 경고에 새 VM 이름을 알려 줍니다. VS Code의
+  **Launch Emulator** 명령도 마찬가지입니다. 없는 `--vm-name`을 주면 여전히 오류이고, `mobile`,
+  `wearable`, `iot` profile은 만들지 않습니다.
+
 - **VS Code: 커맨드 팔레트 가이드.** `vscode/docs/command-palette-guide.ko.md`(영문:
   `command-palette-guide.md`)에서 Tizen AI 명령마다 묻는 항목, 옵션, 결과, 자주 겪는 문제를
   설명합니다.

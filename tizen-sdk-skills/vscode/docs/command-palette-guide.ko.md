@@ -281,7 +281,7 @@ AI 호스트(Claude Code, Cline, Codex CLI)용으로 확장이 설치하는 파�
 
 ### Launch Emulator
 
-**Tizen AI: Launch Emulator**는 `launch-emulator`를 실행해 기존 에뮬레이터 VM을 켜고 `sdb`에 연결될 때까지 기다립니다.
+**Tizen AI: Launch Emulator**는 `launch-emulator`를 실행해 에뮬레이터 VM을 켜고 `sdb`에 연결될 때까지 기다립니다.
 
 **More options**:
 
@@ -291,7 +291,7 @@ AI 호스트(Claude Code, Cline, Codex CLI)용으로 확장이 설치하는 파�
 | `--timeout` | `300` | 연결을 기다릴 초, 1~540. 시간이 지나도 에뮬레이터는 계속 실행됨 |
 
 - **콜드 부팅:** 콜드 부팅은 몇 분 걸릴 수 있습니다.
-- **VM이 아직 없으면:** **Run SDK Command...** → `create-emulator`로 먼저 만듭니다(`create`에는 `--size`가 꼭 필요합니다. 예: `1080`).
+- **VM이 아직 없으면:** `--vm-name` 없이 실행하면 `tizen-vm`이라는 VM을 1080으로 만들고 켭니다. 다른 크기나 플랫폼이 필요하면 **Run SDK Command...** → `create-emulator`로 먼저 만듭니다(`create`에는 `--size`가 꼭 필요합니다. 예: `1080`).
 - **VM 이름 찾기:** **Run SDK Command...** → `create-emulator`에서 `--action list-vm`으로 VM 목록을 봅니다.
 
 ## Run SDK Command...
