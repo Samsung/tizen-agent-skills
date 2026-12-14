@@ -87,7 +87,11 @@
 # its output through Test-EmCliFailed to look for a leading "Error:" line.
 #
 # This file must stay behaviourally 1:1 with tizen-emulator-manager.sh - same
-# actions, same flags, same machine-readable output lines.
+# actions, same flags, same machine-readable output lines. One known gap: the
+# launch post-mortem. Write-LaunchDiagnosis checks Windows causes (missing skin,
+# missing emulator-v2, base image in another SDK install) that the .sh's
+# diagnose_launch_failure() does not, and the .sh checks Linux host layers
+# (KVM, Qt xcb, DISPLAY, ldd) that do not apply here.
 
 param(
     [ValidateSet("create", "delete", "launch", "list-vm", "list-platform",
@@ -449,26 +453,31 @@ function Write-LaunchDiagnosis {
         # this SDK has: a create that fails after the delete loses the VM for
         # nothing. "advice", not "fix" or "suggest": the envelope lists fix lines
         # as steps to run, and deleting erases the VM's data.
+        # Each em-cli call is checked: a failed lookup must not turn into a wrong
+        # "not installed" or into a create command missing its required --size.
         $platform = ""; $size = ""
-        $detail = @(Parse-DetailBlocks -Raw (Invoke-EmCli "detail", "-n", $Vm 2>&1) -Prefix "VM_DETAIL" -Fields $VM_DETAIL_FIELDS)
-        if ($detail.Count -gt 0) {
-            $f = ($detail[0] -replace '^VM_DETAIL=', '') -split '\|'
-            $platform = $f[1]
-            $size = $f[3]
+        $detailRaw = Invoke-EmCli "detail", "-n", $Vm 2>&1
+        if ($LASTEXITCODE -eq 0 -and -not (Test-EmCliFailed $detailRaw)) {
+            $detail = @(Parse-DetailBlocks -Raw $detailRaw -Prefix "VM_DETAIL" -Fields $VM_DETAIL_FIELDS)
+            if ($detail.Count -gt 0) {
+                $f = ($detail[0] -replace '^VM_DETAIL=', '') -split '\|'
+                $platform = $f[1]
+                $size = $f[3]
+            }
         }
-        $installed = @(Invoke-EmCli "list-platform" 2>&1 |
-            Where-Object { $_ -is [string] -and $_.Trim() -ne '' -and $_ -notmatch '^Error:' } |
+        $platformRaw = Invoke-EmCli "list-platform" 2>&1
+        $listed = $LASTEXITCODE -eq 0 -and -not (Test-EmCliFailed $platformRaw)
+        $installed = @($platformRaw |
+            Where-Object { $_ -is [string] -and $_.Trim() -ne '' } |
             ForEach-Object { ($_ -split '\s+')[0] })
         $gone = "The VM's base image is gone ($base) - the VM was made by another SDK install. Deleting erases the VM's data and installed apps: ask the user first."
-        if ($platform -and $installed -notcontains $platform) {
+        if (-not $platform -or -not $size -or -not $listed) {
+            Write-Diag "advice" "$gone Could not read the VM's platform and size, or this SDK's platforms, from em-cli - check them (emulator-manager-cli.js detail / list-platform) before deleting, so the VM can be recreated the same way."
+        } elseif ($installed -notcontains $platform) {
             Write-Diag "advice" "$gone Its platform $platform is not installed in this SDK - install it first (platform-install), or recreate the VM on an installed platform: $($installed -join ', ')"
         } else {
-            $create = "$cli create --vm-name $Vm"
-            if ($platform) {
-                $create += " --platform $platform"
-                if ($platform -match '^tv') { $create += " --profile tv" }
-            }
-            if ($size) { $create += " --size $size" }
+            $create = "$cli create --vm-name $Vm --platform $platform --size $size"
+            if ($platform -match '^tv') { $create += " --profile tv" }
             Write-Diag "advice" "$gone Once agreed: $cli delete --vm-name $Vm, then $create"
         }
     }

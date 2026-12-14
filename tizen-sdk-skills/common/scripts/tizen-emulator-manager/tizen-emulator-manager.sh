@@ -469,6 +469,11 @@ wait_for_vm_gone() {
 # of the VM profile, the host KVM state, the emulator binary's linkage, and the
 # emulator log. Anterior layers mask posterior ones — report all of them at once
 # so the caller does not pay one relaunch per layer.
+#
+# Known gap with the .ps1 (otherwise 1:1): its Write-LaunchDiagnosis checks
+# Windows causes this function does not — a missing skin, a missing emulator-v2
+# program, a base image left in another SDK install — and emits the
+# skin_missing / emulator_path suggestions and the "advice" key.
 KVM_DEVICE="${TIZEN_KVM_DEVICE:-/dev/kvm}"
 X11_DIR="${TIZEN_X11_DIR:-/tmp/.X11-unix}"
 

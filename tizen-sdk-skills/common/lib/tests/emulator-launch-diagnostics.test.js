@@ -240,6 +240,11 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     "ps1 diagnosis: recreate is offered only on an installed platform",
     /\$installed -notcontains \$platform/.test(fn),
   );
+  check(
+    "ps1 diagnosis: no recreate command when em-cli lookups failed or size is unknown",
+    /if \(-not \$platform -or -not \$size -or -not \$listed\)/.test(fn) &&
+      /\$listed = \$LASTEXITCODE -eq 0/.test(fn),
+  );
 
   const adv = parseLaunchDiagnostics(
     "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|v\n" +
