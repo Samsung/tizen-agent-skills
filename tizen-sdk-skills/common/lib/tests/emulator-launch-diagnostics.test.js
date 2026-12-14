@@ -186,6 +186,231 @@ console.log("\n--- launchDiagnosisDetails / launchDiagnosisSuggestedFix ---");
     launchDiagnosisSuggestedFix(bareDiag, "x") === null,
   );
 }
+
+// ---------------------------------------------------------------------------
+// Windows launch diagnosis (Write-LaunchDiagnosis in the .ps1), checked at
+// source level: CI has no PowerShell.
+// ---------------------------------------------------------------------------
+console.log("\n--- Windows (.ps1) launch diagnosis ---");
+{
+  // SCRIPT_PATH is declared further down, after the pure-parser tests.
+  const ps1Source = fs.readFileSync(
+    path.join(
+      __dirname,
+      "../../scripts/tizen-emulator-manager/tizen-emulator-manager.ps1",
+    ),
+    "utf8",
+  );
+  const fn = ps1Source.slice(
+    ps1Source.indexOf("function Write-LaunchDiagnosis"),
+    ps1Source.indexOf("# CALLERS MUST WRAP THE RESULT IN @()"),
+  );
+  const keys = [...fn.matchAll(/Write-Diag "([a-z_]+)"/g)].map((m) => m[1]);
+  const known = [
+    "phase",
+    "vm",
+    "suggest",
+    "fix",
+    "advice",
+    "emulator_log",
+    "log",
+  ];
+  check("ps1 diagnosis: function located", keys.length > 0);
+  check(
+    "ps1 diagnosis: emits only keys parseLaunchDiagnostics reads",
+    keys.every((k) => known.includes(k)),
+    keys.join(","),
+  );
+  check(
+    "ps1 diagnosis: launch and create --launch both call it",
+    (ps1Source.match(/Write-LaunchDiagnosis -Vm \$VmName/g) || []).length === 2,
+  );
+  check(
+    "ps1 diagnosis: fix commands name the runner",
+    fn.includes('$cli = "node emulator-manager-cli.js"') &&
+      !/\bemulator-manager (modify|launch|delete|create)\b/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: the delete-and-recreate is advice, never a fix or suggestion",
+    !/Write-Diag "(suggest|fix)" "[^"]*delete --vm-name/.test(fn) &&
+      /Write-Diag "advice" "[^"]*delete --vm-name/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: recreate is offered only on an installed platform",
+    /\$installed -notcontains \$platform/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: searches this run's whole log, not a fixed tail",
+    !/Get-Content \$elog -Tail/.test(fn) && /Start emulator/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: without this launch's marker, the log tail is only what this launch appended",
+    !/Select-Object -Last 50/.test(fn) &&
+      fn.includes("$run = @($lines | Select-Object -Skip $first)"),
+  );
+  check(
+    "ps1 diagnosis: no base-image check without a start marker from this launch, or while the VM was already running",
+    /\$runStart = -1/.test(fn) &&
+      fn.includes("if ($runStart -ge 0 -and $running.Count -eq 0)") &&
+      /\$Since\.TimeOfDay/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: the start marker must come after the lines the log had before this launch",
+    /for \(\$i = \$lines\.Count - 1; \$i -ge \$first; \$i--\)/.test(fn) &&
+      (ps1Source.match(/-LogBefore \$logBefore/g) || []).length === 2 &&
+      (
+        ps1Source.match(
+          /\$logBefore = Get-EmulatorLogMark \$VmName\s+\$launchStart = Get-Date/g,
+        ) || []
+      ).length === 2,
+  );
+  check(
+    "ps1 diagnosis: a log that got shorter or has another first line was rewritten: searched from line 0",
+    fn.includes(
+      "$appended = $lines.Count -ge $LogBefore.Lines -and ($LogBefore.Lines -eq 0 -or $lines[0] -eq $LogBefore.First)",
+    ) && fn.includes("$first = if ($appended) { $LogBefore.Lines } else { 0 }"),
+  );
+  check(
+    "ps1 diagnosis: relaunch lines use -RetryTimeout when the caller shortened -Timeout",
+    fn.includes(
+      "$retryFor = if ($RetryTimeout) { $RetryTimeout } else { $Timeout }",
+    ) && /\[int\]\$RetryTimeout = 0/.test(ps1Source),
+  );
+  check(
+    "ps1 diagnosis: em-cli's 'Error:' and 'empty' lines are not read as installed platforms",
+    /\$installed = @\(\$platformRaw \|\s+Where-Object \{[^}]*-notmatch '\^Error:'[^}]*-notmatch 'empty'/.test(
+      fn,
+    ),
+  );
+  check(
+    "ps1 diagnosis: the recreate mentions RAM only when it passes --ram-size",
+    /--ram-size \$ram"\s*\$kept = "platform, size and RAM"/.test(fn) &&
+      fn.includes('$kept = "platform and size"'),
+  );
+  check(
+    "ps1 diagnosis: --size must be WIDTHxHEIGHT or the recreate is not offered",
+    fn.includes("$size -notmatch '^\\d{3,5}x\\d{3,5}$'"),
+  );
+  check(
+    "ps1 diagnosis: the emulator-v2 fix line keeps a non-default --timeout",
+    fn.includes("$cli launch --vm-name $Vm$timeoutFlag --emulator-path"),
+  );
+  check(
+    "ps1 diagnosis: em-cli lookups get a short cap unless the caller set one",
+    fn.includes(
+      'if (-not $env:TIZEN_EMCLI_TIMEOUT_MS) { $env:TIZEN_EMCLI_TIMEOUT_MS = "30000" }',
+    ),
+  );
+  check(
+    "ps1 diagnosis: a running VM only counts if it predates this launch, and does not stop the search",
+    /\$_\.CreationDate -lt \$Since/.test(fn) &&
+      !/\$running\.Count -gt 0\) \{[^}]*return/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: list-platform runs only after detail gave platform and size",
+    /if \(\$platform -and \$size\) \{\s*\$platformRaw = Invoke-EmCli "list-platform"/.test(
+      fn,
+    ),
+  );
+  check(
+    "ps1 diagnosis: a running VM is found by vm_name= or by its vms\\<vm>\\ path",
+    fn.includes("vm_name=$([regex]::Escape($Vm))") &&
+      fn.includes("vms[\\\\/]$([regex]::Escape($Vm))"),
+  );
+  check(
+    "ps1 diagnosis: the emulator-v2 fallback paths are built only for an emulator-v2 path",
+    fn.includes("if ($missing -match '[\\\\/]emulator-v2[\\\\/]') {") &&
+      /\$altBin = \$null\r?\n/.test(fn) &&
+      /emulator-v2\[\\\\\/\]'\) \{\r?\n\s+\$altBin = Split-Path/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: the installed emulator is found with or without .exe in em-cli's path",
+    fn.includes("[IO.Path]::GetFileNameWithoutExtension($missing)).*") &&
+      !fn.includes("-LeafBase"),
+  );
+  check(
+    "ps1 list-vm: an em-cli 'Error:' line with no VM names exits 1, not VM_LIST=",
+    /\$listErrors = @\(\$listRaw[^\n]*-match '\^Error:' -and \$_ -notmatch 'empty'/.test(
+      ps1Source,
+    ) &&
+      /if \(\$vmNames\.Count -eq 0 -and \$listErrors\.Count -gt 0\) \{[\s\S]{0,250}?exit 1/.test(
+        ps1Source,
+      ),
+  );
+  check(
+    "ps1 diagnosis: an empty platform list gets its own advice",
+    /\$installed\.Count -eq 0/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: no recreate command when em-cli lookups failed or size is unknown",
+    /if \(-not \$platform -or -not \$size -or -not \$listed\)/.test(fn) &&
+      /\$listed = \$LASTEXITCODE -eq 0/.test(fn),
+  );
+
+  const adv = parseLaunchDiagnostics(
+    "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|v\n" +
+      "LAUNCH_DIAG=fix|safe step\nLAUNCH_DIAG=advice|delete --vm-name v",
+  );
+  const advDetails = launchDiagnosisDetails(adv, "x");
+  const runIdx = advDetails.findIndex((l) => l.startsWith("HOST FIX REQUIRED"));
+  const askIdx = advDetails.findIndex((l) => l.startsWith("ASK THE USER"));
+  check(
+    "advice is listed under its own ask-the-user header, not the run-in-order guide",
+    runIdx >= 0 &&
+      askIdx > runIdx &&
+      advDetails[runIdx + 1] === "  safe step" &&
+      advDetails[askIdx + 1] === "  delete --vm-name v",
+    JSON.stringify(advDetails),
+  );
+  check(
+    "advice never becomes the suggested fix",
+    launchDiagnosisSuggestedFix(adv, "v") === null,
+  );
+
+  const skin = parseLaunchDiagnostics(
+    "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|my-new-vm\nLAUNCH_DIAG=suggest|skin_missing",
+  );
+  check(
+    "skin_missing → modify --skin 1",
+    launchDiagnosisSuggestedFix(skin, null) ===
+      "node emulator-manager-cli.js modify --vm-name my-new-vm --skin 1",
+  );
+  const v2 = parseLaunchDiagnostics(
+    "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|my-new-vm\n" +
+      "LAUNCH_DIAG=suggest|emulator_path=C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin",
+  );
+  const both = parseLaunchDiagnostics(
+    "LAUNCH_DIAG=vm|my-new-vm\nLAUNCH_DIAG=suggest|skin_missing\n" +
+      "LAUNCH_DIAG=suggest|emulator_path=C:\\e\\bin",
+  );
+  check(
+    "skin_missing + emulator_path → the skin fix alone, never a chained command",
+    launchDiagnosisSuggestedFix(both, null) ===
+      "node emulator-manager-cli.js modify --vm-name my-new-vm --skin 1",
+  );
+  check(
+    "emulator_path keeps a non-default --timeout",
+    launchDiagnosisSuggestedFix(v2, null, 600) ===
+      'node emulator-manager-cli.js launch --vm-name my-new-vm --timeout 600 --emulator-path "C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin"',
+  );
+  check(
+    "emulator_path keeps the consents the failed launch was given",
+    launchDiagnosisSuggestedFix(v2, null, 300, { clearQuarantine: true }) ===
+      'node emulator-manager-cli.js launch --vm-name my-new-vm --clear-quarantine --emulator-path "C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin"',
+  );
+  check(
+    "no VM name → no runnable suggested_fix (never a <vm> placeholder)",
+    launchDiagnosisSuggestedFix(
+      parseLaunchDiagnostics("LAUNCH_DIAG=suggest|emulator_path=C:\\e\\bin"),
+      null,
+    ) === null,
+  );
+  check(
+    "emulator_path → launch --emulator-path",
+    launchDiagnosisSuggestedFix(v2, null) ===
+      'node emulator-manager-cli.js launch --vm-name my-new-vm --emulator-path "C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin"',
+  );
+}
 check(
   "no LAUNCH_DIAG lines → null (old script / early failure)",
   parseLaunchDiagnostics("Error: Failed to start this VM.\n") === null,
@@ -942,10 +1167,16 @@ console.log("\n--- EMCLI mismatch gate claim sync (script vs docs/parser) ---");
 console.log("\n--- LAUNCH_DIAG key sync (script emits vs parser handles) ---");
 {
   const shSource = fs.readFileSync(SCRIPT_PATH, "utf8");
-  // [a-z_]+ deliberately skips the header's generic "LAUNCH_DIAG=<key>|" doc line.
-  const emitted = new Set(
-    [...shSource.matchAll(/LAUNCH_DIAG=([a-z_]+)\|/g)].map((m) => m[1]),
+  // The .ps1 emits through Write-Diag "<key>"; the parser serves both scripts.
+  const ps1Source = fs.readFileSync(
+    path.join(path.dirname(SCRIPT_PATH), "tizen-emulator-manager.ps1"),
+    "utf8",
   );
+  // [a-z_]+ deliberately skips the header's generic "LAUNCH_DIAG=<key>|" doc line.
+  const emitted = new Set([
+    ...[...shSource.matchAll(/LAUNCH_DIAG=([a-z_]+)\|/g)].map((m) => m[1]),
+    ...[...ps1Source.matchAll(/Write-Diag "([a-z_]+)"/g)].map((m) => m[1]),
+  ]);
   const jsSource = fs.readFileSync(
     path.join(__dirname, "../core/emulator.js"),
     "utf8",

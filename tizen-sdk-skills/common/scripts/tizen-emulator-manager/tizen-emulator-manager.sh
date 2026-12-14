@@ -469,6 +469,11 @@ wait_for_vm_gone() {
 # of the VM profile, the host KVM state, the emulator binary's linkage, and the
 # emulator log. Anterior layers mask posterior ones — report all of them at once
 # so the caller does not pay one relaunch per layer.
+#
+# Known gap with the .ps1 (otherwise 1:1): its Write-LaunchDiagnosis checks
+# Windows causes this function does not — a missing skin, a missing emulator-v2
+# program, a base image left in another SDK install — and emits the
+# skin_missing / emulator_path suggestions and the "advice" key.
 KVM_DEVICE="${TIZEN_KVM_DEVICE:-/dev/kvm}"
 X11_DIR="${TIZEN_X11_DIR:-/tmp/.X11-unix}"
 
@@ -1686,6 +1691,14 @@ if [ "$ACTION" = "list-vm" ]; then
     exit 1
   fi
   VM_LIST=$(printf '%s\n' "$list_raw" | _vm_names_from_list || true)
+  # em-cli reports some failures as an "Error:" line with exit 0: no names
+  # then means the list could not be read, not that no VM exists.
+  list_errors=$(printf '%s\n' "$list_raw" | grep '^Error:' | grep -v -i 'empty' || true)
+  if [ -z "$VM_LIST" ] && [ -n "$list_errors" ]; then
+    log_error "em-cli list-vm reported an error — cannot tell whether any VMs exist."
+    printf '%s\n' "$list_errors" | sed 's/^/  /' >&2
+    exit 1
+  fi
   if [ -z "$VM_LIST" ]; then
     log_info "No emulator VMs found."
     echo "VM_LIST="

@@ -1,6 +1,6 @@
 ---
 name: tizen-launch-emulator
-description: Tizen launch emulator, 타이젠 에뮬레이터 실행, 에뮬레이터 켜기, 에뮬레이터 시작, emulator launch, start emulator, em-cli launch, 에뮬레이터 부팅, 에뮬레이터 켜줘, launch emulator VM, start emulator VM. Use this skill to launch an existing Tizen emulator VM via em-cli. If no VM name is given, launches the first VM from the list. Waits for the emulator to connect via sdb.
+description: Tizen launch emulator, 타이젠 에뮬레이터 실행, 에뮬레이터 켜기, 에뮬레이터 시작, emulator launch, start emulator, em-cli launch, 에뮬레이터 부팅, 에뮬레이터 켜줘, launch emulator VM, start emulator VM. Use this skill to launch a Tizen emulator VM via em-cli. If no VM name is given, launches the tizen VM on the newest platform; with no VM at all, creates a tizen VM at 1080 first. Waits for the emulator to connect via sdb.
 metadata:
   author: Samsung Electronics
   last-updated: "2026-09-10"
@@ -51,8 +51,8 @@ tizen-cli tizen-sdk launch-emulator --vm-name my-vm --timeout 120
 ## Output
 
 - **Success** `result`: `device_serial` (e.g. `emulator-26101`), `device_type` (`emulator`), `vm_name` (or `null`), `status: "launched"`, `timeout_sec` (the wait cap in effect), `waited_ms` (actual wait), `emulator_keeps_running: true`, and on Linux (WSL/remote) `homescreen_fix` (see below). The timeout never shuts the emulator down (issue #98).
-- Failure: emulator/sdb errors — surface `message`; SDK not installed → run `sdk-install` first; no VMs exist → run `create-emulator` first.
-- `emulator_boot_failed`: `errors[0].details` carries a layered boot diagnosis (KVM state, missing libraries, Qt xcb, WSL) plus the untouched script output tail as `raw: ...` lines — relay the details; run `errors[0].suggested_fix.command` (the `--hw-virtualization yes` modify) once if present, then retry the launch once.
+- Failure: emulator/sdb errors — surface `message`; SDK not installed → run `sdk-install` first; with no `--vm-name` and no VM at all, a tizen VM is created at 1080 and launched (first warning names it); for another size or platform run `create-emulator`.
+- `emulator_boot_failed`: `errors[0].details` carries a layered boot diagnosis (KVM state, missing libraries, Qt xcb, WSL) plus the untouched script output tail as `raw: ...` lines — relay the details; run `errors[0].suggested_fix.command` once if present: a `modify` fix (`--hw-virtualization yes`, `--skin 1`) is followed by one launch retry, but a fix that is itself a `launch` command (`--emulator-path`) IS the retry — do not launch again after it. Never add `--rebase-disk` to it yourself: that flag needs the user's consent.
 - Java/JNA error (em-cli crashed before touching the VM): host problem, not a VM problem — relay the `raw: ...` detail lines (they carry the actual Java error, e.g. `NoClassDefFoundError: com/sun/jna/Native`), then have the user run `download-emulator-package` to reinstall the emulator package and verify the SDK's bundled JRE. `tizen-cli tizen-sdk --doctor` probes em-cli health up front.
   - **EXCEPTION:** a `NoSuchFieldError` / `NoSuchMethodError` trace (real case `java.lang.NoSuchFieldError: isVirgl`) is NOT a reinstall case — the emulator-manager core and the platform's emulator plugin are at mismatched versions. Run `update-package` (long-running download), then retry the identical launch once. If it fails again, stop and report; do not reinstall the emulator package.
 

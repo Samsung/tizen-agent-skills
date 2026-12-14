@@ -16,6 +16,7 @@
  *   STUB_CREATE_WITH_TEMPLATE_RC  exit code for `create ... -t <template>`
  *   STUB_CREATE_RC                exit code for `create` without -t
  *   STUB_LIST_VM_FAILS            make list-vm exit non-zero (Java/JNA case)
+ *   STUB_LIST_VM_ERROR            list-vm prints "Error: <value>" and exits 0
  *   STUB_VMS_BEFORE_DELETE        VM names list-vm reports before any delete
  *   STUB_VMS_AFTER_DELETE         VM names list-vm reports after a delete
  */
@@ -150,6 +151,10 @@ case "$action" in
     if [ "\${STUB_LIST_VM_FAILS:-0}" = "1" ]; then
       echo 'Exception in thread "main" java.lang.NoClassDefFoundError: com/sun/jna/Native' >&2
       exit 1
+    fi
+    if [ -n "\${STUB_LIST_VM_ERROR:-}" ]; then
+      echo "Error: $STUB_LIST_VM_ERROR"
+      exit 0
     fi
     names=$(vm_names)
     if [ -z "$names" ]; then
@@ -550,6 +555,25 @@ check(
   "a failing em-cli list-vm -c exits non-zero instead of VM_COUNT=0",
   countBroken.code !== 0 && !/^VM_COUNT=/m.test(countBroken.output),
   `exit ${countBroken.code} :: ${countBroken.output.slice(-300)}`,
+);
+
+const listError = runScript(["-a", "list-vm"], {
+  STUB_LIST_VM_ERROR: "cannot read the VM directory",
+});
+check(
+  "an em-cli 'Error:' line with exit 0 fails list-vm instead of printing an empty VM_LIST=",
+  listError.code !== 0 &&
+    !/^VM_LIST=/m.test(listError.output) &&
+    /cannot read the VM directory/.test(listError.output),
+  `exit ${listError.code} :: ${listError.output.slice(-300)}`,
+);
+const listEmptyError = runScript(["-a", "list-vm"], {
+  STUB_LIST_VM_ERROR: "VM list is empty",
+});
+check(
+  "an 'Error: ... empty' line still reads as no VMs",
+  listEmptyError.code === 0 && /^VM_LIST=$/m.test(listEmptyError.output),
+  `exit ${listEmptyError.code} :: ${listEmptyError.output.slice(-300)}`,
 );
 
 // -- 9: the CLI runner points at this script --------------------------------

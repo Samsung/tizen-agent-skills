@@ -225,7 +225,7 @@ console.log("--- TV_V2 parsing ---");
     // time come first, then the granted consents as the sixth argument.
     const calls =
       body.match(
-        /launchFailureError\(\s*error,\s*vmName,\s*timeout,\s*command,\s*startTime,\s*\{[^}]*\}\s*,?\s*\)/g,
+        /launchFailureError\(\s*error,\s*vmName,\s*timeout,\s*command,\s*startTime,\s*\{[^}]*\}\s*,?\s*(?:wait,?\s*)?\)/g,
       ) || [];
     check(
       "launchEmulator passes timeout, startTime and both consents to every launchFailureError call",
@@ -234,7 +234,7 @@ console.log("--- TV_V2 parsing ---");
         calls.every(
           (c) =>
             /clearQuarantine: opts\.clearQuarantine/.test(c) &&
-            /rebaseDisk: opts\.rebaseDisk/.test(c),
+            /rebaseDisk:\s*opts\.rebaseDisk/.test(c),
         ),
       calls.join("\n---\n") || "launchEmulator not found",
     );
@@ -367,6 +367,29 @@ console.log("--- TV_V2 parsing ---");
     ((otherEnv.errors || [])[0] || {}).error_category ===
       "emulator_boot_failed",
     JSON.stringify(otherEnv),
+  );
+
+  // The .ps1 diagnosis has no java_jna line: em-cli's own Java crash must
+  // still reach the message.
+  const jnaEnv = launchFailureError(
+    {
+      message: "Command failed",
+      stdout:
+        "Exception in thread main java.lang.NoClassDefFoundError: com/sun/jna/Native\n" +
+        "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|v\n",
+      stderr: "",
+    },
+    "v",
+    300,
+    "launch",
+    Date.now(),
+  );
+  const jnaErr = (jnaEnv.errors || [])[0] || {};
+  check(
+    "a launch diagnosis without java_jna still carries the Java/JNA hint",
+    jnaErr.error_category === "emulator_boot_failed" &&
+      /reinstall the emulator package/.test(jnaErr.message || ""),
+    JSON.stringify(jnaErr).slice(0, 400),
   );
 
   // create's launch_method: "emulator-v2" only when this run started it.

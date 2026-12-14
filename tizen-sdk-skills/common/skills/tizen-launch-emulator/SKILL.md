@@ -1,6 +1,6 @@
 ---
 name: tizen-launch-emulator
-description: Tizen launch emulator, 타이젠 에뮬레이터 실행, 에뮬레이터 켜기, 에뮬레이터 시작, emulator launch, start emulator, em-cli launch, 에뮬레이터 부팅, 에뮬레이터 켜줘, launch emulator VM, start emulator VM. Use this skill to launch an existing Tizen emulator VM via em-cli. If no VM name is given, selects a VM by profile (default "tizen") — among VMs of the same profile, the one with the highest platform version is preferred. Waits for the emulator to connect via sdb. To LIST the existing / available emulator VMs without launching one ("list emulators", "에뮬레이터 목록"), use tizen-create-emulator (its `list-vm` action) instead.
+description: Tizen launch emulator, 타이젠 에뮬레이터 실행, 에뮬레이터 켜기, 에뮬레이터 시작, emulator launch, start emulator, em-cli launch, 에뮬레이터 부팅, 에뮬레이터 켜줘, launch emulator VM, start emulator VM. Use this skill to launch a Tizen emulator VM via em-cli. If no VM name is given, selects a VM by profile (default "tizen") — among VMs of the same profile, the one with the highest platform version is preferred; when no VM exists at all, it creates one (tizen, or tv with --profile tv) at 1080 on the newest installed platform and launches it. Waits for the emulator to connect via sdb. To LIST the existing / available emulator VMs without launching one ("list emulators", "에뮬레이터 목록"), use tizen-create-emulator (its `list-vm` action) instead.
 metadata:
   author: Samsung Electronics
   last-updated: "2026-07-31"
@@ -90,7 +90,7 @@ not a result: the runner is still running.
 ## Arguments
 
 1. **vmName** (optional) — emulator VM name to launch. If omitted, the runner lists all VMs with `em-cli list-vm --detail`, filters by **profile** (default `tizen`), and selects the one with the highest platform version. This prevents a TV VM from being launched when the user asked for a "Tizen emulator" (issue #270). Pass `--profile tv` to target a TV VM instead.
-2. **profile** (optional, default `tizen`) — when vmName is omitted, selects which profile to filter VMs by. Values: `tizen`, `tv`, `mobile`, `wearable`, `iot` (the profile `list-vm --detail` reports for each VM; anything else fails with `invalid_parameters`). Ignored when `--vm-name` is given. When no VM of that profile exists the runner fails with `emulator_not_found` and lists the profiles that do exist — it never falls back to a VM of another profile.
+2. **profile** (optional, default `tizen`) — when vmName is omitted, selects which profile to filter VMs by. Values: `tizen`, `tv`, `mobile`, `wearable`, `iot` (the profile `list-vm --detail` reports for each VM; anything else fails with `invalid_parameters`). Ignored when `--vm-name` is given. When no VM exists at all, a `tizen` or `tv` profile gets one created (`<profile>-vm`, at 1080 on the newest installed platform of the profile), then launched like any other VM: the launch options apply, the envelope is the usual launch envelope (a failed boot is a failure), and its first warning names the new VM and its platform. The create counts against the 540 s cap: when it takes long, the boot wait is shortened and a warning says so; when less than 60 s is left, it stops with `execution_error` and a launch command to re-run (keeping the requested `--timeout`). A TV VM created this way on Apple Silicon boots without a `--rebase-disk` consent request: its disk is new. If em-cli prints no VM list at all, that is `execution_error` (the list was not read), not "no VMs", and nothing is created. When other VMs exist but none of that profile, or the profile is `mobile`/`wearable`/`iot`, it fails with `emulator_not_found` and lists the profiles that do exist. It never falls back to a VM of another profile, and an explicit `--vm-name` is never created.
 3. **timeoutSec** (1–540, default 300) — the **maximum time to wait for the emulator to appear in `sdb devices`**. It is a wait cap, not a run duration: the runner returns as soon as the VM connects (a warm boot takes 30–120 s, so a 300 s timeout usually ends early), and when the cap is hit it fails with `emulator_boot_failed`. **It never stops or closes the emulator** — there is no auto-shutdown after N seconds. To stop a running emulator use `tizen-device-manager` (`--action stop`). When a user asks for "a 300 second timeout", say this in one sentence so they do not expect the emulator to close (issue #98).
 
 > **Note:** the runner resolves sdb from the SDK itself (`<TIZEN_SDK>/tools`) — do not look for it.
@@ -143,6 +143,7 @@ command). The layers, in the order they mask each other:
 |-------|------------------------|-----|
 | em-cli crashed in its own Java runtime | `em-cli crashed inside its own Java runtime (JNA) ...` | Host problem, not a VM problem — the layers below don't apply. Reinstall the emulator package (`download-emulator-package`), verify the SDK's bundled JRE; the exact Java error is in the `raw: ...` detail lines |
 | VM profile disables CPU virtualization | `vm_config hwVirtualization: false` + `/dev/kvm: present` | Run the suggested_fix: `node "$CLI" modify --vm-name <vm> --hw-virtualization yes`, then retry the launch ONCE |
+| Windows: the platform has no emulator-v2 | `This SDK has no emulator-v2 (...)` | The suggested_fix is itself the retry (`launch ... --emulator-path "<dir>"`): run it ONCE and do not launch again after it |
 | Kernel KVM unavailable | `/dev/kvm: missing` | WSL2: enable `nestedVirtualization` in `.wslconfig`; native Linux: load the kvm module / check BIOS VT-x |
 | /dev/kvm not writable | `/dev/kvm: present (writable: no)` | `sudo usermod -aG kvm $USER`, then re-login |
 | Missing system libraries | `missing libraries: libasound.so.2, ...` | Install host packages: `libasound2`/`libasound2t64`, `libsdl1.2debian`, `libv4l-0`/`libv4l-0t64` |
@@ -353,7 +354,7 @@ user only sees the final answer text, so the final answer must follow the format
 - **Single-task** (e.g., "에뮬 켜줘") → DONE. Report envelope, suggest next steps.
 - **Multi-step** (e.g., "에뮬 켜고 앱 설치해줘") → Continue to next step.
 - SDK not installed → `tizen-sdk-install`
-- No VMs exist → `tizen-create-emulator` (create one first)
+- No VM at all → the runner creates one for `tizen` / `tv`; a missing profile among existing VMs, another profile, size or platform → `tizen-create-emulator`
 
 **Suggested next steps (only when user asks):**
 

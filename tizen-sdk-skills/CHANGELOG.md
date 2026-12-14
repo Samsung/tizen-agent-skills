@@ -16,6 +16,16 @@ below use those release tags.
 
 ### Added
 
+- **Launch Emulator creates a VM when there is none.** `launch-emulator` without `--vm-name`
+  used to stop with "No emulator VMs exist yet" when no VM existed. It now creates `tizen-vm`
+  (`tv-vm` with `--profile tv`) at 1080 on the newest installed platform, then launches it like
+  any other VM: the launch options apply, a failed boot is a failure, and the first warning
+  names the new VM. The create counts against the 540 s limit, so a slow create shortens the
+  boot wait, and one that leaves less than 60 s stops with a launch command to re-run. This
+  covers the VS Code **Launch Emulator** command too. Only an SDK with no VM at all gets one: a
+  missing profile among existing VMs, a `--vm-name` that does not exist and the `mobile`,
+  `wearable` and `iot` profiles are still errors.
+
 - **VS Code: Command Palette guide.** `vscode/docs/command-palette-guide.md` (and a Korean
   version) describes each Tizen AI command: what it asks, its options, its result and common
   problems.
@@ -96,6 +106,15 @@ below use those release tags.
   Tizen AI sidebar. Command IDs are unchanged (`vscode/README.md`).
 
 ### Fixed
+
+- **Windows: a failed emulator launch says why.** On Windows the envelope used to stop at
+  em-cli's `Error: Failed to start this VM.`. `launch` and `create --launch` now name the
+  cause and the fix: a missing skin (`modify --skin 1`) or a missing `emulator-v2` program
+  (launch with `--emulator-path` pointing at the installed `emulator`), also given as a
+  single-command `suggested_fix`. A VM whose base image belonged to another SDK install gets
+  advice, under its own "ask the user" heading because deleting erases the VM's data, to
+  recreate it on the same platform and size, or to install that platform first. The last 15
+  lines of that launch's `emulator.log` are added.
 
 - **Script installs keep one plugin cache version.** `setup.sh` / `setup.ps1` (and the
   `setup-all` / `setup-remote` scripts that call them) now remove the other `X.Y.Z` folders under

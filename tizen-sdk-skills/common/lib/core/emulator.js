@@ -241,6 +241,9 @@ function tvV2FailureMessage(output, vmName) {
  * Warnings for what a successful emulator-v2 run did: how the VM was booted,
  * and each change it made (reported whether or not a new emulator started).
  */
+const TV_V2_REBASED_WARNING =
+  "The VM's disk was recreated on the emulator-v2 base image; apps and data installed before are gone.";
+
 function tvV2LaunchWarnings(output) {
   const warnings = [];
   if (/^TV_V2_ALREADY_RUNNING=/m.test(output)) {
@@ -257,9 +260,7 @@ function tvV2LaunchWarnings(output) {
   }
   // A VM created in the same run had nothing installed to lose.
   if (/^TV_V2_DISK_REBASED=/m.test(output) && !/^VM_CREATED=/m.test(output)) {
-    warnings.push(
-      "The VM's disk was recreated on the emulator-v2 base image; apps and data installed before are gone.",
-    );
+    warnings.push(TV_V2_REBASED_WARNING);
   }
   if (/^TV_V2_QUARANTINE_CLEARED=1$/m.test(output)) {
     warnings.push(
@@ -332,6 +333,15 @@ function javaJnaHint(output) {
     " it restores the JNA jar), and verify the SDK's bundled JRE runs." +
     " Run 'doctor' to re-check em-cli health after fixing."
   );
+}
+
+/**
+ * The Java/JNA and blocked-em-cli hints for a launch diagnosis. The .ps1
+ * diagnosis has no java_jna line, so its em-cli output is checked here.
+ */
+function javaHints(diag, scriptOutput) {
+  if (diag.java_jna) return "";
+  return `${javaJnaHint(emcliOutputOf(scriptOutput))}${emcliExitHint(scriptOutput)}`;
 }
 
 /**
@@ -461,7 +471,7 @@ function rawOutputTail(output, { maxLines = 20, maxLineLength = 300 } = {}) {
  *   qt_display: boolean, display: string|null, display_socket_missing: boolean,
  *   xcb_packages: string|null, java_jna: boolean, wsl: boolean,
  *   emulator_log: string|null, log_tail: string[], suggestions: string[],
- *   fixes: string[]} | null}
+ *   fixes: string[], advice: string[]} | null}
  *   null when the output carries no LAUNCH_DIAG lines (old script, or the
  *   failure never reached the diagnosis stage).
  */
@@ -486,6 +496,7 @@ function parseLaunchDiagnostics(output) {
     log_tail: [],
     suggestions: [],
     fixes: [],
+    advice: [],
   };
   let seen = false;
   for (const line of String(output || "").split(/\r?\n/)) {
@@ -551,6 +562,9 @@ function parseLaunchDiagnostics(output) {
       case "fix":
         diag.fixes.push(value);
         break;
+      case "advice":
+        diag.advice.push(value);
+        break;
       default:
         break;
     }
@@ -577,6 +591,13 @@ function launchDiagnosisDetails(diag, combined) {
       ? [
           "HOST FIX REQUIRED — run these in order, then relaunch:",
           ...diag.fixes.map((f) => `  ${f}`),
+        ]
+      : []),
+    // Advice may be destructive (deleting a VM): never listed as steps to run.
+    ...(diag.advice.length > 0
+      ? [
+          "ASK THE USER before acting on these — not steps to run on your own:",
+          ...diag.advice.map((a) => `  ${a}`),
         ]
       : []),
     diag.java_jna &&
@@ -624,10 +645,28 @@ function launchDiagnosisDetails(diag, combined) {
  * Prefers the script-resolved VM name: on a no-name launch the script picks
  * the first VM itself, so the caller's own vmName may be empty.
  */
-function launchDiagnosisSuggestedFix(diag, vmName) {
-  return diag.suggestions.includes("enable_hw_virtualization")
-    ? `node emulator-manager-cli.js modify --vm-name ${diag.vm || vmName || "<vm>"} --hw-virtualization yes`
-    : null;
+function launchDiagnosisSuggestedFix(diag, vmName, timeout, granted = {}) {
+  const vm = diag.vm || vmName;
+  // A command the caller may run as-is needs a real VM name.
+  if (!vm) return null;
+  if (diag.suggestions.includes("enable_hw_virtualization")) {
+    return `node emulator-manager-cli.js modify --vm-name ${vm} --hw-virtualization yes`;
+  }
+  // Windows (.ps1): one command, never chained (PowerShell 5.1 has no "&&").
+  // em-cli checks the skin first, so that fix wins when both apply.
+  if (diag.suggestions.includes("skin_missing")) {
+    return `node emulator-manager-cli.js modify --vm-name ${vm} --skin 1`;
+  }
+  const emulatorPath = diag.suggestions.find((s) =>
+    s.startsWith("emulator_path="),
+  );
+  if (!emulatorPath) return null;
+  // Keep the consents the failed launch was given.
+  return [
+    launchRetryCommand(vm, timeout),
+    ...tvV2ConsentFlags([], granted),
+    `--emulator-path "${emulatorPath.slice("emulator_path=".length)}"`,
+  ].join(" ");
 }
 
 /**
@@ -830,6 +869,7 @@ function buildEmulatorArgs({
   detail,
   count,
   timeoutSec,
+  retryTimeoutSec,
   emulatorPath,
   clearQuarantine,
   rebaseDisk,
@@ -901,6 +941,10 @@ function buildEmulatorArgs({
   if (timeoutSec) {
     winArgs.push(`-Timeout ${timeoutSec}`);
     unixArgs.push(`-t ${timeoutSec}`);
+  }
+  // Only the .ps1's launch diagnosis prints a relaunch --timeout.
+  if (retryTimeoutSec && retryTimeoutSec !== timeoutSec) {
+    winArgs.push(`-RetryTimeout ${retryTimeoutSec}`);
   }
   if (emulatorPath) {
     winArgs.push(`-EmulatorPath "${emulatorPath}"`);
@@ -2005,8 +2049,11 @@ function createFailureError(state, opts, error, command, startTime) {
       "emulator_boot_failed",
       `VM '${createdVm}' was created, but launching it failed. The VM exists — after fixing ` +
         `the host (see details), relaunch it instead of re-creating: ` +
-        `${launchRetryCommand(createdVm, state.launchTimeoutSec)}.`,
-      launchDiagnosisSuggestedFix(diag, createdVm),
+        `${launchRetryCommand(createdVm, state.launchTimeoutSec)}.` +
+        javaHints(diag, scriptOutput),
+      launchDiagnosisSuggestedFix(diag, createdVm, state.launchTimeoutSec, {
+        clearQuarantine: opts.clearQuarantine,
+      }),
       startTime,
       launchDiagnosisDetails(diag, scriptOutput),
     );
@@ -2387,7 +2434,21 @@ function selectLaunchVm(listOutput, profile, command, startTime, timeout) {
   const vmDetails = parseVmDetails(listOutput);
 
   if (vmNames.length === 0 && vmDetails.length === 0) {
-    return { error: noVmsError(command, startTime) };
+    // Without a VM_LIST= line the listing failed: that is not "no VMs".
+    if (!/^VM_LIST=/m.test(listOutput)) {
+      return {
+        error: formatError(
+          command,
+          "execution_error",
+          "Could not read the emulator VM list (em-cli printed no VM list). " +
+            "Pass --vm-name <name> to launch a specific VM without the lookup.",
+          `node emulator-manager-cli.js list-vm --detail`,
+          startTime,
+          rawOutputTail(listOutput),
+        ),
+      };
+    }
+    return { error: noVmsError(command, startTime), missing: true };
   }
   if (vmDetails.length === 0) {
     return {
@@ -2483,6 +2544,7 @@ function launchFailureError(
   command,
   startTime,
   granted = {},
+  waited = timeout,
 ) {
   const combined = scriptOutputOf(error);
 
@@ -2556,10 +2618,11 @@ function launchFailureError(
     return formatError(
       command,
       "emulator_boot_failed",
-      diag.phase === "connect_timeout"
-        ? `Emulator launch failed: the VM started but never connected to sdb within ${timeout}s. See details for the boot diagnosis.`
-        : `Emulator launch failed: em-cli reported a launch error. See details for the boot diagnosis.`,
-      launchDiagnosisSuggestedFix(diag, vmName),
+      (diag.phase === "connect_timeout"
+        ? `Emulator launch failed: the VM started but never connected to sdb within ${waited}s. See details for the boot diagnosis.`
+        : `Emulator launch failed: em-cli reported a launch error. See details for the boot diagnosis.`) +
+        javaHints(diag, combined),
+      launchDiagnosisSuggestedFix(diag, vmName, timeout, granted),
       startTime,
       launchDiagnosisDetails(diag, combined),
     );
@@ -2682,11 +2745,119 @@ function launchedResult(output, { vmName, timeout, command, startTime }) {
 }
 
 /**
- * Launch an existing Tizen emulator VM via em-cli.
+ * No VM exists at all: create '<profile>-vm' at the default size on the newest
+ * installed platform of the profile. Only creates: the caller launches it like
+ * any other VM, so the launch options, failures and result shape stay those of
+ * launch-emulator.
+ *
+ * @returns {Promise<{vmName?: string, notes?: string[], error?: object}>}
+ */
+async function createMissingVm(scriptPath, profile, command, startTime) {
+  const vmName = `${profile}-vm`;
+  // Each step starts its own em-cli JVM: stop between them once too little of
+  // the 540 s cap is left for the create and a boot.
+  const outOfTime = () =>
+    bootWaitLeft(startTime) < MIN_BOOT_WAIT_SEC
+      ? {
+          error: formatError(
+            command,
+            "execution_error",
+            `No emulator VM exists, and em-cli's VM and platform listings took too long to ` +
+              `leave time to create '${vmName}' and boot it. Nothing was created. Create one ` +
+              `with create-emulator, then launch it.`,
+            `node emulator-manager-cli.js create --vm-name ${vmName} --profile ${profile} --size ${DEFAULT_SIZE}`,
+            startTime,
+          ),
+        }
+      : null;
+
+  let platform;
+  const listNotes = [];
+  try {
+    platform = parsePlatformList(
+      runEmulatorScript(scriptPath, { action: "list-platform", profile }),
+    ).sort(comparePlatformVersions)[0];
+  } catch (error) {
+    // create resolves the platform itself, not necessarily the newest one.
+    listNotes.push(
+      `Could not list the installed platforms (${error.message}), so the create picked ` +
+        `the platform itself, which may not be the newest.`,
+    );
+  }
+
+  const late = outOfTime();
+  if (late) return late;
+  console.error(
+    `[tizen-emulator] No emulator VM exists — creating '${vmName}' (${DEFAULT_SIZE}${platform ? `, ${platform}` : ""})...`,
+  );
+  const created = await createEmulator(
+    { action: "create", vmName, profile, platform, size: DEFAULT_SIZE },
+    command,
+  );
+  if (created.status !== "success") {
+    return { error: withNotes(created, listNotes) };
+  }
+  // Only a cleaned-up create left no VM; any other status means it exists.
+  if (created.result.status === "create_failed_cleaned_up") {
+    return {
+      error: withNotes(
+        formatError(
+          command,
+          "execution_error",
+          `No emulator VM existed, and creating '${vmName}' failed ` +
+            `(${created.result.status}). Create one with create-emulator, then launch it.`,
+          `node emulator-manager-cli.js create --vm-name ${vmName} --profile ${profile} --size ${DEFAULT_SIZE}`,
+          startTime,
+        ),
+        [...listNotes, ...created.warnings],
+      ),
+    };
+  }
+  const made = created.result;
+  const madeOn = made.vm_detail?.platform || platform;
+  return {
+    vmName,
+    notes: [
+      `No emulator VM existed, so '${vmName}' was created ` +
+        (made.size_applied
+          ? `at ${DEFAULT_SIZE}`
+          : `at em-cli's default size (${DEFAULT_SIZE} could not be applied)`) +
+        (madeOn ? ` on ${madeOn}.` : "."),
+      ...listNotes,
+      ...created.warnings,
+    ],
+  };
+}
+
+/** Shortest sdb wait worth starting a boot for after a create. */
+const MIN_BOOT_WAIT_SEC = 60;
+
+/** Time the launch itself and the post-boot steps take on top of the sdb wait. */
+const LAUNCH_OVERHEAD_SEC = 30;
+
+/**
+ * Seconds of sdb wait still possible within the 540 s launch cap (Bash tool
+ * max is 600 s), after the launch overhead.
+ */
+function bootWaitLeft(startTime) {
+  return 540 - LAUNCH_OVERHEAD_SEC - Math.ceil((Date.now() - startTime) / 1000);
+}
+
+/** Put `notes` first in the envelope's warnings. */
+function withNotes(envelope, notes) {
+  if (notes.length > 0) {
+    envelope.warnings = [...notes, ...(envelope.warnings || [])];
+  }
+  return envelope;
+}
+
+/**
+ * Launch a Tizen emulator VM via em-cli.
  *
  * If no vmName is given, picks a VM from `em-cli list-vm --detail`: the
  * highest platform version among the VMs of the requested profile
- * (see selectVmForLaunch).
+ * (see selectVmForLaunch). When the profile is tizen or tv and no VM of it
+ * exists, one is created first (see createMissingVm), then launched.
  * After launching, waits for the emulator to connect via sdb.
  *
  * @param {object} opts - Options object
@@ -2702,12 +2873,20 @@ async function launchEmulator(
   command = "tizen-sdk launch-emulator",
 ) {
   let vmName = opts.vmName;
+  const createdNotes = [];
+  // Set when this call created the VM: its disk is new, nothing to lose.
+  let createdHere = false;
+  // A TV VM created here: its launch and this call's retry commands carry
+  // --rebase-disk, since the new disk holds no data.
+  let freshTv = false;
   // Only an absent value takes the default; 0 must reach the range check.
   const timeoutSec = isBlank(opts.timeoutSec) ? 300 : opts.timeoutSec;
   const startTime = Date.now();
 
   try {
     const timeout = parseInt(timeoutSec, 10);
+    // The sdb wait; shorter than `timeout` only after a create in this call.
+    let wait = timeout;
     const validationError = validateLaunchOptions(
       opts,
       { vmName, timeout, timeoutSec },
@@ -2721,19 +2900,65 @@ async function launchEmulator(
     }
 
     if (!vmName) {
+      const profile = opts.profile || "tizen";
       const selection = autoSelectLaunchVm(
         resolved.scriptPath,
-        opts.profile || "tizen",
+        profile,
         command,
         startTime,
         timeout,
       );
-      if (selection.error) return selection.error;
-      vmName = selection.vmName;
+      if (selection.missing && (profile === "tizen" || profile === "tv")) {
+        const made = await createMissingVm(
+          resolved.scriptPath,
+          profile,
+          command,
+          startTime,
+        );
+        if (made.error) return made.error;
+        vmName = made.vmName;
+        createdHere = true;
+        freshTv = profile === "tv";
+        createdNotes.push(...made.notes);
+        // The create ran inside this call: the sdb wait gets what is left of
+        // the 540 s cap, which keeps the whole run under the Bash tool's 600 s.
+        // Retry commands keep the timeout the caller asked for.
+        const left = bootWaitLeft(startTime);
+        if (left < Math.min(MIN_BOOT_WAIT_SEC, timeout)) {
+          return withNotes(
+            formatError(
+              command,
+              "execution_error",
+              `'${vmName}' was created, but too little of the time limit is left to wait for ` +
+                `its boot. Launch it now.`,
+              // The VM was never booted, so its empty disk needs no consent.
+              [
+                launchRetryCommand(vmName, timeout),
+                ...tvV2ConsentFlags([], {
+                  clearQuarantine: opts.clearQuarantine,
+                  rebaseDisk: freshTv,
+                }),
+              ].join(" "),
+              startTime,
+            ),
+            createdNotes,
+          );
+        }
+        if (left < wait) {
+          wait = left;
+          createdNotes.push(
+            `Creating the VM took part of the time limit, so the boot wait was shortened to ${wait}s.`,
+          );
+        }
+      } else if (selection.error) {
+        return selection.error;
+      } else {
+        vmName = selection.vmName;
+      }
     }
 
     console.error(
-      `[tizen-emulator] Launching VM: ${vmName}, wait up to ${timeout}s`,
+      `[tizen-emulator] Launching VM: ${vmName}, wait up to ${wait}s`,
     );
 
     let output;
@@ -2745,26 +2970,55 @@ async function launchEmulator(
         action: "launch",
         profile: "tizen",
         vmName,
-        timeoutSec: timeout,
+        timeoutSec: wait,
+        retryTimeoutSec: timeout,
         emulatorPath: opts.emulatorPath,
         clearQuarantine: opts.clearQuarantine,
-        rebaseDisk: opts.rebaseDisk,
+        // A TV VM on Apple Silicon boots with emulator-v2 on a rebased disk;
+        // the script asks consent for that only for a disk with data on it.
+        rebaseDisk: opts.rebaseDisk || freshTv,
       });
     } catch (error) {
-      return launchFailureError(error, vmName, timeout, command, startTime, {
-        clearQuarantine: opts.clearQuarantine,
-        rebaseDisk: opts.rebaseDisk,
-      });
+      return withNotes(
+        launchFailureError(
+          error,
+          vmName,
+          timeout,
+          command,
+          startTime,
+          {
+            clearQuarantine: opts.clearQuarantine,
+            rebaseDisk: opts.rebaseDisk || freshTv,
+          },
+          wait,
+        ),
+        createdNotes,
+      );
     }
 
-    return launchedResult(output, { vmName, timeout, command, startTime });
-  } catch (error) {
-    return formatError(
+    const launched = launchedResult(output, {
+      vmName,
+      timeout: wait,
       command,
-      "io_error",
-      `Failed to launch emulator: ${error.message}`,
-      null,
       startTime,
+    });
+    // A VM created in this call had nothing installed to lose.
+    if (createdHere && launched.warnings) {
+      launched.warnings = launched.warnings.filter(
+        (w) => w !== TV_V2_REBASED_WARNING,
+      );
+    }
+    return withNotes(launched, createdNotes);
+  } catch (error) {
+    return withNotes(
+      formatError(
+        command,
+        "io_error",
+        `Failed to launch emulator: ${error.message}`,
+        null,
+        startTime,
+      ),
+      createdNotes,
     );
   }
 }
