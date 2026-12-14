@@ -408,10 +408,11 @@ function Write-LaunchDiagnosis {
     }
     if ($out -match 'Cannot run program "([^"]+)"') {
         $missing = $Matches[1]
-        # em-cli may print either separator; v1 and v2 need not share a file name,
-        # so test for the installed emulator's bin directory, not the same file.
+        # em-cli may print either separator. The installed emulator's bin must
+        # hold the same launcher (emulator.cmd in both layouts), not just exist.
         $altBin = Split-Path ($missing -replace '[\\/]emulator-v2[\\/]', '\emulator\')
-        if ($missing -match '[\\/]emulator-v2[\\/]' -and (Test-Path $altBin -PathType Container)) {
+        $altLauncher = Join-Path $altBin (Split-Path $missing -Leaf)
+        if ($missing -match '[\\/]emulator-v2[\\/]' -and (Test-Path $altLauncher -PathType Leaf)) {
             Write-Diag "suggest" "emulator_path=$altBin"
             Write-Diag "fix" "This SDK has no emulator-v2 ($missing). Launch with the installed emulator: $cli launch --vm-name $Vm --emulator-path `"$altBin`""
         } else {
@@ -426,7 +427,7 @@ function Write-LaunchDiagnosis {
     $running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -match $vmArg })
     if ($running.Count -gt 0) {
-        Write-Diag "fix" "VM '$Vm' already has a running emulator process (PID $($running[0].ProcessId)) - wait for it to finish booting, or stop it, then relaunch"
+        Write-Diag "advice" "VM '$Vm' already has a running emulator process (PID $($running[0].ProcessId)) - wait for it to finish booting, or stop it, then relaunch"
         return
     }
 
@@ -444,21 +445,32 @@ function Write-LaunchDiagnosis {
     $backing = $tail | Select-String "Could not open backing file: Could not open '([^']+)'" | Select-Object -First 1
     if ($backing) {
         $base = $backing.Matches[0].Groups[1].Value
-        # Recreate with the VM's own platform and size, not the defaults. No
-        # "suggest" key: deleting erases the VM's data, so nothing may run it
-        # without the user agreeing first.
-        $create = "$cli create --vm-name $Vm"
+        # Recreate with the VM's own platform and size, and only on a platform
+        # this SDK has: a create that fails after the delete loses the VM for
+        # nothing. "advice", not "fix" or "suggest": the envelope lists fix lines
+        # as steps to run, and deleting erases the VM's data.
+        $platform = ""; $size = ""
         $detail = @(Parse-DetailBlocks -Raw (Invoke-EmCli "detail", "-n", $Vm 2>&1) -Prefix "VM_DETAIL" -Fields $VM_DETAIL_FIELDS)
         if ($detail.Count -gt 0) {
             $f = ($detail[0] -replace '^VM_DETAIL=', '') -split '\|'
-            if ($f[1]) {
-                $create += " --platform $($f[1])"
-                if ($f[1] -match '^tv') { $create += " --profile tv" }
-            }
-            if ($f[2] -and $f[2] -ne 'Not defined') { $create += " --template `"$($f[2])`"" }
-            elseif ($f[3]) { $create += " --size $($f[3])" }
+            $platform = $f[1]
+            $size = $f[3]
         }
-        Write-Diag "fix" "The VM's base image is gone ($base) - the VM was made by another SDK install. ASK THE USER FIRST: deleting erases the VM's data and installed apps. Then: $cli delete --vm-name $Vm, and $create"
+        $installed = @(Invoke-EmCli "list-platform" 2>&1 |
+            Where-Object { $_ -is [string] -and $_.Trim() -ne '' -and $_ -notmatch '^Error:' } |
+            ForEach-Object { ($_ -split '\s+')[0] })
+        $gone = "The VM's base image is gone ($base) - the VM was made by another SDK install. Deleting erases the VM's data and installed apps: ask the user first."
+        if ($platform -and $installed -notcontains $platform) {
+            Write-Diag "advice" "$gone Its platform $platform is not installed in this SDK - install it first (platform-install), or recreate the VM on an installed platform: $($installed -join ', ')"
+        } else {
+            $create = "$cli create --vm-name $Vm"
+            if ($platform) {
+                $create += " --platform $platform"
+                if ($platform -match '^tv') { $create += " --profile tv" }
+            }
+            if ($size) { $create += " --size $size" }
+            Write-Diag "advice" "$gone Once agreed: $cli delete --vm-name $Vm, then $create"
+        }
     }
     $tail | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 15 | ForEach-Object { Write-Diag "log" $_ }
 }

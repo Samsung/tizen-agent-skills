@@ -207,7 +207,15 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     ps1Source.indexOf("# CALLERS MUST WRAP THE RESULT IN @()"),
   );
   const keys = [...fn.matchAll(/Write-Diag "([a-z_]+)"/g)].map((m) => m[1]);
-  const known = ["phase", "vm", "suggest", "fix", "emulator_log", "log"];
+  const known = [
+    "phase",
+    "vm",
+    "suggest",
+    "fix",
+    "advice",
+    "emulator_log",
+    "log",
+  ];
   check("ps1 diagnosis: function located", keys.length > 0);
   check(
     "ps1 diagnosis: emits only keys parseLaunchDiagnostics reads",
@@ -224,9 +232,33 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
       !/\bemulator-manager (modify|launch|delete|create)\b/.test(fn),
   );
   check(
-    "ps1 diagnosis: the delete-and-recreate is never a suggested fix",
-    !/Write-Diag "suggest" "[^"]*(delete|create)/.test(fn) &&
-      fn.includes("ASK THE USER FIRST"),
+    "ps1 diagnosis: the delete-and-recreate is advice, never a fix or suggestion",
+    !/Write-Diag "(suggest|fix)" "[^"]*delete --vm-name/.test(fn) &&
+      /Write-Diag "advice" "[^"]*delete --vm-name/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: recreate is offered only on an installed platform",
+    /\$installed -notcontains \$platform/.test(fn),
+  );
+
+  const adv = parseLaunchDiagnostics(
+    "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|v\n" +
+      "LAUNCH_DIAG=fix|safe step\nLAUNCH_DIAG=advice|delete --vm-name v",
+  );
+  const advDetails = launchDiagnosisDetails(adv, "x");
+  const runIdx = advDetails.findIndex((l) => l.startsWith("HOST FIX REQUIRED"));
+  const askIdx = advDetails.findIndex((l) => l.startsWith("ASK THE USER"));
+  check(
+    "advice is listed under its own ask-the-user header, not the run-in-order guide",
+    runIdx >= 0 &&
+      askIdx > runIdx &&
+      advDetails[runIdx + 1] === "  safe step" &&
+      advDetails[askIdx + 1] === "  delete --vm-name v",
+    JSON.stringify(advDetails),
+  );
+  check(
+    "advice never becomes the suggested fix",
+    launchDiagnosisSuggestedFix(adv, "v") === null,
   );
 
   const skin = parseLaunchDiagnostics(
@@ -240,6 +272,15 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
   const v2 = parseLaunchDiagnostics(
     "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|my-new-vm\n" +
       "LAUNCH_DIAG=suggest|emulator_path=C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin",
+  );
+  const both = parseLaunchDiagnostics(
+    "LAUNCH_DIAG=vm|my-new-vm\nLAUNCH_DIAG=suggest|skin_missing\n" +
+      "LAUNCH_DIAG=suggest|emulator_path=C:\\e\\bin",
+  );
+  check(
+    "skin_missing + emulator_path → both steps, skin first",
+    launchDiagnosisSuggestedFix(both, null) ===
+      'node emulator-manager-cli.js modify --vm-name my-new-vm --skin 1 && node emulator-manager-cli.js launch --vm-name my-new-vm --emulator-path "C:\\e\\bin"',
   );
   check(
     "emulator_path → launch --emulator-path",
@@ -1003,10 +1044,17 @@ console.log("\n--- EMCLI mismatch gate claim sync (script vs docs/parser) ---");
 console.log("\n--- LAUNCH_DIAG key sync (script emits vs parser handles) ---");
 {
   const shSource = fs.readFileSync(SCRIPT_PATH, "utf8");
-  // [a-z_]+ deliberately skips the header's generic "LAUNCH_DIAG=<key>|" doc line.
-  const emitted = new Set(
-    [...shSource.matchAll(/LAUNCH_DIAG=([a-z_]+)\|/g)].map((m) => m[1]),
+  // The .ps1 twin (Write-LaunchDiagnosis) emits through Write-Diag "<key>";
+  // the parser serves both, so a key only Windows emits is not dead.
+  const ps1Source = fs.readFileSync(
+    path.join(path.dirname(SCRIPT_PATH), "tizen-emulator-manager.ps1"),
+    "utf8",
   );
+  // [a-z_]+ deliberately skips the header's generic "LAUNCH_DIAG=<key>|" doc line.
+  const emitted = new Set([
+    ...[...shSource.matchAll(/LAUNCH_DIAG=([a-z_]+)\|/g)].map((m) => m[1]),
+    ...[...ps1Source.matchAll(/Write-Diag "([a-z_]+)"/g)].map((m) => m[1]),
+  ]);
   const jsSource = fs.readFileSync(
     path.join(__dirname, "../core/emulator.js"),
     "utf8",

@@ -99,12 +99,14 @@ below use those release tags.
 
 - **Windows: a failed emulator launch says why.** em-cli reports every launch failure as
   `Error: Failed to start this VM.`, and on Windows the envelope stopped there. `launch` and
-  `create --launch` now add the cause and the fix: a missing skin (`modify --skin 1`, also the
-  envelope's `suggested_fix`), a missing `emulator-v2` program (launch with `--emulator-path`
-  pointing at the installed `emulator`), or a VM whose base image belonged to another SDK
-  install (delete it and recreate it with its own platform and size; the fix line says to ask
-  you first, because deleting erases the VM's data). The last 15 lines of the VM's
-  `emulator.log` from that launch are added too, unless that VM is already running.
+  `create --launch` now add the cause and the fix: a missing skin (`modify --skin 1`) or a
+  missing `emulator-v2` program (launch with `--emulator-path` pointing at the installed
+  `emulator`). Both fixes are also the envelope's `suggested_fix`, chained when both apply. A VM
+  whose base image belonged to another SDK install gets advice to delete it and recreate it with
+  its own platform and size, or to install that platform first when this SDK lacks it. The advice
+  comes under its own "ask the user" heading, never as a step to run, because deleting erases
+  the VM's data. The last 15 lines of the VM's `emulator.log` from that launch are added too,
+  unless that VM is already running.
 
 - **Script installs keep one plugin cache version.** `setup.sh` / `setup.ps1` (and the
   `setup-all` / `setup-remote` scripts that call them) now remove the other `X.Y.Z` folders under

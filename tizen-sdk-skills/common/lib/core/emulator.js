@@ -461,7 +461,7 @@ function rawOutputTail(output, { maxLines = 20, maxLineLength = 300 } = {}) {
  *   qt_display: boolean, display: string|null, display_socket_missing: boolean,
  *   xcb_packages: string|null, java_jna: boolean, wsl: boolean,
  *   emulator_log: string|null, log_tail: string[], suggestions: string[],
- *   fixes: string[]} | null}
+ *   fixes: string[], advice: string[]} | null}
  *   null when the output carries no LAUNCH_DIAG lines (old script, or the
  *   failure never reached the diagnosis stage).
  */
@@ -486,6 +486,7 @@ function parseLaunchDiagnostics(output) {
     log_tail: [],
     suggestions: [],
     fixes: [],
+    advice: [],
   };
   let seen = false;
   for (const line of String(output || "").split(/\r?\n/)) {
@@ -551,6 +552,9 @@ function parseLaunchDiagnostics(output) {
       case "fix":
         diag.fixes.push(value);
         break;
+      case "advice":
+        diag.advice.push(value);
+        break;
       default:
         break;
     }
@@ -577,6 +581,14 @@ function launchDiagnosisDetails(diag, combined) {
       ? [
           "HOST FIX REQUIRED — run these in order, then relaunch:",
           ...diag.fixes.map((f) => `  ${f}`),
+        ]
+      : []),
+    // Advice is never listed as steps to run: it can be destructive (deleting
+    // a VM) or need a judgement call, so the user decides.
+    ...(diag.advice.length > 0
+      ? [
+          "ASK THE USER before acting on these — not steps to run on your own:",
+          ...diag.advice.map((a) => `  ${a}`),
         ]
       : []),
     diag.java_jna &&
@@ -630,16 +642,21 @@ function launchDiagnosisSuggestedFix(diag, vmName) {
     return `node emulator-manager-cli.js modify --vm-name ${vm} --hw-virtualization yes`;
   }
   // Windows (.ps1) diagnoses. The base-image recreate is deliberately never a
-  // suggested fix: it deletes the VM, so it stays a fix line for the user.
+  // suggested fix: it deletes the VM, so it stays advice for the user. When
+  // both apply, the skin fix alone would only fail again on the next launch.
+  const steps = [];
   if (diag.suggestions.includes("skin_missing")) {
-    return `node emulator-manager-cli.js modify --vm-name ${vm} --skin 1`;
+    steps.push(`node emulator-manager-cli.js modify --vm-name ${vm} --skin 1`);
   }
   const emulatorPath = diag.suggestions.find((s) =>
     s.startsWith("emulator_path="),
   );
-  return emulatorPath
-    ? `node emulator-manager-cli.js launch --vm-name ${vm} --emulator-path "${emulatorPath.slice("emulator_path=".length)}"`
-    : null;
+  if (emulatorPath) {
+    steps.push(
+      `node emulator-manager-cli.js launch --vm-name ${vm} --emulator-path "${emulatorPath.slice("emulator_path=".length)}"`,
+    );
+  }
+  return steps.length > 0 ? steps.join(" && ") : null;
 }
 
 /**
