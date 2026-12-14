@@ -2874,9 +2874,11 @@ async function launchEmulator(
 ) {
   let vmName = opts.vmName;
   const createdNotes = [];
-  // Set when this call created the VM: its disk is new, nothing to lose. For a
-  // TV VM the retry commands of this call carry --rebase-disk as well.
+  // Set when this call created the VM: its disk is new, nothing to lose.
   let createdHere = false;
+  // A TV VM created here: its launch and this call's retry commands carry
+  // --rebase-disk, since the new disk holds no data.
+  let freshTv = false;
   // Only an absent value takes the default; 0 must reach the range check.
   const timeoutSec = isBlank(opts.timeoutSec) ? 300 : opts.timeoutSec;
   const startTime = Date.now();
@@ -2916,12 +2918,13 @@ async function launchEmulator(
         if (made.error) return made.error;
         vmName = made.vmName;
         createdHere = true;
+        freshTv = profile === "tv";
         createdNotes.push(...made.notes);
         // The create ran inside this call: the sdb wait gets what is left of
         // the 540 s cap, which keeps the whole run under the Bash tool's 600 s.
         // Retry commands keep the timeout the caller asked for.
         const left = bootWaitLeft(startTime);
-        if (left < MIN_BOOT_WAIT_SEC) {
+        if (left < Math.min(MIN_BOOT_WAIT_SEC, timeout)) {
           return withNotes(
             formatError(
               command,
@@ -2933,7 +2936,7 @@ async function launchEmulator(
                 launchRetryCommand(vmName, timeout),
                 ...tvV2ConsentFlags([], {
                   clearQuarantine: opts.clearQuarantine,
-                  rebaseDisk: profile === "tv",
+                  rebaseDisk: freshTv,
                 }),
               ].join(" "),
               startTime,
@@ -2973,7 +2976,7 @@ async function launchEmulator(
         clearQuarantine: opts.clearQuarantine,
         // A TV VM on Apple Silicon boots with emulator-v2 on a rebased disk;
         // the script asks consent for that only for a disk with data on it.
-        rebaseDisk: opts.rebaseDisk || createdHere,
+        rebaseDisk: opts.rebaseDisk || freshTv,
       });
     } catch (error) {
       return withNotes(
@@ -2985,9 +2988,7 @@ async function launchEmulator(
           startTime,
           {
             clearQuarantine: opts.clearQuarantine,
-            // A TV VM created in this call has no data for the rebase to lose.
-            rebaseDisk:
-              opts.rebaseDisk || (createdHere && opts.profile === "tv"),
+            rebaseDisk: opts.rebaseDisk || freshTv,
           },
           wait,
         ),

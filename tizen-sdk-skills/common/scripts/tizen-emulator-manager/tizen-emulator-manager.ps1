@@ -836,6 +836,14 @@ if ($Action -eq "list-vm") {
         exit 1
     }
     $vmNames = @(ConvertTo-VmNames $listRaw)
+    # em-cli reports some failures as an "Error:" line with exit 0: no names
+    # then means the list could not be read, not that no VM exists.
+    $listErrors = @($listRaw | ForEach-Object { "$_" } | Where-Object { $_ -match '^Error:' -and $_ -notmatch 'empty' })
+    if ($vmNames.Count -eq 0 -and $listErrors.Count -gt 0) {
+        Write-Err "em-cli list-vm reported an error - cannot tell whether any VMs exist."
+        $listErrors | ForEach-Object { [Console]::Error.WriteLine("  $_") }
+        exit 1
+    }
     if ($vmNames.Count -eq 0) {
         Write-Info "No emulator VMs found."
         Write-Host "VM_LIST="

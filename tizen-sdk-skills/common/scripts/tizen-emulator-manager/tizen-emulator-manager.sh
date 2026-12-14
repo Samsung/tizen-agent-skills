@@ -1691,6 +1691,14 @@ if [ "$ACTION" = "list-vm" ]; then
     exit 1
   fi
   VM_LIST=$(printf '%s\n' "$list_raw" | _vm_names_from_list || true)
+  # em-cli reports some failures as an "Error:" line with exit 0: no names
+  # then means the list could not be read, not that no VM exists.
+  list_errors=$(printf '%s\n' "$list_raw" | grep '^Error:' | grep -v -i 'empty' || true)
+  if [ -z "$VM_LIST" ] && [ -n "$list_errors" ]; then
+    log_error "em-cli list-vm reported an error — cannot tell whether any VMs exist."
+    printf '%s\n' "$list_errors" | sed 's/^/  /' >&2
+    exit 1
+  fi
   if [ -z "$VM_LIST" ]; then
     log_info "No emulator VMs found."
     echo "VM_LIST="

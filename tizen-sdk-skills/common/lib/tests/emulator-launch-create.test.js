@@ -122,8 +122,8 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   );
 
   check(
-    "the VM created in this call is launched with -B: its new disk needs no rebase consent",
-    / -B\b/.test(launchCall()),
+    "a tizen VM created in this call is launched without -B: only a TV disk is rebased",
+    !/ -B\b/.test(launchCall()),
     launchCall(),
   );
 
@@ -132,8 +132,9 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   calls.length = 0;
   r = await launchEmulator({ profile: "tv" });
   check(
-    "a TV VM created in this call gets no 'apps and data are gone' warning",
+    "a TV VM created in this call is launched with -B and gets no 'apps and data are gone' warning",
     r.status === "success" &&
+      / -B\b/.test(launchCall()) &&
       !r.warnings?.some((w) =>
         /apps and data installed before are gone/.test(w),
       ),
@@ -265,6 +266,14 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
         "node emulator-manager-cli.js launch --vm-name tizen-vm --timeout 540" &&
       /'tizen-vm' was created/.test(r.warnings?.[0] || ""),
     JSON.stringify(r).slice(0, 500),
+  );
+  createSeconds = 470;
+  calls.length = 0;
+  r = await launchEmulator({ timeoutSec: 30 });
+  check(
+    "a short --timeout that still fits after the create is launched, not refused",
+    r.status === "success" && / -t 30\b/.test(launchCall()),
+    launchCall() || JSON.stringify(r).slice(0, 400),
   );
   createSeconds = 100;
   launchFails = true;

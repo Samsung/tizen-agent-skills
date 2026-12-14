@@ -329,6 +329,15 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
       !fn.includes("-LeafBase"),
   );
   check(
+    "ps1 list-vm: an em-cli 'Error:' line with no VM names exits 1, not VM_LIST=",
+    /\$listErrors = @\(\$listRaw[^\n]*-match '\^Error:' -and \$_ -notmatch 'empty'/.test(
+      ps1Source,
+    ) &&
+      /if \(\$vmNames\.Count -eq 0 -and \$listErrors\.Count -gt 0\) \{[\s\S]{0,250}?exit 1/.test(
+        ps1Source,
+      ),
+  );
+  check(
     "ps1 diagnosis: an empty platform list gets its own advice",
     /\$installed\.Count -eq 0/.test(fn),
   );
