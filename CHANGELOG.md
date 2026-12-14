@@ -12,6 +12,34 @@ Each plugin also keeps its own `CHANGELOG.md` with its independent version histo
 
 ## [Unreleased]
 
+## [1.10.0] — 2026-12-14
+
+Repository-wide release that ships `tizen-sdk-skills` 1.13.0 and `tizen-action-skills` 1.0.0.
+The plugin moved by a minor version, so the release does too.
+
+### Changed
+
+- `tizen-sdk-skills` plugin advanced from 1.12.0 to 1.13.0. Highlights:
+  - `launch-emulator` without `--vm-name` (and the VS Code **Launch Emulator** command) creates
+    a 1080 VM on the newest installed platform and boots it when no VM exists at all.
+  - On Windows a failed emulator launch says why: the envelope reads this launch's part of
+    `emulator.log` and returns the cause and a fix (missing skin, missing emulator-v2, a VM
+    made by another SDK, a VM already booting).
+  - The Tizen AI Extension runs the `tizen-sdk` CLI from the Command Palette: **Run SDK
+    Command...** plus Build Project, Install App, List Devices, Launch Emulator, List
+    Templates, Create Project, Install SDK and Install TV SDK. Administrator steps an install
+    leaves open in a terminal, and a Command Palette guide describes each command.
+  - SDK install runs the packages' own install scripts, and on Ubuntu also installs the host
+    packages the SDK lists.
+  - Script installs keep one plugin cache version, and only one VS Code window installs at a
+    time.
+
+  See [tizen-sdk-skills/CHANGELOG.md](tizen-sdk-skills/CHANGELOG.md) for details. The release
+  assets stamped with the plugin version are therefore `tizen-sdk-v1.13.0.zip`,
+  `tizen-ai-extension-v1.13.0.vsix` and `tizen-sdk-skills-source-v1.13.0.zip`, plus
+  `tizen-action-skills-source-v1.0.0.zip` for the unchanged action plugin.
+- The marketplace catalog version follows `tizen-sdk-skills` and is now 1.13.0.
+
 ## [1.9.0] — 2026-12-07
 
 Repository-wide release that ships `tizen-sdk-skills` 1.12.0 and `tizen-action-skills` 1.0.0.

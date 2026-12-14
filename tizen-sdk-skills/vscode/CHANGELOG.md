@@ -6,6 +6,8 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 
 ## [Unreleased]
 
+## [1.13.0] — 2026-12-14
+
 ### Added
 
 - **Command Palette guide.** `docs/command-palette-guide.md` (and a Korean version) describes
