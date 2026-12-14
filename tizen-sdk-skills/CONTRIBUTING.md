@@ -40,7 +40,7 @@ contribution; roles, approval rules and decision-making are in
   `docs/governance`).
 - Open your pull request against **`dev`**.
 - Maintainers periodically open a `dev` → `main` PR. `main` is release-only;
-  `tizen-sdk-skills-v*` tags on `main` trigger the repository-root `release.yml`.
+  `tizen-agent-skills-v*` tags on `main` trigger the repository-root `release.yml`.
 - **CI (the repository-root `ci.yml`) runs only on pull requests to `main`** that
   touch `tizen-sdk-skills/**`, so run the local checks in section 6 before opening
   a PR to `dev`.
@@ -171,8 +171,10 @@ separate; see the repository-root `CONTRIBUTING.md`.
 2. Open the bump PR against `main` with the repository PR template, filling in
    every section, including the test tiers run under Testing. Merge it.
 3. Tag `tizen-agent-skills-vA.B.C` on `main`. The repository-root `release.yml`
-   builds `tizen-sdk-vX.Y.Z.zip` and `tizen-ai-extension-vX.Y.Z.vsix` and
-   attaches them to the GitHub Release — see [Releases](README.md#releases).
+   builds `tizen-sdk-vX.Y.Z.zip`, `tizen-ai-extension-vX.Y.Z.vsix` and the
+   source archives `tizen-sdk-skills-source-vX.Y.Z.zip` and
+   `tizen-action-skills-source-v<version>.zip`, and attaches them to the GitHub
+   Release — see [Releases](README.md#releases).
 4. Announce the release in an Issue titled `Release tizen-sdk-skills vX.Y.Z`
    linking the bump PR.
 

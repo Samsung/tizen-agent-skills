@@ -38,7 +38,7 @@
   `fix/sdb-stderr`, `docs/governance`).
 - PR은 **`dev`**를 대상으로 엽니다.
 - Maintainer가 주기적으로 `dev` → `main` PR을 엽니다. `main`은 릴리즈 전용이며,
-  `main`의 `tizen-sdk-skills-v*` 태그가 저장소 루트의 `release.yml`을 트리거합니다.
+  `main`의 `tizen-agent-skills-v*` 태그가 저장소 루트의 `release.yml`을 트리거합니다.
 - **CI(저장소 루트의 `ci.yml`)는 `tizen-sdk-skills/**`를 건드리는 `main` 대상 PR에서만
   실행됩니다.** 따라서 `dev` 대상 PR을 열기 전에 6장의 로컬 검사를 실행하세요.
 
@@ -144,8 +144,10 @@ TC 추가: [tests/README.md → Adding a New TC](tests/README.md#adding-a-new-tc
 2. 버전 범프 PR을 저장소 PR 템플릿으로 `main`에 열고, Testing에 실행한 테스트
    tier를 적는 것을 포함해 모든 섹션을 채웁니다. 그다음 머지합니다.
 3. `main`에 `tizen-agent-skills-vA.B.C` 태그를 만듭니다. 저장소 루트의
-   `release.yml`이 `tizen-sdk-vX.Y.Z.zip`과 `tizen-ai-extension-vX.Y.Z.vsix`를
-   빌드해 GitHub Release에 첨부합니다 — [릴리즈](README.ko.md#릴리즈)를
+   `release.yml`이 `tizen-sdk-vX.Y.Z.zip`, `tizen-ai-extension-vX.Y.Z.vsix`와
+   소스 아카이브 `tizen-sdk-skills-source-vX.Y.Z.zip`,
+   `tizen-action-skills-source-v<version>.zip`을 빌드해 GitHub Release에
+   첨부합니다 — [릴리즈](README.ko.md#릴리즈)를
    참고하세요.
 4. 버전 범프 PR을 링크한 `Release tizen-sdk-skills vX.Y.Z` 제목의 Issue로
    릴리즈를 공지합니다.
