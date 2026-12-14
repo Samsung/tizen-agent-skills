@@ -225,7 +225,7 @@ console.log("--- TV_V2 parsing ---");
     // time come first, then the granted consents as the sixth argument.
     const calls =
       body.match(
-        /launchFailureError\(\s*error,\s*vmName,\s*timeout,\s*command,\s*startTime,\s*\{[^}]*\}\s*,?\s*\)/g,
+        /launchFailureError\(\s*error,\s*vmName,\s*timeout,\s*command,\s*startTime,\s*\{[^}]*\}\s*,?\s*(?:wait,?\s*)?\)/g,
       ) || [];
     check(
       "launchEmulator passes timeout, startTime and both consents to every launchFailureError call",

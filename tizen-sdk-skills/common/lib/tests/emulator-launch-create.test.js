@@ -25,6 +25,8 @@ let createOut = "[OK] done";
 let listOk = true;
 // A create can be made to "take" createSeconds by moving Date.now forward.
 let createSeconds = 0;
+let listPlatformSeconds = 0;
+let launchErrorOut = "[ERROR] Failed to launch emulator VM";
 let clockShift = 0;
 const realNow = Date.now;
 Date.now = () => realNow() + clockShift;
@@ -46,6 +48,7 @@ Module._load = function mockPluginCache(request, parent, isMain) {
         }
         // The script lists only the profile's images.
         if (/-a list-platform/.test(unixArgs)) {
+          clockShift += listPlatformSeconds * 1000;
           return /-p tv/.test(unixArgs)
             ? "PLATFORM_LIST=tv-samsung-10.0-x86_64"
             : "PLATFORM_LIST=tizen-8.0-x86_64,tizen-10.0-x86_64";
@@ -63,7 +66,7 @@ Module._load = function mockPluginCache(request, parent, isMain) {
         if (/-a launch/.test(unixArgs)) {
           if (launchFails) {
             const error = new Error("Command failed");
-            error.stdout = "[ERROR] Failed to launch emulator VM";
+            error.stdout = launchErrorOut;
             throw error;
           }
           return "DEVICE_SERIAL=emulator-26101";
@@ -169,7 +172,34 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
       /'tizen-vm' was created/.test(r.warnings?.[0] || ""),
     JSON.stringify(r).slice(0, 500),
   );
+  createSeconds = 100;
+  launchFails = true;
+  launchErrorOut =
+    "LAUNCH_DIAG=phase|connect_timeout\nLAUNCH_DIAG=vm|tizen-vm\n[ERROR] no sdb";
+  calls.length = 0;
+  r = await launchEmulator({ timeoutSec: 540 });
+  check(
+    "a boot timeout after a shortened wait reports the time actually waited",
+    r.status === "failure" &&
+      /within 4[34]\ds/.test(r.errors?.[0]?.message || "") &&
+      !/within 540s/.test(r.errors?.[0]?.message || ""),
+    r.errors?.[0]?.message,
+  );
+  launchFails = false;
+  launchErrorOut = "[ERROR] Failed to launch emulator VM";
   createSeconds = 0;
+
+  listPlatformSeconds = 490;
+  calls.length = 0;
+  r = await launchEmulator({});
+  check(
+    "a slow platform listing stops before the create: nothing is created",
+    r.status === "failure" &&
+      !createCall() &&
+      /Nothing was created/.test(r.errors?.[0]?.message || ""),
+    JSON.stringify(r).slice(0, 300),
+  );
+  listPlatformSeconds = 0;
 
   listOk = false;
   calls.length = 0;

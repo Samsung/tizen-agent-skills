@@ -2035,7 +2035,9 @@ function createFailureError(state, opts, error, command, startTime) {
       `VM '${createdVm}' was created, but launching it failed. The VM exists — after fixing ` +
         `the host (see details), relaunch it instead of re-creating: ` +
         `${launchRetryCommand(createdVm, state.launchTimeoutSec)}.`,
-      launchDiagnosisSuggestedFix(diag, createdVm, state.launchTimeoutSec),
+      launchDiagnosisSuggestedFix(diag, createdVm, state.launchTimeoutSec, {
+        clearQuarantine: opts.clearQuarantine,
+      }),
       startTime,
       launchDiagnosisDetails(diag, scriptOutput),
     );
@@ -2516,6 +2518,7 @@ function launchFailureError(
   command,
   startTime,
   granted = {},
+  waited = timeout,
 ) {
   const combined = scriptOutputOf(error);
 
@@ -2590,7 +2593,7 @@ function launchFailureError(
       command,
       "emulator_boot_failed",
       diag.phase === "connect_timeout"
-        ? `Emulator launch failed: the VM started but never connected to sdb within ${timeout}s. See details for the boot diagnosis.`
+        ? `Emulator launch failed: the VM started but never connected to sdb within ${waited}s. See details for the boot diagnosis.`
         : `Emulator launch failed: em-cli reported a launch error. See details for the boot diagnosis.`,
       launchDiagnosisSuggestedFix(diag, vmName, timeout, granted),
       startTime,
@@ -2722,8 +2725,23 @@ function launchedResult(output, { vmName, timeout, command, startTime }) {
  *
  * @returns {Promise<{vmName?: string, notes?: string[], error?: object}>}
  */
-async function createMissingVm(scriptPath, profile, command) {
+async function createMissingVm(scriptPath, profile, command, startTime) {
   const vmName = `${profile}-vm`;
+  // Each step starts its own em-cli JVM: stop between them once too little of
+  // the 540 s cap is left for the create and a boot.
+  const outOfTime = () =>
+    secondsLeft(startTime) < MIN_BOOT_WAIT_SEC
+      ? {
+          error: formatError(
+            command,
+            "execution_error",
+            `No emulator VM exists, and em-cli was too slow to create '${vmName}' within the ` +
+              `time limit. Nothing was created. Create one with create-emulator, then launch it.`,
+            `node emulator-manager-cli.js create --vm-name ${vmName} --profile ${profile} --size ${DEFAULT_SIZE}`,
+            startTime,
+          ),
+        }
+      : null;
 
   let platform;
   try {
@@ -2734,6 +2752,8 @@ async function createMissingVm(scriptPath, profile, command) {
     // Listing failed — create resolves the platform itself.
   }
 
+  const late = outOfTime();
+  if (late) return late;
   console.error(
     `[tizen-emulator] No emulator VM exists — creating '${vmName}' (${DEFAULT_SIZE}${platform ? `, ${platform}` : ""})...`,
   );
@@ -2742,7 +2762,8 @@ async function createMissingVm(scriptPath, profile, command) {
     command,
   );
   if (created.status !== "success") return { error: created };
-  if (created.result.status !== "created") {
+  // Only a cleaned-up create left no VM; any other status means it exists.
+  if (created.result.status === "create_failed_cleaned_up") {
     return {
       error: formatError(
         command,
@@ -2772,6 +2793,11 @@ async function createMissingVm(scriptPath, profile, command) {
 
 /** Shortest sdb wait worth starting a boot for after a create. */
 const MIN_BOOT_WAIT_SEC = 60;
+
+/** Seconds left of the 540 s launch cap (Bash tool max is 600 s). */
+function secondsLeft(startTime) {
+  return 540 - Math.ceil((Date.now() - startTime) / 1000);
+}
 
 /** Put `notes` first in the envelope's warnings. */
 function withNotes(envelope, notes) {
@@ -2838,6 +2864,7 @@ async function launchEmulator(
           resolved.scriptPath,
           profile,
           command,
+          startTime,
         );
         if (made.error) return made.error;
         vmName = made.vmName;
@@ -2845,7 +2872,7 @@ async function launchEmulator(
         // The create ran inside this call: the sdb wait gets what is left of
         // the 540 s cap, which keeps the whole run under the Bash tool's 600 s.
         // Retry commands keep the timeout the caller asked for.
-        const left = 540 - Math.ceil((Date.now() - startTime) / 1000);
+        const left = secondsLeft(startTime);
         if (left < MIN_BOOT_WAIT_SEC) {
           return withNotes(
             formatError(
@@ -2892,10 +2919,18 @@ async function launchEmulator(
       });
     } catch (error) {
       return withNotes(
-        launchFailureError(error, vmName, timeout, command, startTime, {
-          clearQuarantine: opts.clearQuarantine,
-          rebaseDisk: opts.rebaseDisk,
-        }),
+        launchFailureError(
+          error,
+          vmName,
+          timeout,
+          command,
+          startTime,
+          {
+            clearQuarantine: opts.clearQuarantine,
+            rebaseDisk: opts.rebaseDisk,
+          },
+          wait,
+        ),
         createdNotes,
       );
     }

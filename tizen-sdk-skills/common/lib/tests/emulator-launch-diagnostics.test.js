@@ -257,13 +257,24 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
   check(
     "ps1 diagnosis: the start marker must come after the lines the log had before this launch",
     /for \(\$i = \$lines\.Count - 1; \$i -ge \$first; \$i--\)/.test(fn) &&
-      (ps1Source.match(/-LogLinesBefore \$logLinesBefore/g) || []).length ===
-        2 &&
+      (ps1Source.match(/-LogBefore \$logBefore/g) || []).length === 2 &&
       (
         ps1Source.match(
-          /\$logLinesBefore = Get-EmulatorLogLineCount \$VmName\s+\$launchStart = Get-Date/g,
+          /\$logBefore = Get-EmulatorLogMark \$VmName\s+\$launchStart = Get-Date/g,
         ) || []
       ).length === 2,
+  );
+  check(
+    "ps1 diagnosis: a log that got shorter or has another first line was rewritten: searched from line 0",
+    fn.includes(
+      "$appended = $lines.Count -ge $LogBefore.Lines -and ($LogBefore.Lines -eq 0 -or $lines[0] -eq $LogBefore.First)",
+    ) && fn.includes("$first = if ($appended) { $LogBefore.Lines } else { 0 }"),
+  );
+  check(
+    "ps1 diagnosis: em-cli's 'Error:' and 'empty' lines are not read as installed platforms",
+    /\$installed = @\(\$platformRaw \|\s+Where-Object \{[^}]*-notmatch '\^Error:'[^}]*-notmatch 'empty'/.test(
+      fn,
+    ),
   );
   check(
     "ps1 diagnosis: the recreate mentions RAM only when it passes --ram-size",
