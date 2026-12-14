@@ -108,7 +108,7 @@ export const DEVICE_SPECS: CommandSpec[] = [
   {
     name: "launch-emulator",
     description:
-      "Launch an existing Tizen emulator VM via em-cli. If no VM name is given, launches the first VM from the list. Waits for the emulator to connect via sdb (cold boot can take minutes).",
+      "Launch a Tizen emulator VM via em-cli. If no VM name is given, launches the tizen VM on the newest platform; with no VM at all, creates a tizen VM at 1080 first. Waits for the emulator to connect via sdb (cold boot can take minutes).",
     options: [
       {
         flags: "--vm-name <name>",

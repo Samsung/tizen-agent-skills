@@ -120,7 +120,9 @@ When `errors[0].suggested_fix.command` is the
 `node emulator-manager-cli.js modify --vm-name <vm> --hw-virtualization yes` runner
 command (the VM profile disabled CPU virtualization although the host KVM is fine),
 run that command ONCE via the same CLI lookup, then retry the launch ONCE. If the
-retry also fails, return ITS envelope. Missing-library or xcb findings need host
+retry also fails, return ITS envelope. A suggested_fix that is itself a `launch`
+command (`--emulator-path`, Windows without emulator-v2) IS the retry: run it ONCE
+and do not launch again after it. Missing-library or xcb findings need host
 packages installed (apt) — surface the details verbatim and stop; do not run apt
 yourself.
 

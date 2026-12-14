@@ -336,6 +336,15 @@ function javaJnaHint(output) {
 }
 
 /**
+ * The Java/JNA and blocked-em-cli hints for a launch diagnosis. The .ps1
+ * diagnosis has no java_jna line, so its em-cli output is checked here.
+ */
+function javaHints(diag, scriptOutput) {
+  if (diag.java_jna) return "";
+  return `${javaJnaHint(emcliOutputOf(scriptOutput))}${emcliExitHint(scriptOutput)}`;
+}
+
+/**
  * The part of a script's captured output that em-cli itself printed.
  *
  * report_emcli_failure / Report-EmCliFailure wrap the raw em-cli output in
@@ -2040,7 +2049,8 @@ function createFailureError(state, opts, error, command, startTime) {
       "emulator_boot_failed",
       `VM '${createdVm}' was created, but launching it failed. The VM exists — after fixing ` +
         `the host (see details), relaunch it instead of re-creating: ` +
-        `${launchRetryCommand(createdVm, state.launchTimeoutSec)}.`,
+        `${launchRetryCommand(createdVm, state.launchTimeoutSec)}.` +
+        javaHints(diag, scriptOutput),
       launchDiagnosisSuggestedFix(diag, createdVm, state.launchTimeoutSec, {
         clearQuarantine: opts.clearQuarantine,
       }),
@@ -2608,9 +2618,10 @@ function launchFailureError(
     return formatError(
       command,
       "emulator_boot_failed",
-      diag.phase === "connect_timeout"
+      (diag.phase === "connect_timeout"
         ? `Emulator launch failed: the VM started but never connected to sdb within ${waited}s. See details for the boot diagnosis.`
-        : `Emulator launch failed: em-cli reported a launch error. See details for the boot diagnosis.`,
+        : `Emulator launch failed: em-cli reported a launch error. See details for the boot diagnosis.`) +
+        javaHints(diag, combined),
       launchDiagnosisSuggestedFix(diag, vmName, timeout, granted),
       startTime,
       launchDiagnosisDetails(diag, combined),
@@ -2863,8 +2874,8 @@ async function launchEmulator(
 ) {
   let vmName = opts.vmName;
   const createdNotes = [];
-  // Set when this call created the VM: its disk is new, nothing to lose. It
-  // covers this launch only; retry commands never get --rebase-disk from it.
+  // Set when this call created the VM: its disk is new, nothing to lose. For a
+  // TV VM the retry commands of this call carry --rebase-disk as well.
   let createdHere = false;
   // Only an absent value takes the default; 0 must reach the range check.
   const timeoutSec = isBlank(opts.timeoutSec) ? 300 : opts.timeoutSec;
