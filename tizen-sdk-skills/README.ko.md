@@ -467,7 +467,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 
 ### 릴리즈
 
-`tizen-agent-skills` 저장소에 `tizen-sdk-skills-vX.Y.Z` 태그를 푸시하면
+`tizen-agent-skills-vA.B.C`(저장소 릴리즈 버전) 태그를 푸시하면
 [release.yml](../.github/workflows/release.yml)이 실행되어
 `tizen-sdk-vX.Y.Z.zip`(독립 실행형 tizen-sdk CLI `dist/`)과
 `tizen-ai-extension-vX.Y.Z.vsix`(VS Code 확장)를 GitHub Release에 첨부합니다.
