@@ -425,7 +425,7 @@ function Write-LaunchDiagnosis {
     }
     $cli = "node emulator-manager-cli.js"
     $retryFor = if ($RetryTimeout) { $RetryTimeout } else { $Timeout }
-    $retryTimeout = if ($retryFor -and $retryFor -ne 300) { " --timeout $retryFor" } else { "" }
+    $timeoutFlag = if ($retryFor -and $retryFor -ne 300) { " --timeout $retryFor" } else { "" }
     Write-Diag "phase" "launch_failed"
     Write-Diag "vm" $Vm
     $out = @($LaunchOut | ForEach-Object { "$_" }) -join "`n"
@@ -440,11 +440,12 @@ function Write-LaunchDiagnosis {
         $altBin = $null
         if ($missing -match '[\\/]emulator-v2[\\/]') {
             $altBin = Split-Path ($missing -replace '[\\/]emulator-v2[\\/]', '\emulator\')
-            if (-not (Test-Path (Join-Path $altBin (Split-Path $missing -Leaf)) -PathType Leaf)) { $altBin = $null }
+            # Java prints the command as given, often without .exe / .cmd.
+            if (-not (Get-ChildItem -Path $altBin -Filter "$([IO.Path]::GetFileNameWithoutExtension($missing)).*" -File -ErrorAction SilentlyContinue)) { $altBin = $null }
         }
         if ($altBin) {
             Write-Diag "suggest" "emulator_path=$altBin"
-            Write-Diag "fix" "This SDK has no emulator-v2 ($missing). Launch with the installed emulator: $cli launch --vm-name $Vm$retryTimeout --emulator-path `"$altBin`""
+            Write-Diag "fix" "This SDK has no emulator-v2 ($missing). Launch with the installed emulator: $cli launch --vm-name $Vm$timeoutFlag --emulator-path `"$altBin`""
         } else {
             Write-Diag "fix" "Emulator program not installed: $missing - reinstall the emulator package (download-emulator-package)"
         }

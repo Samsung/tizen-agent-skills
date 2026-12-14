@@ -234,7 +234,7 @@ console.log("--- TV_V2 parsing ---");
         calls.every(
           (c) =>
             /clearQuarantine: opts\.clearQuarantine/.test(c) &&
-            /rebaseDisk: opts\.rebaseDisk/.test(c),
+            /rebaseDisk:\s*opts\.rebaseDisk/.test(c),
         ),
       calls.join("\n---\n") || "launchEmulator not found",
     );

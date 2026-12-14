@@ -232,10 +232,10 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   calls.length = 0;
   r = await launchEmulator({ profile: "tv" });
   check(
-    "a just-created TV VM's consent retry asks for its own consent, never adds --rebase-disk",
+    "a just-created TV VM's consent retry carries --rebase-disk: its empty disk needs no second ask",
     r.status === "failure" &&
       /--clear-quarantine/.test(r.errors?.[0]?.suggested_fix?.command || "") &&
-      !/--rebase-disk/.test(r.errors?.[0]?.suggested_fix?.command || ""),
+      /--rebase-disk/.test(r.errors?.[0]?.suggested_fix?.command || ""),
     JSON.stringify(r.errors?.[0]).slice(0, 400),
   );
   launchFails = false;
@@ -245,11 +245,11 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   calls.length = 0;
   r = await launchEmulator({ profile: "tv", timeoutSec: 540 });
   check(
-    "too little time after creating a TV VM: the retry has no --rebase-disk",
+    "too little time after creating a TV VM: the retry carries --rebase-disk for the unbooted VM",
     r.status === "failure" &&
       !launchCall() &&
       r.errors?.[0]?.suggested_fix?.command ===
-        "node emulator-manager-cli.js launch --vm-name tv-vm --timeout 540",
+        "node emulator-manager-cli.js launch --vm-name tv-vm --timeout 540 --rebase-disk",
     JSON.stringify(r.errors?.[0]).slice(0, 400),
   );
   createSeconds = 0;

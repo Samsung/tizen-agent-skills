@@ -2917,11 +2917,12 @@ async function launchEmulator(
               "execution_error",
               `'${vmName}' was created, but too little of the time limit is left to wait for ` +
                 `its boot. Launch it now.`,
-              // No --rebase-disk: by the time this is run the VM may hold data.
+              // The VM was never booted, so its empty disk needs no consent.
               [
                 launchRetryCommand(vmName, timeout),
                 ...tvV2ConsentFlags([], {
                   clearQuarantine: opts.clearQuarantine,
+                  rebaseDisk: profile === "tv",
                 }),
               ].join(" "),
               startTime,
@@ -2973,7 +2974,9 @@ async function launchEmulator(
           startTime,
           {
             clearQuarantine: opts.clearQuarantine,
-            rebaseDisk: opts.rebaseDisk,
+            // A TV VM created in this call has no data for the rebase to lose.
+            rebaseDisk:
+              opts.rebaseDisk || (createdHere && opts.profile === "tv"),
           },
           wait,
         ),

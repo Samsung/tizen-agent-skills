@@ -293,7 +293,7 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
   );
   check(
     "ps1 diagnosis: the emulator-v2 fix line keeps a non-default --timeout",
-    fn.includes("$cli launch --vm-name $Vm$retryTimeout --emulator-path"),
+    fn.includes("$cli launch --vm-name $Vm$timeoutFlag --emulator-path"),
   );
   check(
     "ps1 diagnosis: em-cli lookups get a short cap unless the caller set one",
@@ -322,6 +322,11 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     fn.includes("if ($missing -match '[\\\\/]emulator-v2[\\\\/]') {") &&
       /\$altBin = \$null\r?\n/.test(fn) &&
       /emulator-v2\[\\\\\/\]'\) \{\r?\n\s+\$altBin = Split-Path/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: the installed emulator is found with or without .exe in em-cli's path",
+    fn.includes("[IO.Path]::GetFileNameWithoutExtension($missing)).*") &&
+      !fn.includes("-LeafBase"),
   );
   check(
     "ps1 diagnosis: an empty platform list gets its own advice",
