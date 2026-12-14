@@ -186,6 +186,67 @@ console.log("\n--- launchDiagnosisDetails / launchDiagnosisSuggestedFix ---");
     launchDiagnosisSuggestedFix(bareDiag, "x") === null,
   );
 }
+
+// ---------------------------------------------------------------------------
+// Windows launch diagnosis (Write-LaunchDiagnosis in the .ps1). No PowerShell
+// here, so the script side is checked at source level: it may emit only keys
+// parseLaunchDiagnostics reads, or its findings vanish without a failure.
+// ---------------------------------------------------------------------------
+console.log("\n--- Windows (.ps1) launch diagnosis ---");
+{
+  // SCRIPT_PATH is declared further down, after the pure-parser tests.
+  const ps1Source = fs.readFileSync(
+    path.join(
+      __dirname,
+      "../../scripts/tizen-emulator-manager/tizen-emulator-manager.ps1",
+    ),
+    "utf8",
+  );
+  const fn = ps1Source.slice(
+    ps1Source.indexOf("function Write-LaunchDiagnosis"),
+    ps1Source.indexOf("# CALLERS MUST WRAP THE RESULT IN @()"),
+  );
+  const keys = [...fn.matchAll(/Write-Diag "([a-z_]+)"/g)].map((m) => m[1]);
+  const known = ["phase", "vm", "suggest", "fix", "emulator_log", "log"];
+  check("ps1 diagnosis: function located", keys.length > 0);
+  check(
+    "ps1 diagnosis: emits only keys parseLaunchDiagnostics reads",
+    keys.every((k) => known.includes(k)),
+    keys.join(","),
+  );
+  check(
+    "ps1 diagnosis: launch and create --launch both call it",
+    (ps1Source.match(/Write-LaunchDiagnosis -Vm \$VmName/g) || []).length === 2,
+  );
+  check(
+    "ps1 diagnosis: fix commands name the runner",
+    fn.includes('$cli = "node emulator-manager-cli.js"') &&
+      !/\bemulator-manager (modify|launch|delete|create)\b/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: the delete-and-recreate is never a suggested fix",
+    !/Write-Diag "suggest" "[^"]*(delete|create)/.test(fn) &&
+      fn.includes("ASK THE USER FIRST"),
+  );
+
+  const skin = parseLaunchDiagnostics(
+    "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|my-new-vm\nLAUNCH_DIAG=suggest|skin_missing",
+  );
+  check(
+    "skin_missing → modify --skin 1",
+    launchDiagnosisSuggestedFix(skin, null) ===
+      "node emulator-manager-cli.js modify --vm-name my-new-vm --skin 1",
+  );
+  const v2 = parseLaunchDiagnostics(
+    "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|my-new-vm\n" +
+      "LAUNCH_DIAG=suggest|emulator_path=C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin",
+  );
+  check(
+    "emulator_path → launch --emulator-path",
+    launchDiagnosisSuggestedFix(v2, null) ===
+      'node emulator-manager-cli.js launch --vm-name my-new-vm --emulator-path "C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin"',
+  );
+}
 check(
   "no LAUNCH_DIAG lines → null (old script / early failure)",
   parseLaunchDiagnostics("Error: Failed to start this VM.\n") === null,

@@ -389,28 +389,45 @@ function Get-EmCliReason {
 # in the .sh. em-cli reports every cause as "Error: Failed to start this VM.";
 # the real reason is on the lines after it or in the VM's emulator.log. Emits
 # LAUNCH_DIAG=<key>|<value> lines that lib/core/emulator.js parseLaunchDiagnostics
-# turns into the error envelope. $Since skips an emulator.log left over from an
+# turns into the error envelope; a "suggest" key becomes its suggested_fix
+# (launchDiagnosisSuggestedFix). $Since skips an emulator.log left over from an
 # earlier run, so a launch that never started QEMU is not blamed on old output.
 function Write-LaunchDiagnosis {
     param([string]$Vm, [object]$LaunchOut, [datetime]$Since)
     function Write-Diag([string]$Key, [string]$Value) {
         Write-Host "LAUNCH_DIAG=$Key|$($Value -replace '\|', ' ')"
     }
+    $cli = "node emulator-manager-cli.js"
     Write-Diag "phase" "launch_failed"
     Write-Diag "vm" $Vm
     $out = @($LaunchOut | ForEach-Object { "$_" }) -join "`n"
 
     if ($out -match 'Skin does not exist') {
-        Write-Diag "fix" "The VM's skin no longer exists (VM made by another SDK install?): emulator-manager modify --vm-name $Vm --skin 1"
+        Write-Diag "suggest" "skin_missing"
+        Write-Diag "fix" "The VM's skin no longer exists (VM made by another SDK install?): $cli modify --vm-name $Vm --skin 1"
     }
     if ($out -match 'Cannot run program "([^"]+)"') {
         $missing = $Matches[1]
-        $alt = $missing -replace '\\emulator-v2\\', '\emulator\'
-        if ($alt -ne $missing -and (Test-Path $alt)) {
-            Write-Diag "fix" "This SDK has no emulator-v2 ($missing). Launch with the installed emulator: emulator-manager launch --vm-name $Vm --emulator-path `"$(Split-Path $alt)`""
+        # em-cli may print either separator; v1 and v2 need not share a file name,
+        # so test for the installed emulator's bin directory, not the same file.
+        $altBin = Split-Path ($missing -replace '[\\/]emulator-v2[\\/]', '\emulator\')
+        if ($missing -match '[\\/]emulator-v2[\\/]' -and (Test-Path $altBin -PathType Container)) {
+            Write-Diag "suggest" "emulator_path=$altBin"
+            Write-Diag "fix" "This SDK has no emulator-v2 ($missing). Launch with the installed emulator: $cli launch --vm-name $Vm --emulator-path `"$altBin`""
         } else {
             Write-Diag "fix" "Emulator program not installed: $missing - reinstall the emulator package (download-emulator-package)"
         }
+    }
+
+    # A VM that is already up (still booting, so sdb has no name for it yet)
+    # keeps writing emulator.log: its tail would be healthy boot output, not
+    # the cause of this failure.
+    $vmArg = "vm_name=$([regex]::Escape($Vm))(\s|`"|$)"
+    $running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match $vmArg })
+    if ($running.Count -gt 0) {
+        Write-Diag "fix" "VM '$Vm' already has a running emulator process (PID $($running[0].ProcessId)) - wait for it to finish booting, or stop it, then relaunch"
+        return
     }
 
     $dataPath = $null
@@ -427,7 +444,21 @@ function Write-LaunchDiagnosis {
     $backing = $tail | Select-String "Could not open backing file: Could not open '([^']+)'" | Select-Object -First 1
     if ($backing) {
         $base = $backing.Matches[0].Groups[1].Value
-        Write-Diag "fix" "The VM's base image is gone ($base) - the VM was made by another SDK install. Recreate it: emulator-manager delete --vm-name $Vm, then emulator-manager create --vm-name $Vm"
+        # Recreate with the VM's own platform and size, not the defaults. No
+        # "suggest" key: deleting erases the VM's data, so nothing may run it
+        # without the user agreeing first.
+        $create = "$cli create --vm-name $Vm"
+        $detail = @(Parse-DetailBlocks -Raw (Invoke-EmCli "detail", "-n", $Vm 2>&1) -Prefix "VM_DETAIL" -Fields $VM_DETAIL_FIELDS)
+        if ($detail.Count -gt 0) {
+            $f = ($detail[0] -replace '^VM_DETAIL=', '') -split '\|'
+            if ($f[1]) {
+                $create += " --platform $($f[1])"
+                if ($f[1] -match '^tv') { $create += " --profile tv" }
+            }
+            if ($f[2] -and $f[2] -ne 'Not defined') { $create += " --template `"$($f[2])`"" }
+            elseif ($f[3]) { $create += " --size $($f[3])" }
+        }
+        Write-Diag "fix" "The VM's base image is gone ($base) - the VM was made by another SDK install. ASK THE USER FIRST: deleting erases the VM's data and installed apps. Then: $cli delete --vm-name $Vm, and $create"
     }
     $tail | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 15 | ForEach-Object { Write-Diag "log" $_ }
 }

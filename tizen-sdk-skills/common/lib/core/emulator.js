@@ -625,8 +625,20 @@ function launchDiagnosisDetails(diag, combined) {
  * the first VM itself, so the caller's own vmName may be empty.
  */
 function launchDiagnosisSuggestedFix(diag, vmName) {
-  return diag.suggestions.includes("enable_hw_virtualization")
-    ? `node emulator-manager-cli.js modify --vm-name ${diag.vm || vmName || "<vm>"} --hw-virtualization yes`
+  const vm = diag.vm || vmName || "<vm>";
+  if (diag.suggestions.includes("enable_hw_virtualization")) {
+    return `node emulator-manager-cli.js modify --vm-name ${vm} --hw-virtualization yes`;
+  }
+  // Windows (.ps1) diagnoses. The base-image recreate is deliberately never a
+  // suggested fix: it deletes the VM, so it stays a fix line for the user.
+  if (diag.suggestions.includes("skin_missing")) {
+    return `node emulator-manager-cli.js modify --vm-name ${vm} --skin 1`;
+  }
+  const emulatorPath = diag.suggestions.find((s) =>
+    s.startsWith("emulator_path="),
+  );
+  return emulatorPath
+    ? `node emulator-manager-cli.js launch --vm-name ${vm} --emulator-path "${emulatorPath.slice("emulator_path=".length)}"`
     : null;
 }
 
