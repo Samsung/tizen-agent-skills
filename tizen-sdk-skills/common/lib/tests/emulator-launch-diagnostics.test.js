@@ -245,6 +245,14 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     !/Get-Content \$elog -Tail/.test(fn) && /Start emulator/.test(fn),
   );
   check(
+    "ps1 diagnosis: no base-image check without this run's start marker",
+    /\$runStart = -1/.test(fn) && /if \(\$runStart -ge 0\)/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: the recreate carries the VM's RAM when create accepts it",
+    /--ram-size \$ram/.test(fn) && /-contains \$ram/.test(fn),
+  );
+  check(
     "ps1 diagnosis: a running VM only counts if it predates this launch, and does not stop the search",
     /\$_\.CreationDate -lt \$Since/.test(fn) &&
       !/\$running\.Count -gt 0\) \{[^}]*return/.test(fn),

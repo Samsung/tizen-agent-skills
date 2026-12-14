@@ -447,13 +447,21 @@ function Write-LaunchDiagnosis {
     Write-Diag "emulator_log" $elog
     # Search this run's whole log, not a fixed tail: QEMU's shutdown output can
     # push the cause far from the end. A run starts at "Start emulator...".
+    # Without that marker this run cannot be told apart from older ones in an
+    # appended log, so the base-image check is skipped rather than risk
+    # advising a delete for a past failure; the tail is still shown.
     $lines = @(Get-Content $elog -ErrorAction SilentlyContinue)
-    $runStart = 0
+    $runStart = -1
     for ($i = $lines.Count - 1; $i -ge 0; $i--) {
         if ($lines[$i] -match 'Start emulator\.\.\.') { $runStart = $i; break }
     }
-    $run = @($lines | Select-Object -Skip $runStart)
-    $backing = $run | Select-String "Could not open backing file: Could not open '([^']+)'" | Select-Object -First 1
+    $backing = $null
+    if ($runStart -ge 0) {
+        $run = @($lines | Select-Object -Skip $runStart)
+        $backing = $run | Select-String "Could not open backing file: Could not open '([^']+)'" | Select-Object -First 1
+    } else {
+        $run = @($lines | Select-Object -Last 50)
+    }
     if ($backing) {
         $base = $backing.Matches[0].Groups[1].Value
         # Recreate with the VM's own platform and size, and only on a platform
@@ -462,7 +470,7 @@ function Write-LaunchDiagnosis {
         # as steps to run, and deleting erases the VM's data.
         # Each em-cli call is checked: a failed lookup must not turn into a wrong
         # "not installed" or into a create command missing its required --size.
-        $platform = ""; $size = ""
+        $platform = ""; $size = ""; $ram = ""
         $detailRaw = Invoke-EmCli "detail", "-n", $Vm 2>&1
         if ($LASTEXITCODE -eq 0 -and -not (Test-EmCliFailed $detailRaw)) {
             $detail = @(Parse-DetailBlocks -Raw $detailRaw -Prefix "VM_DETAIL" -Fields $VM_DETAIL_FIELDS)
@@ -470,6 +478,7 @@ function Write-LaunchDiagnosis {
                 $f = ($detail[0] -replace '^VM_DETAIL=', '') -split '\|'
                 $platform = $f[1]
                 $size = $f[3]
+                $ram = $f[4]
             }
         }
         # A detail that hit Invoke-EmCli's timeout (124) means em-cli is hung:
@@ -485,15 +494,18 @@ function Write-LaunchDiagnosis {
         }
         $gone = "The VM's base image is gone ($base) - the VM was made by another SDK install. Deleting erases the VM's data and installed apps: ask the user first."
         if (-not $platform -or -not $size -or -not $listed) {
-            Write-Diag "advice" "$gone Could not read the VM's platform and size, or this SDK's platforms, from em-cli - check them (emulator-manager-cli.js detail / list-platform) before deleting, so the VM can be recreated the same way."
+            Write-Diag "advice" "$gone Could not read the VM's platform and size, or this SDK's platforms, from em-cli - check them (emulator-manager-cli.js detail / list-platform) before deleting, so the VM can be recreated on the same platform and size."
         } elseif ($installed.Count -eq 0) {
             Write-Diag "advice" "$gone This SDK has no emulator platform installed - install $platform first (platform-install), then recreate the VM."
         } elseif ($installed -notcontains $platform) {
             Write-Diag "advice" "$gone Its platform $platform is not installed in this SDK - install it first (platform-install), or recreate the VM on an installed platform: $($installed -join ', ')"
         } else {
+            # RAM carries over when it is a value create accepts. Skin, CPU count,
+            # file sharing and hardware settings do not, and the advice says so.
             $create = "$cli create --vm-name $Vm --platform $platform --size $size"
             if ($platform -match '^tv') { $create += " --profile tv" }
-            Write-Diag "advice" "$gone Once agreed: $cli delete --vm-name $Vm, then $create"
+            if (@("512", "768", "1024") -contains $ram) { $create += " --ram-size $ram" }
+            Write-Diag "advice" "$gone Once agreed: $cli delete --vm-name $Vm, then $create - the new VM keeps the platform, size and RAM, but not the skin, file sharing or hardware settings."
         }
     }
     if ($running.Count -eq 0) {
