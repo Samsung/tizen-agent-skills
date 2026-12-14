@@ -39,6 +39,7 @@
 - PR은 **`dev`**를 대상으로 엽니다.
 - Maintainer가 주기적으로 `dev` → `main` PR을 엽니다. `main`은 릴리즈 전용이며,
   `main`의 `tizen-agent-skills-v*` 태그가 저장소 루트의 `release.yml`을 트리거합니다.
+  단, 릴리즈의 버전 범프 PR은 `main`에 바로 엽니다(9장).
 - **CI(저장소 루트의 `ci.yml`)는 `tizen-sdk-skills/**`를 건드리는 `main` 대상 PR에서만
   실행됩니다.** 따라서 `dev` 대상 PR을 열기 전에 6장의 로컬 검사를 실행하세요.
 

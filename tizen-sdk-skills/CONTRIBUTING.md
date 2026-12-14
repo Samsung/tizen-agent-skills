@@ -41,6 +41,8 @@ contribution; roles, approval rules and decision-making are in
 - Open your pull request against **`dev`**.
 - Maintainers periodically open a `dev` → `main` PR. `main` is release-only;
   `tizen-agent-skills-v*` tags on `main` trigger the repository-root `release.yml`.
+  The one exception is a release's version-bump PR, which goes to `main`
+  directly (section 9).
 - **CI (the repository-root `ci.yml`) runs only on pull requests to `main`** that
   touch `tizen-sdk-skills/**`, so run the local checks in section 6 before opening
   a PR to `dev`.

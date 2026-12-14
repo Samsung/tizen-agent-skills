@@ -223,8 +223,9 @@ quo stands.
 
 **Releases.** After the version-bump PR is merged into `main`, any one
 Maintainer may create the `tizen-agent-skills-vA.B.C` tag for the repository
-release version (the release workflow reacts only to this form). The release is announced in an Issue titled
-`Release tizen-sdk-skills vX.Y.Z` that links the version-bump PR.
+release version (the release workflow reacts only to this form). The release
+is announced in an Issue titled `Release tizen-sdk-skills vX.Y.Z` that links
+the version-bump PR.
 
 **Breaking changes** — renaming the plugin id, cache path, envelope fields or
 command names — are level-3 decisions and must add a row to the README
