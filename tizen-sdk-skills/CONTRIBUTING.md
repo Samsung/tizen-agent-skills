@@ -160,7 +160,9 @@ tree (`_repo-root/UPLOAD.md` applies them; CI verifies them with
    seven files: `package.json`, `tests/package.json`,
    `tizen-cli/package.json`, `tizen-cli/plugin.json`, `vscode/package.json`,
    `common/.claude-plugin/plugin.json`, `_repo-root/.claude-plugin/marketplace.json`
-   (and the copy at the `tizen-agent-skills` repository root).
+   (and the copy at the `tizen-agent-skills` repository root). Open the bump PR
+   with the repository PR template: fill in Project, Changes, Testing (with the
+   test tiers run) and Checklist.
 2. Merge `dev` into `main`.
 3. Tag `tizen-sdk-skills-vX.Y.Z` on `main` of the `tizen-agent-skills`
    repository. The repository-root `release.yml` builds `tizen-sdk-vX.Y.Z.zip` and

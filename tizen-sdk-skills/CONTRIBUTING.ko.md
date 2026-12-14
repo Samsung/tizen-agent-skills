@@ -133,7 +133,9 @@ TC 추가: [tests/README.md → Adding a New TC](tests/README.md#adding-a-new-tc
    파일에 있습니다: `package.json`, `tests/package.json`,
    `tizen-cli/package.json`, `tizen-cli/plugin.json`, `vscode/package.json`,
    `common/.claude-plugin/plugin.json`, `_repo-root/.claude-plugin/marketplace.json`
-   (그리고 `tizen-agent-skills` 저장소 루트의 사본).
+   (그리고 `tizen-agent-skills` 저장소 루트의 사본). 버전 범프 PR은 저장소의
+   PR 템플릿으로 열고 Project, Changes, Testing(실행한 테스트 tier 포함),
+   Checklist를 모두 채웁니다.
 2. `dev`를 `main`에 머지합니다.
 3. `tizen-agent-skills` 저장소의 `main`에 `tizen-sdk-skills-vX.Y.Z` 태그를 만듭니다.
    저장소 루트의 `release.yml`이 `tizen-sdk-vX.Y.Z.zip`과

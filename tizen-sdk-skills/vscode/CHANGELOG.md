@@ -38,6 +38,11 @@ The extension ships the skill and agent asset tree, so entries below cover both 
   channel. Installer commands such as `sdk-install` and `platform-install` run the installer
   themselves instead of handing it back as `suggested_fix`. The commands run only in a trusted workspace.
 
+- **(skills) Launch Emulator creates a VM when there is none.** **Tizen AI: Launch Emulator**
+  (and `launch-emulator` without `--vm-name`) used to stop with "No emulator VMs exist yet". It
+  now creates `tizen-vm` (`tv-vm` with `--profile tv`) at 1080 on the newest installed platform
+  and boots it. Only an SDK with no VM at all gets one. See the project CHANGELOG for details.
+
 ### Changed
 
 - **The install commands name what they manage.** **Install / Re-sync**, **Show Install
