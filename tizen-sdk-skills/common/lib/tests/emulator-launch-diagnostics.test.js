@@ -244,6 +244,11 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     !/Get-Content \$elog -Tail/.test(fn) && /Start emulator/.test(fn),
   );
   check(
+    "ps1 diagnosis: without this launch's marker, the log tail is only what this launch appended",
+    !/Select-Object -Last 50/.test(fn) &&
+      fn.includes("$run = @($lines | Select-Object -Skip $first)"),
+  );
+  check(
     "ps1 diagnosis: no base-image check without a start marker from this launch, or while the VM was already running",
     /\$runStart = -1/.test(fn) &&
       fn.includes("if ($runStart -ge 0 -and $running.Count -eq 0)") &&
@@ -356,6 +361,18 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     "emulator_path keeps a non-default --timeout",
     launchDiagnosisSuggestedFix(v2, null, 600) ===
       'node emulator-manager-cli.js launch --vm-name my-new-vm --timeout 600 --emulator-path "C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin"',
+  );
+  check(
+    "emulator_path keeps the consents the failed launch was given",
+    launchDiagnosisSuggestedFix(v2, null, 300, { clearQuarantine: true }) ===
+      'node emulator-manager-cli.js launch --vm-name my-new-vm --clear-quarantine --emulator-path "C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin"',
+  );
+  check(
+    "no VM name → no runnable suggested_fix (never a <vm> placeholder)",
+    launchDiagnosisSuggestedFix(
+      parseLaunchDiagnostics("LAUNCH_DIAG=suggest|emulator_path=C:\\e\\bin"),
+      null,
+    ) === null,
   );
   check(
     "emulator_path → launch --emulator-path",

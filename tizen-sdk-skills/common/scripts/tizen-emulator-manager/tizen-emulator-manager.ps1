@@ -482,7 +482,8 @@ function Write-LaunchDiagnosis {
         $run = @($lines | Select-Object -Skip $runStart)
         $backing = $run | Select-String "Could not open backing file: Could not open '([^']+)'" | Select-Object -First 1
     } else {
-        $run = @($lines | Select-Object -Last 50)
+        # No marker from this launch: only what it appended, never older runs.
+        $run = @($lines | Select-Object -Skip $first)
     }
     if ($backing) {
         $base = $backing.Matches[0].Groups[1].Value

@@ -635,8 +635,10 @@ function launchDiagnosisDetails(diag, combined) {
  * Prefers the script-resolved VM name: on a no-name launch the script picks
  * the first VM itself, so the caller's own vmName may be empty.
  */
-function launchDiagnosisSuggestedFix(diag, vmName, timeout) {
-  const vm = diag.vm || vmName || "<vm>";
+function launchDiagnosisSuggestedFix(diag, vmName, timeout, granted = {}) {
+  const vm = diag.vm || vmName;
+  // A command the caller may run as-is needs a real VM name.
+  if (!vm) return null;
   if (diag.suggestions.includes("enable_hw_virtualization")) {
     return `node emulator-manager-cli.js modify --vm-name ${vm} --hw-virtualization yes`;
   }
@@ -648,9 +650,13 @@ function launchDiagnosisSuggestedFix(diag, vmName, timeout) {
   const emulatorPath = diag.suggestions.find((s) =>
     s.startsWith("emulator_path="),
   );
-  return emulatorPath
-    ? `${launchRetryCommand(vm, timeout)} --emulator-path "${emulatorPath.slice("emulator_path=".length)}"`
-    : null;
+  if (!emulatorPath) return null;
+  // Keep the consents the failed launch was given.
+  return [
+    launchRetryCommand(vm, timeout),
+    ...tvV2ConsentFlags([], granted),
+    `--emulator-path "${emulatorPath.slice("emulator_path=".length)}"`,
+  ].join(" ");
 }
 
 /**
@@ -2414,7 +2420,6 @@ function selectLaunchVm(listOutput, profile, command, startTime, timeout) {
     return {
       error: noVmsError(command, startTime),
       missing: /^VM_LIST=/m.test(listOutput),
-      taken: [],
     };
   }
   if (vmDetails.length === 0) {
@@ -2446,8 +2451,6 @@ function selectLaunchVm(listOutput, profile, command, startTime, timeout) {
         `node emulator-manager-cli.js list-vm --detail`,
         startTime,
       ),
-      missing: true,
-      taken: [...vmNames, ...vmDetails.map((vm) => vm.name)],
     };
   }
 
@@ -2589,7 +2592,7 @@ function launchFailureError(
       diag.phase === "connect_timeout"
         ? `Emulator launch failed: the VM started but never connected to sdb within ${timeout}s. See details for the boot diagnosis.`
         : `Emulator launch failed: em-cli reported a launch error. See details for the boot diagnosis.`,
-      launchDiagnosisSuggestedFix(diag, vmName, timeout),
+      launchDiagnosisSuggestedFix(diag, vmName, timeout, granted),
       startTime,
       launchDiagnosisDetails(diag, combined),
     );
@@ -2712,18 +2715,15 @@ function launchedResult(output, { vmName, timeout, command, startTime }) {
 }
 
 /**
- * No VM of the profile exists: create '<profile>-vm' (or '-2', '-3', … when a
- * VM of another profile holds that name; VM folders are case-insensitive on
- * Windows and macOS) at the default size on the newest installed platform of
- * the profile. Only creates: the caller launches it like any other VM, so the
- * launch options, failures and result shape stay those of launch-emulator.
+ * No VM exists at all: create '<profile>-vm' at the default size on the newest
+ * installed platform of the profile. Only creates: the caller launches it like
+ * any other VM, so the launch options, failures and result shape stay those of
+ * launch-emulator.
  *
  * @returns {Promise<{vmName?: string, notes?: string[], error?: object}>}
  */
-async function createMissingVm(scriptPath, profile, taken, command) {
-  const used = taken.map((name) => name.toLowerCase());
-  let vmName = `${profile}-vm`;
-  for (let n = 2; used.includes(vmName); n++) vmName = `${profile}-vm-${n}`;
+async function createMissingVm(scriptPath, profile, command) {
+  const vmName = `${profile}-vm`;
 
   let platform;
   try {
@@ -2735,7 +2735,7 @@ async function createMissingVm(scriptPath, profile, taken, command) {
   }
 
   console.error(
-    `[tizen-emulator] No '${profile}' profile VM exists — creating '${vmName}' (${DEFAULT_SIZE}${platform ? `, ${platform}` : ""})...`,
+    `[tizen-emulator] No emulator VM exists — creating '${vmName}' (${DEFAULT_SIZE}${platform ? `, ${platform}` : ""})...`,
   );
   const created = await createEmulator(
     { action: "create", vmName, profile, platform, size: DEFAULT_SIZE },
@@ -2747,7 +2747,7 @@ async function createMissingVm(scriptPath, profile, taken, command) {
       error: formatError(
         command,
         "execution_error",
-        `No '${profile}' profile VM existed, and creating '${vmName}' failed ` +
+        `No emulator VM existed, and creating '${vmName}' failed ` +
           `(${created.result.status}). Create one with create-emulator, then launch it.`,
         `node emulator-manager-cli.js create --vm-name ${vmName} --profile ${profile} --size ${DEFAULT_SIZE}`,
         undefined,
@@ -2760,7 +2760,7 @@ async function createMissingVm(scriptPath, profile, taken, command) {
   return {
     vmName,
     notes: [
-      `No '${profile}' profile VM existed, so '${vmName}' was created ` +
+      `No emulator VM existed, so '${vmName}' was created ` +
         (made.size_applied
           ? `at ${DEFAULT_SIZE}`
           : `at em-cli's default size (${DEFAULT_SIZE} could not be applied)`) +
@@ -2769,6 +2769,9 @@ async function createMissingVm(scriptPath, profile, taken, command) {
     ],
   };
 }
+
+/** Shortest sdb wait worth starting a boot for after a create. */
+const MIN_BOOT_WAIT_SEC = 60;
 
 /** Put `notes` first in the envelope's warnings. */
 function withNotes(envelope, notes) {
@@ -2806,7 +2809,9 @@ async function launchEmulator(
   const startTime = Date.now();
 
   try {
-    let timeout = parseInt(timeoutSec, 10);
+    const timeout = parseInt(timeoutSec, 10);
+    // The sdb wait; shorter than `timeout` only after a create in this call.
+    let wait = timeout;
     const validationError = validateLaunchOptions(
       opts,
       { vmName, timeout, timeoutSec },
@@ -2832,7 +2837,6 @@ async function launchEmulator(
         const made = await createMissingVm(
           resolved.scriptPath,
           profile,
-          selection.taken,
           command,
         );
         if (made.error) return made.error;
@@ -2840,11 +2844,25 @@ async function launchEmulator(
         createdNotes.push(...made.notes);
         // The create ran inside this call: the sdb wait gets what is left of
         // the 540 s cap, which keeps the whole run under the Bash tool's 600 s.
+        // Retry commands keep the timeout the caller asked for.
         const left = 540 - Math.ceil((Date.now() - startTime) / 1000);
-        if (left < timeout) {
-          timeout = Math.max(1, left);
+        if (left < MIN_BOOT_WAIT_SEC) {
+          return withNotes(
+            formatError(
+              command,
+              "execution_error",
+              `'${vmName}' was created, but too little of the time limit is left to wait for ` +
+                `its boot. Launch it now.`,
+              launchRetryCommand(vmName, timeout),
+              startTime,
+            ),
+            createdNotes,
+          );
+        }
+        if (left < wait) {
+          wait = left;
           createdNotes.push(
-            `Creating the VM took part of the time limit, so the boot wait was shortened to ${timeout}s.`,
+            `Creating the VM took part of the time limit, so the boot wait was shortened to ${wait}s.`,
           );
         }
       } else if (selection.error) {
@@ -2855,7 +2873,7 @@ async function launchEmulator(
     }
 
     console.error(
-      `[tizen-emulator] Launching VM: ${vmName}, wait up to ${timeout}s`,
+      `[tizen-emulator] Launching VM: ${vmName}, wait up to ${wait}s`,
     );
 
     let output;
@@ -2867,7 +2885,7 @@ async function launchEmulator(
         action: "launch",
         profile: "tizen",
         vmName,
-        timeoutSec: timeout,
+        timeoutSec: wait,
         emulatorPath: opts.emulatorPath,
         clearQuarantine: opts.clearQuarantine,
         rebaseDisk: opts.rebaseDisk,
@@ -2883,7 +2901,7 @@ async function launchEmulator(
     }
 
     return withNotes(
-      launchedResult(output, { vmName, timeout, command, startTime }),
+      launchedResult(output, { vmName, timeout: wait, command, startTime }),
       createdNotes,
     );
   } catch (error) {

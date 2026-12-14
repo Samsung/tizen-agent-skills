@@ -96,9 +96,9 @@ Success (`exit 0`):
 
 `vm_name` is always set: when `--vm-name` is omitted it is the VM the runner auto-selected by profile.
 
-Failure (`exit 1`) is a failure/error envelope — e.g. `emulator_not_found` when no VM of a
-mobile/wearable/iot profile exists (→ tell the user to create one with `tizen-create-emulator`;
-a missing tizen/tv VM is created and launched by the runner itself), or `execution_error`
+Failure (`exit 1`) is a failure/error envelope — e.g. `emulator_not_found` when no VM of the
+profile exists while other VMs do (→ tell the user to create one with `tizen-create-emulator`;
+with no VM at all, the runner creates a tizen/tv one and launches it itself), or `execution_error`
 with a JNA hint when `em-cli` hit a Java dependency error. On a Java/JNA error the raw
 em-cli output is carried as `raw: ...` lines in `errors[0].details` — report those lines,
 then point the user at reinstalling the emulator package (`tizen-download-emulator-package`)
@@ -203,7 +203,7 @@ When the Bash tool is used on Windows, it runs through Git Bash/MSYS2. This caus
 - **Multi-step request** (e.g., "에뮬 켜고 앱 설치해줘", "launch emulator and install") → Continue to the next step the user requested.
 
 - If the Tizen SDK is not installed → send the user to `tizen-sdk-install` first.
-- If no tizen/tv VM exists, the runner creates `<profile>-vm` at 1080 on the newest installed platform, then launches it as usual (first warning names it). Other profiles, or another size or platform → `tizen-create-emulator`.
+- If no VM exists at all, the runner creates `<profile>-vm` (tizen/tv) at 1080 on the newest installed platform, then launches it as usual (first warning names it). A missing profile among existing VMs, other profiles, or another size or platform → `tizen-create-emulator`.
 - If the emulator fails to start (Java/JNA error: `com/sun/jna`, `NoClassDefFoundError`) → this is a host Java problem, not a VM problem: relay the `raw: ...` detail lines, have the user reinstall the emulator package (`tizen-download-emulator-package`) and verify the SDK's bundled JRE, then re-run this agent. (GUI hosts can alternatively launch once via Tizen Studio's Emulator Manager.)
 - If em-cli crashed with `NoSuchFieldError`/`NoSuchMethodError` (e.g. `isVirgl`) → emulator-manager core vs platform plugin VERSION MISMATCH: do NOT reinstall — run `tizen-update-package` (long-running download, background it), then retry the identical launch once. If it fails again, stop and report. The update overwrites `emulator-v2/bin` host-library workarounds.
 - Apple Silicon Mac + TV VM → the runner boots it with emulator-v2 itself (`result.launch_method: "emulator-v2"`). A `user_input_required` envelope whose `suggested_fix.command` adds `--rebase-disk` (wipes the VM's apps and data) or `--clear-quarantine` (removes macOS's download quarantine from the SDK's emulator-v2 folder) needs the USER's consent: return it to the caller unchanged and never add those flags yourself. Never hand-run `qemu-img`, `sed`, `xattr` or `nohup emulator-x86_64` over the VM folder.

@@ -16,14 +16,14 @@
 ### 추가
 
 - **Launch Emulator가 VM이 없으면 만들어서 켭니다.** 지금까지 `--vm-name` 없이
-  `launch-emulator`를 실행하면, `tizen` VM(`--profile tv`이면 `tv` VM)이 없을 때 "No emulator VMs
-  exist yet"으로 멈췄습니다. 이제는 설치된 플랫폼 중 가장 높은 버전으로 `tizen-vm`(TV는
-  `tv-vm`, 이름이 이미 있으면 `-2`, `-3`…)을 1080으로 만든 뒤, 다른 VM과 똑같이 켭니다. launch
-  옵션이 그대로 적용되고, 부팅에 실패하면 실패로 보고하며, 첫 번째 경고에 새 VM 이름을 알려
-  줍니다. VM 생성 시간도 540초 제한에 포함되므로, 생성이 오래 걸리면 부팅 대기 시간이
-  줄어듭니다. VS Code의
-  **Launch Emulator** 명령도 마찬가지입니다. 없는 `--vm-name`을 주면 여전히 오류이고, `mobile`,
-  `wearable`, `iot` profile은 만들지 않습니다.
+  `launch-emulator`를 실행하면, VM이 하나도 없을 때 "No emulator VMs exist yet"으로
+  멈췄습니다. 이제는 설치된 플랫폼 중 가장 높은 버전으로 `tizen-vm`(`--profile tv`이면
+  `tv-vm`)을 1080으로 만든 뒤, 다른 VM과 똑같이 켭니다. launch 옵션이 그대로 적용되고, 부팅에
+  실패하면 실패로 보고하며, 첫 번째 경고에 새 VM 이름을 알려 줍니다. VM 생성 시간도 540초
+  제한에 포함되므로, 생성이 오래 걸리면 부팅 대기 시간이 줄어듭니다. 남은 시간이 60초보다
+  짧으면 실행하지 않고, 다시 실행할 명령을 알려 줍니다. VS Code의 **Launch Emulator** 명령도
+  마찬가지입니다. VM이 하나도 없을 때만 만듭니다. 다른 VM은 있는데 해당 profile의 VM만 없을
+  때, 없는 `--vm-name`을 줬을 때, `mobile`, `wearable`, `iot` profile은 여전히 오류입니다.
 
 - **VS Code: 커맨드 팔레트 가이드.** `vscode/docs/command-palette-guide.ko.md`(영문:
   `command-palette-guide.md`)에서 Tizen AI 명령마다 묻는 항목, 옵션, 결과, 자주 겪는 문제를

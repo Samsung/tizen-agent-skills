@@ -157,6 +157,18 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
       r.warnings?.some((w) => /boot wait was shortened/.test(w)),
     `${launchCall()} | ${JSON.stringify(r.warnings)}`,
   );
+  createSeconds = 500;
+  calls.length = 0;
+  r = await launchEmulator({ timeoutSec: 540 });
+  check(
+    "a 500 s create leaves too little time: no launch, a retry that keeps --timeout 540",
+    r.status === "failure" &&
+      !launchCall() &&
+      r.errors?.[0]?.suggested_fix?.command ===
+        "node emulator-manager-cli.js launch --vm-name tizen-vm --timeout 540" &&
+      /'tizen-vm' was created/.test(r.warnings?.[0] || ""),
+    JSON.stringify(r).slice(0, 500),
+  );
   createSeconds = 0;
 
   listOk = false;
@@ -170,22 +182,40 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   listOk = true;
 
   vmList = [
-    "VM_LIST=Tizen-VM",
-    "VM_DETAIL=Tizen-VM|tv-samsung-10.0-x86_64|HD1080 TV|1920x1080|2048|x86_64|4|default|/skins",
+    "VM_LIST=my-tv",
+    "VM_DETAIL=my-tv|tv-samsung-10.0-x86_64|HD1080 TV|1920x1080|2048|x86_64|4|default|/skins",
   ].join("\n");
   calls.length = 0;
   r = await launchEmulator({});
   check(
-    "a TV VM named 'Tizen-VM' holds the name case-insensitively → 'tizen-vm-2'",
-    r.status === "success" && /-n "tizen-vm-2"/.test(createCall()),
-    createCall(),
+    "only a VM of another profile exists → the profile error, nothing created",
+    r.status === "failure" &&
+      r.errors?.[0]?.error_category === "emulator_not_found" &&
+      !createCall(),
+    JSON.stringify(r).slice(0, 300),
   );
 
+  vmList = [
+    "VM_LIST=my-vm",
+    "VM_DETAIL=my-vm|my-captured-image|HD1080|1920x1080|2048|x86_64|4|default|/skins",
+  ].join("\n");
+  calls.length = 0;
+  r = await launchEmulator({});
+  check(
+    "a VM on a user-captured image (no known profile) → no new VM is created",
+    r.status === "failure" && !createCall(),
+    JSON.stringify(r).slice(0, 300),
+  );
+
+  vmList = [
+    "VM_LIST=my-tv",
+    "VM_DETAIL=my-tv|tv-samsung-10.0-x86_64|HD1080 TV|1920x1080|2048|x86_64|4|default|/skins",
+  ].join("\n");
   calls.length = 0;
   await launchEmulator({ profile: "tv" });
   check(
     "a VM of the profile exists → launches it, creates nothing",
-    !createCall() && /-n "Tizen-VM"/.test(launchCall()),
+    !createCall() && /-n "my-tv"/.test(launchCall()),
     calls.join(" || "),
   );
 
