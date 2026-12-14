@@ -89,6 +89,13 @@
 
 ### 수정
 
+- **Windows: 에뮬레이터 실행이 실패하면 원인을 알려 줍니다.** em-cli는 어떤 실행 실패든
+  `Error: Failed to start this VM.` 한 줄로만 알리고, Windows에서는 결과도 거기서 끝났습니다. 이제
+  `launch`와 `create --launch`가 Linux 스크립트처럼 원인과 해결 방법을 덧붙입니다. 스킨이 없을 때는
+  `modify --skin 1`, `emulator-v2` 실행 파일이 없을 때는 설치된 `emulator`를 가리키는
+  `--emulator-path`로 실행, 다른 SDK 설치로 만든 VM이라 원본 이미지가 없을 때는 지우고 다시 만들기를
+  안내합니다. 그 실행에서 남은 VM의 `emulator.log` 마지막 15줄도 함께 보여 줍니다.
+
 - **스크립트 설치도 플러그인 캐시 버전을 하나만 남깁니다.** `setup.sh` / `setup.ps1`(이를 부르는
   `setup-all` / `setup-remote` 포함)이 새 버전을 복사한 뒤
   `~/.<host>/plugins/cache/tizen-platform/tizen-sdk-skills/` 아래의 다른 `X.Y.Z` 폴더를 지웁니다.

@@ -97,6 +97,14 @@ below use those release tags.
 
 ### Fixed
 
+- **Windows: a failed emulator launch says why.** em-cli reports every launch failure as
+  `Error: Failed to start this VM.`, and on Windows the envelope stopped there. `launch` and
+  `create --launch` now add the cause and the fix, as the Linux script already did: a missing
+  skin (`modify --skin 1`), a missing `emulator-v2` program (launch with `--emulator-path`
+  pointing at the installed `emulator`), or a VM whose base image belonged to another SDK
+  install (delete and recreate it). The last 15 lines of the VM's `emulator.log` from that
+  launch are added too.
+
 - **Script installs keep one plugin cache version.** `setup.sh` / `setup.ps1` (and the
   `setup-all` / `setup-remote` scripts that call them) now remove the other `X.Y.Z` folders under
   `~/.<host>/plugins/cache/tizen-platform/tizen-sdk-skills/` once the new version is copied, as the
