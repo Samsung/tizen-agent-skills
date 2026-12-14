@@ -642,21 +642,19 @@ function launchDiagnosisSuggestedFix(diag, vmName) {
     return `node emulator-manager-cli.js modify --vm-name ${vm} --hw-virtualization yes`;
   }
   // Windows (.ps1) diagnoses. The base-image recreate is deliberately never a
-  // suggested fix: it deletes the VM, so it stays advice for the user. When
-  // both apply, the skin fix alone would only fail again on the next launch.
-  const steps = [];
+  // suggested fix: it deletes the VM, so it stays advice for the user. One
+  // command only, never chained: Windows PowerShell 5.1 has no "&&". When both
+  // apply, the skin fix comes first (em-cli checks the skin before it starts
+  // the emulator); the --emulator-path launch stays in the fix lines.
   if (diag.suggestions.includes("skin_missing")) {
-    steps.push(`node emulator-manager-cli.js modify --vm-name ${vm} --skin 1`);
+    return `node emulator-manager-cli.js modify --vm-name ${vm} --skin 1`;
   }
   const emulatorPath = diag.suggestions.find((s) =>
     s.startsWith("emulator_path="),
   );
-  if (emulatorPath) {
-    steps.push(
-      `node emulator-manager-cli.js launch --vm-name ${vm} --emulator-path "${emulatorPath.slice("emulator_path=".length)}"`,
-    );
-  }
-  return steps.length > 0 ? steps.join(" && ") : null;
+  return emulatorPath
+    ? `node emulator-manager-cli.js launch --vm-name ${vm} --emulator-path "${emulatorPath.slice("emulator_path=".length)}"`
+    : null;
 }
 
 /**

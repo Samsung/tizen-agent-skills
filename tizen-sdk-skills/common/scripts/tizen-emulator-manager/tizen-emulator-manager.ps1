@@ -424,15 +424,15 @@ function Write-LaunchDiagnosis {
         }
     }
 
-    # A VM that is already up (still booting, so sdb has no name for it yet)
-    # keeps writing emulator.log: its tail would be healthy boot output, not
-    # the cause of this failure.
+    # A VM that was already up before this launch (still booting, so sdb has no
+    # name for it yet) keeps writing emulator.log: its tail would be healthy
+    # boot output, so it is not shown. A process this failed launch started is
+    # newer than $Since and does not count. The cause is still searched for.
     $vmArg = "vm_name=$([regex]::Escape($Vm))(\s|`"|$)"
     $running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -match $vmArg })
+        Where-Object { $_.CommandLine -match $vmArg -and $_.CreationDate -lt $Since })
     if ($running.Count -gt 0) {
-        Write-Diag "advice" "VM '$Vm' already has a running emulator process (PID $($running[0].ProcessId)) - wait for it to finish booting, or stop it, then relaunch"
-        return
+        Write-Diag "advice" "VM '$Vm' already had a running emulator process (PID $($running[0].ProcessId)) before this launch - wait for it to finish booting, or stop it, then relaunch"
     }
 
     $dataPath = $null
@@ -445,8 +445,15 @@ function Write-LaunchDiagnosis {
     if (-not (Test-Path $elog) -or (Get-Item $elog).LastWriteTime -lt $Since) { return }
 
     Write-Diag "emulator_log" $elog
-    $tail = @(Get-Content $elog -Tail 50 -ErrorAction SilentlyContinue)
-    $backing = $tail | Select-String "Could not open backing file: Could not open '([^']+)'" | Select-Object -First 1
+    # Search this run's whole log, not a fixed tail: QEMU's shutdown output can
+    # push the cause far from the end. A run starts at "Start emulator...".
+    $lines = @(Get-Content $elog -ErrorAction SilentlyContinue)
+    $runStart = 0
+    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+        if ($lines[$i] -match 'Start emulator\.\.\.') { $runStart = $i; break }
+    }
+    $run = @($lines | Select-Object -Skip $runStart)
+    $backing = $run | Select-String "Could not open backing file: Could not open '([^']+)'" | Select-Object -First 1
     if ($backing) {
         $base = $backing.Matches[0].Groups[1].Value
         # Recreate with the VM's own platform and size, and only on a platform
@@ -465,14 +472,22 @@ function Write-LaunchDiagnosis {
                 $size = $f[3]
             }
         }
-        $platformRaw = Invoke-EmCli "list-platform" 2>&1
-        $listed = $LASTEXITCODE -eq 0 -and -not (Test-EmCliFailed $platformRaw)
-        $installed = @($platformRaw |
-            Where-Object { $_ -is [string] -and $_.Trim() -ne '' } |
-            ForEach-Object { ($_ -split '\s+')[0] })
+        # A detail that hit Invoke-EmCli's timeout (124) means em-cli is hung:
+        # skip list-platform rather than wait out a second timeout.
+        $listed = $false
+        $installed = @()
+        if ($LASTEXITCODE -ne 124) {
+            $platformRaw = Invoke-EmCli "list-platform" 2>&1
+            $listed = $LASTEXITCODE -eq 0 -and -not (Test-EmCliFailed $platformRaw)
+            $installed = @($platformRaw |
+                Where-Object { $_ -is [string] -and $_.Trim() -ne '' } |
+                ForEach-Object { ($_ -split '\s+')[0] })
+        }
         $gone = "The VM's base image is gone ($base) - the VM was made by another SDK install. Deleting erases the VM's data and installed apps: ask the user first."
         if (-not $platform -or -not $size -or -not $listed) {
             Write-Diag "advice" "$gone Could not read the VM's platform and size, or this SDK's platforms, from em-cli - check them (emulator-manager-cli.js detail / list-platform) before deleting, so the VM can be recreated the same way."
+        } elseif ($installed.Count -eq 0) {
+            Write-Diag "advice" "$gone This SDK has no emulator platform installed - install $platform first (platform-install), then recreate the VM."
         } elseif ($installed -notcontains $platform) {
             Write-Diag "advice" "$gone Its platform $platform is not installed in this SDK - install it first (platform-install), or recreate the VM on an installed platform: $($installed -join ', ')"
         } else {
@@ -481,7 +496,9 @@ function Write-LaunchDiagnosis {
             Write-Diag "advice" "$gone Once agreed: $cli delete --vm-name $Vm, then $create"
         }
     }
-    $tail | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 15 | ForEach-Object { Write-Diag "log" $_ }
+    if ($running.Count -eq 0) {
+        $run | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 15 | ForEach-Object { Write-Diag "log" $_ }
+    }
 }
 
 # CALLERS MUST WRAP THE RESULT IN @(): a function's output goes through the

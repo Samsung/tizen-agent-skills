@@ -241,6 +241,23 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     /\$installed -notcontains \$platform/.test(fn),
   );
   check(
+    "ps1 diagnosis: searches this run's whole log, not a fixed tail",
+    !/Get-Content \$elog -Tail/.test(fn) && /Start emulator/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: a running VM only counts if it predates this launch, and does not stop the search",
+    /\$_\.CreationDate -lt \$Since/.test(fn) &&
+      !/\$running\.Count -gt 0\) \{[^}]*return/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: a hung detail (124) skips list-platform",
+    /if \(\$LASTEXITCODE -ne 124\)/.test(fn),
+  );
+  check(
+    "ps1 diagnosis: an empty platform list gets its own advice",
+    /\$installed\.Count -eq 0/.test(fn),
+  );
+  check(
     "ps1 diagnosis: no recreate command when em-cli lookups failed or size is unknown",
     /if \(-not \$platform -or -not \$size -or -not \$listed\)/.test(fn) &&
       /\$listed = \$LASTEXITCODE -eq 0/.test(fn),
@@ -283,9 +300,9 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
       "LAUNCH_DIAG=suggest|emulator_path=C:\\e\\bin",
   );
   check(
-    "skin_missing + emulator_path → both steps, skin first",
+    "skin_missing + emulator_path → the skin fix alone, never a chained command",
     launchDiagnosisSuggestedFix(both, null) ===
-      'node emulator-manager-cli.js modify --vm-name my-new-vm --skin 1 && node emulator-manager-cli.js launch --vm-name my-new-vm --emulator-path "C:\\e\\bin"',
+      "node emulator-manager-cli.js modify --vm-name my-new-vm --skin 1",
   );
   check(
     "emulator_path → launch --emulator-path",
