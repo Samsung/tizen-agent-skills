@@ -3,7 +3,7 @@
 [English](GOVERNANCE.md) | 한국어
 
 `tizen-sdk-skills` 프로젝트가 어떻게 조직되고, 누가 무엇을 결정하며, 변경이
-어떻게 리뷰되는지를 정의합니다. 최종 개정: 2026-09-09.
+어떻게 리뷰되는지를 정의합니다. 최종 개정: 2026-12-14.
 
 ## 1. 프로젝트
 
@@ -113,7 +113,7 @@ Reviewer는 자신의 모듈에 대한 PR을 2.2.2의 기한 내에 리뷰하고
 **Maintainer** — 모든 모듈의 코드 오너이며 운영 주체(1.1.1)의 구성원인 Reviewer.
 Maintainer는 추가로 다음을 합니다.
 
-- `dev`를 `main`에 머지하고 `tizen-sdk-skills-v*` 릴리즈 태그 생성
+- 버전 범프 PR을 `main`에 머지하고 `tizen-agent-skills-v*` 릴리즈 태그 생성
 - `.github/CODEOWNERS`, `GOVERNANCE*.md`, 저장소 설정 편집
 - Reviewer·Maintainer 역할의 부여와 해임
 - 모듈 간 결정과 운영 수준 결정의 최종 판단(2.1.3)
@@ -201,9 +201,9 @@ Maintainer에게 리뷰를 요청할 수 있으며, 침묵한 오너의 승인�
 라이선스, 공개 관련 결정은 만장일치가 필요하며, 이루어지지 않으면 현상을
 유지합니다.
 
-**릴리즈.** `dev`가 `main`에 머지된 뒤 Maintainer 중 한 명이
-`tizen-sdk-skills-vX.Y.Z` 태그를 만들 수 있습니다(릴리즈 워크플로는 프로젝트
-접두어가 붙은 이 형식에만 반응합니다). 릴리즈는 버전 범프 PR을 링크한
+**릴리즈.** 버전 범프 PR이 `main`에 머지된 뒤 Maintainer 중 한 명이 저장소
+릴리즈 버전의 `tizen-agent-skills-vA.B.C` 태그를 만들 수 있습니다(릴리즈
+워크플로는 이 형식에만 반응합니다). 릴리즈는 버전 범프 PR을 링크한
 `Release tizen-sdk-skills vX.Y.Z` 제목의 Issue로 공지합니다.
 
 **호환성을 깨는 변경** — 플러그인 id, 캐시 경로, Envelope 필드, 명령 이름의
