@@ -319,9 +319,9 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
   );
   check(
     "ps1 diagnosis: the emulator-v2 fallback paths are built only for an emulator-v2 path",
-    fn.includes(
-      "if ($missing -match '[\\\\/]emulator-v2[\\\\/]') {\n            $altBin = Split-Path",
-    ) && fn.includes("$altBin = $null\n"),
+    fn.includes("if ($missing -match '[\\\\/]emulator-v2[\\\\/]') {") &&
+      /\$altBin = \$null\r?\n/.test(fn) &&
+      /emulator-v2\[\\\\\/\]'\) \{\r?\n\s+\$altBin = Split-Path/.test(fn),
   );
   check(
     "ps1 diagnosis: an empty platform list gets its own advice",
