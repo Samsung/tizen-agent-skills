@@ -26,6 +26,7 @@ let listOk = true;
 // A create can be made to "take" createSeconds by moving Date.now forward.
 let createSeconds = 0;
 let listPlatformSeconds = 0;
+let listPlatformFails = false;
 let launchErrorOut = "[ERROR] Failed to launch emulator VM";
 let clockShift = 0;
 const realNow = Date.now;
@@ -49,6 +50,7 @@ Module._load = function mockPluginCache(request, parent, isMain) {
         // The script lists only the profile's images.
         if (/-a list-platform/.test(unixArgs)) {
           clockShift += listPlatformSeconds * 1000;
+          if (listPlatformFails) throw new Error("list-platform failed");
           return /-p tv/.test(unixArgs)
             ? "PLATFORM_LIST=tv-samsung-10.0-x86_64"
             : "PLATFORM_LIST=tizen-8.0-x86_64,tizen-10.0-x86_64";
@@ -116,6 +118,23 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
     JSON.stringify(r).slice(0, 400),
   );
 
+  check(
+    "the VM created in this call is launched with -B: its new disk needs no rebase consent",
+    / -B\b/.test(launchCall()),
+    launchCall(),
+  );
+
+  listPlatformFails = true;
+  calls.length = 0;
+  r = await launchEmulator({});
+  check(
+    "a failed platform listing is said in the warnings (the platform may not be the newest)",
+    r.status === "success" &&
+      r.warnings?.some((w) => /Could not list the installed platforms/.test(w)),
+    JSON.stringify(r.warnings),
+  );
+  listPlatformFails = false;
+
   launchFails = true;
   calls.length = 0;
   r = await launchEmulator({});
@@ -130,8 +149,8 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   calls.length = 0;
   r = await launchEmulator({});
   check(
-    "a create that left no VM → failure, no launch",
-    r.status === "failure" && !launchCall(),
+    "a create that left no VM → failure, no launch, no warnings misfiled as details",
+    r.status === "failure" && !launchCall() && !r.errors?.[0]?.details?.length,
     JSON.stringify(r).slice(0, 400),
   );
   createOut = "[OK] done";
@@ -193,9 +212,10 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   calls.length = 0;
   r = await launchEmulator({});
   check(
-    "a slow platform listing stops before the create: nothing is created",
+    "a slow platform listing stops before the create: nothing is created, and the listing is named",
     r.status === "failure" &&
       !createCall() &&
+      /listings took too long/.test(r.errors?.[0]?.message || "") &&
       /Nothing was created/.test(r.errors?.[0]?.message || ""),
     JSON.stringify(r).slice(0, 300),
   );
@@ -205,8 +225,11 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   calls.length = 0;
   r = await launchEmulator({});
   check(
-    "a VM listing with no VM_LIST= line is not 'no VMs': nothing is created",
-    r.status === "failure" && !createCall(),
+    "a VM listing with no VM_LIST= line is not 'no VMs': nothing is created, and it says the list was not read",
+    r.status === "failure" &&
+      !createCall() &&
+      r.errors?.[0]?.error_category === "execution_error" &&
+      /Could not read the emulator VM list/.test(r.errors?.[0]?.message || ""),
     JSON.stringify(r).slice(0, 300),
   );
   listOk = true;
@@ -244,8 +267,10 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
   calls.length = 0;
   await launchEmulator({ profile: "tv" });
   check(
-    "a VM of the profile exists → launches it, creates nothing",
-    !createCall() && /-n "my-tv"/.test(launchCall()),
+    "a VM of the profile exists → launches it without -B, creates nothing",
+    !createCall() &&
+      /-n "my-tv"/.test(launchCall()) &&
+      !/ -B\b/.test(launchCall()),
     calls.join(" || "),
   );
 

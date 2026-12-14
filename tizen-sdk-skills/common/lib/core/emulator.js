@@ -2419,10 +2419,20 @@ function selectLaunchVm(listOutput, profile, command, startTime, timeout) {
 
   if (vmNames.length === 0 && vmDetails.length === 0) {
     // Without a VM_LIST= line the listing failed: that is not "no VMs".
-    return {
-      error: noVmsError(command, startTime),
-      missing: /^VM_LIST=/m.test(listOutput),
-    };
+    if (!/^VM_LIST=/m.test(listOutput)) {
+      return {
+        error: formatError(
+          command,
+          "execution_error",
+          "Could not read the emulator VM list (em-cli printed no VM list). " +
+            "Pass --vm-name <name> to launch a specific VM without the lookup.",
+          `node emulator-manager-cli.js list-vm --detail`,
+          startTime,
+          rawOutputTail(listOutput),
+        ),
+      };
+    }
+    return { error: noVmsError(command, startTime), missing: true };
   }
   if (vmDetails.length === 0) {
     return {
@@ -2735,8 +2745,9 @@ async function createMissingVm(scriptPath, profile, command, startTime) {
           error: formatError(
             command,
             "execution_error",
-            `No emulator VM exists, and em-cli was too slow to create '${vmName}' within the ` +
-              `time limit. Nothing was created. Create one with create-emulator, then launch it.`,
+            `No emulator VM exists, and em-cli's VM and platform listings took too long to ` +
+              `leave time to create '${vmName}' and boot it. Nothing was created. Create one ` +
+              `with create-emulator, then launch it.`,
             `node emulator-manager-cli.js create --vm-name ${vmName} --profile ${profile} --size ${DEFAULT_SIZE}`,
             startTime,
           ),
@@ -2744,12 +2755,17 @@ async function createMissingVm(scriptPath, profile, command, startTime) {
       : null;
 
   let platform;
+  const listNotes = [];
   try {
     platform = parsePlatformList(
       runEmulatorScript(scriptPath, { action: "list-platform", profile }),
     ).sort(comparePlatformVersions)[0];
-  } catch (_error) {
-    // Listing failed — create resolves the platform itself.
+  } catch (error) {
+    // create resolves the platform itself, not necessarily the newest one.
+    listNotes.push(
+      `Could not list the installed platforms (${error.message}), so the create picked ` +
+        `the platform itself, which may not be the newest.`,
+    );
   }
 
   const late = outOfTime();
@@ -2765,14 +2781,16 @@ async function createMissingVm(scriptPath, profile, command, startTime) {
   // Only a cleaned-up create left no VM; any other status means it exists.
   if (created.result.status === "create_failed_cleaned_up") {
     return {
-      error: formatError(
-        command,
-        "execution_error",
-        `No emulator VM existed, and creating '${vmName}' failed ` +
-          `(${created.result.status}). Create one with create-emulator, then launch it.`,
-        `node emulator-manager-cli.js create --vm-name ${vmName} --profile ${profile} --size ${DEFAULT_SIZE}`,
-        undefined,
-        created.warnings,
+      error: withNotes(
+        formatError(
+          command,
+          "execution_error",
+          `No emulator VM existed, and creating '${vmName}' failed ` +
+            `(${created.result.status}). Create one with create-emulator, then launch it.`,
+          `node emulator-manager-cli.js create --vm-name ${vmName} --profile ${profile} --size ${DEFAULT_SIZE}`,
+          startTime,
+        ),
+        [...listNotes, ...created.warnings],
       ),
     };
   }
@@ -2786,6 +2804,7 @@ async function createMissingVm(scriptPath, profile, command, startTime) {
           ? `at ${DEFAULT_SIZE}`
           : `at em-cli's default size (${DEFAULT_SIZE} could not be applied)`) +
         (madeOn ? ` on ${madeOn}.` : "."),
+      ...listNotes,
       ...created.warnings,
     ],
   };
@@ -2830,6 +2849,8 @@ async function launchEmulator(
 ) {
   let vmName = opts.vmName;
   const createdNotes = [];
+  // Set when this call created the VM: its disk is new, nothing to lose.
+  let createdHere = false;
   // Only an absent value takes the default; 0 must reach the range check.
   const timeoutSec = isBlank(opts.timeoutSec) ? 300 : opts.timeoutSec;
   const startTime = Date.now();
@@ -2868,6 +2889,7 @@ async function launchEmulator(
         );
         if (made.error) return made.error;
         vmName = made.vmName;
+        createdHere = true;
         createdNotes.push(...made.notes);
         // The create ran inside this call: the sdb wait gets what is left of
         // the 540 s cap, which keeps the whole run under the Bash tool's 600 s.
@@ -2915,7 +2937,9 @@ async function launchEmulator(
         timeoutSec: wait,
         emulatorPath: opts.emulatorPath,
         clearQuarantine: opts.clearQuarantine,
-        rebaseDisk: opts.rebaseDisk,
+        // A TV VM on Apple Silicon boots with emulator-v2 on a rebased disk;
+        // the script asks consent for that only for a disk with data on it.
+        rebaseDisk: opts.rebaseDisk || createdHere,
       });
     } catch (error) {
       return withNotes(
