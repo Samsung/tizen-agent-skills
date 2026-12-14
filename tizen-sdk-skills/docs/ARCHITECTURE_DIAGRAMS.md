@@ -472,11 +472,12 @@ graph TB
         J3["Test<br/>단위 · 훅 · 셸 · TC 스키마 lint<br/>runner.mjs --tier=safe --status=approved --skip-requires=sdk,net"]
     end
 
-    subgraph REL[".github/workflows/release.yml (태그 tizen-sdk-skills-vX.Y.Z)"]
+    subgraph REL[".github/workflows/release.yml (태그 tizen-agent-skills-vA.B.C)"]
         R1["tizen-sdk-vX.Y.Z.zip<br/>(dist/)"]
         R2["tizen-ai-extension-vX.Y.Z.vsix"]
+        R4["tizen-sdk-skills-source-vX.Y.Z.zip<br/>tizen-action-skills-source-v*.zip"]
         R3["GitHub Release 생성"]
-        R1 & R2 --> R3
+        R1 & R2 & R4 --> R3
     end
 
     UNIT --> J3

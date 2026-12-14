@@ -40,7 +40,9 @@ contribution; roles, approval rules and decision-making are in
   `docs/governance`).
 - Open your pull request against **`dev`**.
 - Maintainers periodically open a `dev` → `main` PR. `main` is release-only;
-  `tizen-sdk-skills-v*` tags on `main` trigger the repository-root `release.yml`.
+  `tizen-agent-skills-v*` tags on `main` trigger the repository-root `release.yml`.
+  The one exception is a release's version-bump PR, which goes to `main`
+  directly (section 9).
 - **CI (the repository-root `ci.yml`) runs only on pull requests to `main`** that
   touch `tizen-sdk-skills/**`, so run the local checks in section 6 before opening
   a PR to `dev`.
@@ -156,18 +158,27 @@ tree (`_repo-root/UPLOAD.md` applies them; CI verifies them with
 
 ## 9. Versioning and releases (Maintainers)
 
-1. Bump the version in one `chore: bump version to X.Y.Z` commit. It lives in
-   seven files: `package.json`, `tests/package.json`,
-   `tizen-cli/package.json`, `tizen-cli/plugin.json`, `vscode/package.json`,
-   `common/.claude-plugin/plugin.json`, `_repo-root/.claude-plugin/marketplace.json`
-   (and the copy at the `tizen-agent-skills` repository root).
-2. Merge `dev` into `main`.
-3. Tag `tizen-sdk-skills-vX.Y.Z` on `main` of the `tizen-agent-skills`
-   repository. The repository-root `release.yml` builds `tizen-sdk-vX.Y.Z.zip` and
-   `tizen-ai-extension-vX.Y.Z.vsix` and attaches them to the GitHub Release —
-   see [Releases](README.md#releases).
-4. Record the release in `CHANGELOG.md` and announce it in an Issue titled
-   `Release tizen-sdk-skills vX.Y.Z` linking the bump PR.
+The plugin version (X.Y.Z) and the repository release version (A.B.C) are
+separate; see the repository-root `CONTRIBUTING.md`.
+
+1. Bump the plugin version in one `chore: bump unified release to A.B.C` commit.
+   It lives in seven files: `package.json`, `tests/package.json` (and its
+   `package-lock.json`), `tizen-cli/package.json`, `tizen-cli/plugin.json`,
+   `vscode/package.json`, `common/.claude-plugin/plugin.json` and the
+   repository-root `.claude-plugin/marketplace.json` (catalog and plugin entry).
+   The same commit sets the root `package.json` to A.B.C, turns `[Unreleased]`
+   into `[X.Y.Z]` in `CHANGELOG(.ko).md` and `vscode/CHANGELOG.md`, records the
+   release in the root `CHANGELOG.md`, and updates the version in the root
+   README plugin table and the Project at a Glance table.
+2. Open the bump PR against `main` with the repository PR template, filling in
+   every section, including the test tiers run under Testing. Merge it.
+3. Tag `tizen-agent-skills-vA.B.C` on `main`. The repository-root `release.yml`
+   builds `tizen-sdk-vX.Y.Z.zip`, `tizen-ai-extension-vX.Y.Z.vsix` and the
+   source archives `tizen-sdk-skills-source-vX.Y.Z.zip` and
+   `tizen-action-skills-source-v<version>.zip`, and attaches them to the GitHub
+   Release — see [Releases](README.md#releases).
+4. Announce the release in an Issue titled `Release tizen-sdk-skills vX.Y.Z`
+   linking the bump PR.
 
 ## 10. Becoming a Reviewer or Maintainer
 

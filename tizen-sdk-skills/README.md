@@ -487,7 +487,7 @@ or test suite is added.
 
 ### Releases
 
-Tagging `tizen-sdk-skills-vX.Y.Z` on the `tizen-agent-skills` repository runs
+Tagging `tizen-agent-skills-vA.B.C` (the repository release version) runs
 [release.yml](../.github/workflows/release.yml), which builds and attaches
 `tizen-sdk-vX.Y.Z.zip` (standalone tizen-sdk CLI `dist/`) and
 `tizen-ai-extension-vX.Y.Z.vsix` (VS Code extension) to the GitHub Release.

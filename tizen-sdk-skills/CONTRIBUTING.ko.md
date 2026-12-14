@@ -38,7 +38,8 @@
   `fix/sdb-stderr`, `docs/governance`).
 - PR은 **`dev`**를 대상으로 엽니다.
 - Maintainer가 주기적으로 `dev` → `main` PR을 엽니다. `main`은 릴리즈 전용이며,
-  `main`의 `tizen-sdk-skills-v*` 태그가 저장소 루트의 `release.yml`을 트리거합니다.
+  `main`의 `tizen-agent-skills-v*` 태그가 저장소 루트의 `release.yml`을 트리거합니다.
+  단, 릴리즈의 버전 범프 PR은 `main`에 바로 엽니다(9장).
 - **CI(저장소 루트의 `ci.yml`)는 `tizen-sdk-skills/**`를 건드리는 `main` 대상 PR에서만
   실행됩니다.** 따라서 `dev` 대상 PR을 열기 전에 6장의 로컬 검사를 실행하세요.
 
@@ -129,18 +130,28 @@ TC 추가: [tests/README.md → Adding a New TC](tests/README.md#adding-a-new-tc
 
 ## 9. 버전 관리와 릴리즈 (Maintainer)
 
-1. `chore: bump version to X.Y.Z` 커밋 하나로 버전을 올립니다. 버전은 일곱 개
-   파일에 있습니다: `package.json`, `tests/package.json`,
-   `tizen-cli/package.json`, `tizen-cli/plugin.json`, `vscode/package.json`,
-   `common/.claude-plugin/plugin.json`, `_repo-root/.claude-plugin/marketplace.json`
-   (그리고 `tizen-agent-skills` 저장소 루트의 사본).
-2. `dev`를 `main`에 머지합니다.
-3. `tizen-agent-skills` 저장소의 `main`에 `tizen-sdk-skills-vX.Y.Z` 태그를 만듭니다.
-   저장소 루트의 `release.yml`이 `tizen-sdk-vX.Y.Z.zip`과
-   `tizen-ai-extension-vX.Y.Z.vsix`를 빌드해 GitHub Release에 첨부합니다 —
-   [릴리즈](README.ko.md#릴리즈)를 참고하세요.
-4. `CHANGELOG.md`에 릴리즈를 기록하고, 버전 범프 PR을 링크한
-   `Release tizen-sdk-skills vX.Y.Z` 제목의 Issue로 공지합니다.
+플러그인 버전(X.Y.Z)과 저장소 릴리즈 버전(A.B.C)은 따로 움직입니다. 저장소
+루트의 `CONTRIBUTING.md`를 참고하세요.
+
+1. `chore: bump unified release to A.B.C` 커밋 하나로 플러그인 버전을 올립니다.
+   버전은 일곱 개 파일에 있습니다: `package.json`, `tests/package.json`(그리고
+   `package-lock.json`), `tizen-cli/package.json`, `tizen-cli/plugin.json`,
+   `vscode/package.json`, `common/.claude-plugin/plugin.json`, 저장소 루트의
+   `.claude-plugin/marketplace.json`(카탈로그와 플러그인 항목). 같은 커밋에서
+   루트 `package.json`을 A.B.C로 올리고, `CHANGELOG(.ko).md`와
+   `vscode/CHANGELOG.md`의 `[Unreleased]`를 `[X.Y.Z]`로 바꾸고, 루트
+   `CHANGELOG.md`에 릴리즈를 기록하고, 루트 README 플러그인 표와 프로젝트
+   현황 표의 버전을 갱신합니다.
+2. 버전 범프 PR을 저장소 PR 템플릿으로 `main`에 열고, Testing에 실행한 테스트
+   tier를 적는 것을 포함해 모든 섹션을 채웁니다. 그다음 머지합니다.
+3. `main`에 `tizen-agent-skills-vA.B.C` 태그를 만듭니다. 저장소 루트의
+   `release.yml`이 `tizen-sdk-vX.Y.Z.zip`, `tizen-ai-extension-vX.Y.Z.vsix`와
+   소스 아카이브 `tizen-sdk-skills-source-vX.Y.Z.zip`,
+   `tizen-action-skills-source-v<version>.zip`을 빌드해 GitHub Release에
+   첨부합니다 — [릴리즈](README.ko.md#릴리즈)를
+   참고하세요.
+4. 버전 범프 PR을 링크한 `Release tizen-sdk-skills vX.Y.Z` 제목의 Issue로
+   릴리즈를 공지합니다.
 
 ## 10. Reviewer 또는 Maintainer가 되려면
 
