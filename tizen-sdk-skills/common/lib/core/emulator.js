@@ -583,8 +583,7 @@ function launchDiagnosisDetails(diag, combined) {
           ...diag.fixes.map((f) => `  ${f}`),
         ]
       : []),
-    // Advice is never listed as steps to run: it can be destructive (deleting
-    // a VM) or need a judgement call, so the user decides.
+    // Advice may be destructive (deleting a VM): never listed as steps to run.
     ...(diag.advice.length > 0
       ? [
           "ASK THE USER before acting on these — not steps to run on your own:",
@@ -641,18 +640,14 @@ function launchDiagnosisSuggestedFix(diag, vmName, timeout) {
   if (diag.suggestions.includes("enable_hw_virtualization")) {
     return `node emulator-manager-cli.js modify --vm-name ${vm} --hw-virtualization yes`;
   }
-  // Windows (.ps1) diagnoses. The base-image recreate is deliberately never a
-  // suggested fix: it deletes the VM, so it stays advice for the user. One
-  // command only, never chained: Windows PowerShell 5.1 has no "&&". When both
-  // apply, the skin fix comes first (em-cli checks the skin before it starts
-  // the emulator); the --emulator-path launch stays in the fix lines.
+  // Windows (.ps1): one command, never chained (PowerShell 5.1 has no "&&").
+  // em-cli checks the skin first, so that fix wins when both apply.
   if (diag.suggestions.includes("skin_missing")) {
     return `node emulator-manager-cli.js modify --vm-name ${vm} --skin 1`;
   }
   const emulatorPath = diag.suggestions.find((s) =>
     s.startsWith("emulator_path="),
   );
-  // launchRetryCommand keeps a non-default --timeout the caller asked for.
   return emulatorPath
     ? `${launchRetryCommand(vm, timeout)} --emulator-path "${emulatorPath.slice("emulator_path=".length)}"`
     : null;

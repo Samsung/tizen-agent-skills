@@ -389,19 +389,18 @@ function Get-EmCliReason {
     return ($text -join ' | ')
 }
 
-# Post-mortem for a failed launch - the Windows twin of diagnose_launch_failure()
-# in the .sh. em-cli reports every cause as "Error: Failed to start this VM.";
-# the real reason is on the lines after it or in the VM's emulator.log. Emits
-# LAUNCH_DIAG=<key>|<value> lines that lib/core/emulator.js parseLaunchDiagnostics
-# turns into the error envelope; a "suggest" key becomes its suggested_fix
-# (launchDiagnosisSuggestedFix). $Since skips an emulator.log left over from an
-# earlier run, so a launch that never started QEMU is not blamed on old output.
+# Post-mortem for a failed launch, the Windows counterpart of the .sh's
+# diagnose_launch_failure(). em-cli reports every cause as "Failed to start this
+# VM."; the reason is on the next lines or in emulator.log. Emits LAUNCH_DIAG
+# lines for parseLaunchDiagnostics. "advice" is for steps the user must agree to
+# (deleting a VM): the envelope lists "fix" lines as steps to run.
 function Write-LaunchDiagnosis {
     param([string]$Vm, [object]$LaunchOut, [datetime]$Since)
     function Write-Diag([string]$Key, [string]$Value) {
         Write-Host "LAUNCH_DIAG=$Key|$($Value -replace '\|', ' ')"
     }
     $cli = "node emulator-manager-cli.js"
+    $retryTimeout = if ($Timeout -and $Timeout -ne 300) { " --timeout $Timeout" } else { "" }
     Write-Diag "phase" "launch_failed"
     Write-Diag "vm" $Vm
     $out = @($LaunchOut | ForEach-Object { "$_" }) -join "`n"
@@ -412,8 +411,7 @@ function Write-LaunchDiagnosis {
     }
     if ($out -match 'Cannot run program "([^"]+)"') {
         $missing = $Matches[1]
-        # em-cli may print either separator. The installed emulator's bin must
-        # hold the same launcher (emulator.cmd in both layouts), not just exist.
+        # The installed emulator must hold the same launcher, not just a bin dir.
         $altBin = $null
         if ($missing -match '[\\/]emulator-v2[\\/]') {
             $altBin = Split-Path ($missing -replace '[\\/]emulator-v2[\\/]', '\emulator\')
@@ -421,18 +419,14 @@ function Write-LaunchDiagnosis {
         }
         if ($altBin) {
             Write-Diag "suggest" "emulator_path=$altBin"
-            Write-Diag "fix" "This SDK has no emulator-v2 ($missing). Launch with the installed emulator: $cli launch --vm-name $Vm --emulator-path `"$altBin`""
+            Write-Diag "fix" "This SDK has no emulator-v2 ($missing). Launch with the installed emulator: $cli launch --vm-name $Vm$retryTimeout --emulator-path `"$altBin`""
         } else {
             Write-Diag "fix" "Emulator program not installed: $missing - reinstall the emulator package (download-emulator-package)"
         }
     }
 
-    # A VM that was already up before this launch (still booting, so sdb has no
-    # name for it yet) keeps writing emulator.log: its tail would be healthy
-    # boot output, so it is not shown. A process this failed launch started is
-    # newer than $Since and does not count. The cause is still searched for.
-    # QEMU carries -append "vm_name=<vm> ..."; the emulator.cmd launcher carries
-    # --conf "...\vms\<vm>\vm_launch.conf". Either marks this VM's process.
+    # Only a process older than this launch counts. QEMU carries vm_name=<vm>,
+    # the emulator.cmd launcher --conf ...\vms\<vm>\vm_launch.conf.
     $vmArg = "vm_name=$([regex]::Escape($Vm))(\s|`"|$)|[\\/]vms[\\/]$([regex]::Escape($Vm))[\\/]"
     $running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -match $vmArg -and $_.CreationDate -lt $Since })
@@ -450,12 +444,8 @@ function Write-LaunchDiagnosis {
     if (-not (Test-Path $elog) -or (Get-Item $elog).LastWriteTime -lt $Since) { return }
 
     Write-Diag "emulator_log" $elog
-    # Search this run's whole log, not a fixed tail: QEMU's shutdown output can
-    # push the cause far from the end. A run starts at "Start emulator...".
-    # The marker counts only if its own timestamp ("HH:mm:ss.fff|...") falls in
-    # this launch, so an older run's marker in an appended log never does.
-    # Without such a marker the base-image check is skipped rather than risk
-    # advising a delete for a past failure; the tail is still shown.
+    # The log may be appended to, so the cause is searched for only after a
+    # "Start emulator..." line stamped (HH:mm:ss, no date) within this launch.
     $lines = @(Get-Content $elog -ErrorAction SilentlyContinue)
     $window = ((Get-Date) - $Since).TotalSeconds + 5
     $runStart = -1
@@ -468,8 +458,10 @@ function Write-LaunchDiagnosis {
             break
         }
     }
+    # A VM running since before this launch owns the log, so a time-of-day
+    # match could be its run from another day: no base-image check then.
     $backing = $null
-    if ($runStart -ge 0) {
+    if ($runStart -ge 0 -and $running.Count -eq 0) {
         $run = @($lines | Select-Object -Skip $runStart)
         $backing = $run | Select-String "Could not open backing file: Could not open '([^']+)'" | Select-Object -First 1
     } else {
@@ -477,12 +469,11 @@ function Write-LaunchDiagnosis {
     }
     if ($backing) {
         $base = $backing.Matches[0].Groups[1].Value
-        # Recreate with the VM's own platform and size, and only on a platform
-        # this SDK has: a create that fails after the delete loses the VM for
-        # nothing. "advice", not "fix" or "suggest": the envelope lists fix lines
-        # as steps to run, and deleting erases the VM's data.
-        # Each em-cli call is checked: a failed lookup must not turn into a wrong
-        # "not installed" or into a create command missing its required --size.
+        # The launch has already failed: cap these lookups at 30 s (unless the
+        # caller set a cap) instead of the default 120 s. The script exits next.
+        if (-not $env:TIZEN_EMCLI_TIMEOUT_MS) { $env:TIZEN_EMCLI_TIMEOUT_MS = "30000" }
+        # Recreate only with a known platform and size on an installed platform:
+        # a create that fails after the delete loses the VM for nothing.
         $platform = ""; $size = ""; $ram = ""
         $detailRaw = Invoke-EmCli "detail", "-n", $Vm 2>&1
         if ($LASTEXITCODE -eq 0 -and -not (Test-EmCliFailed $detailRaw)) {
@@ -490,13 +481,11 @@ function Write-LaunchDiagnosis {
             if ($detail.Count -gt 0) {
                 $f = ($detail[0] -replace '^VM_DETAIL=', '') -split '\|'
                 $platform = $f[1]
-                $size = $f[3]
+                $size = $f[3] -replace '\s', ''
+                if ($size -notmatch '^\d{3,5}x\d{3,5}$') { $size = "" }
                 $ram = $f[4]
             }
         }
-        # list-platform runs only once detail gave the VM's platform and size:
-        # without them the advice is "check first" whatever it says, and a
-        # detail that failed or hit the 124 timeout must not cost a second wait.
         $listed = $false
         $installed = @()
         if ($platform -and $size) {
@@ -514,12 +503,14 @@ function Write-LaunchDiagnosis {
         } elseif ($installed -notcontains $platform) {
             Write-Diag "advice" "$gone Its platform $platform is not installed in this SDK - install it first (platform-install), or recreate the VM on an installed platform: $($installed -join ', ')"
         } else {
-            # RAM carries over when it is a value create accepts. Skin, CPU count,
-            # file sharing and hardware settings do not, and the advice says so.
             $create = "$cli create --vm-name $Vm --platform $platform --size $size"
             if ($platform -match '^tv') { $create += " --profile tv" }
-            if (@("512", "768", "1024") -contains $ram) { $create += " --ram-size $ram" }
-            Write-Diag "advice" "$gone Once agreed: $cli delete --vm-name $Vm, then $create - the new VM keeps the platform, size and RAM, but not the skin, file sharing or hardware settings."
+            $kept = "platform and size"
+            if (@("512", "768", "1024") -contains $ram) {
+                $create += " --ram-size $ram"
+                $kept = "platform, size and RAM"
+            }
+            Write-Diag "advice" "$gone Once agreed: $cli delete --vm-name $Vm, then $create - the new VM keeps the $kept; other settings (skin, file sharing, hardware) take their defaults."
         }
     }
     if ($running.Count -eq 0) {

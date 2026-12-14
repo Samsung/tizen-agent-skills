@@ -188,9 +188,8 @@ console.log("\n--- launchDiagnosisDetails / launchDiagnosisSuggestedFix ---");
 }
 
 // ---------------------------------------------------------------------------
-// Windows launch diagnosis (Write-LaunchDiagnosis in the .ps1). No PowerShell
-// here, so the script side is checked at source level: it may emit only keys
-// parseLaunchDiagnostics reads, or its findings vanish without a failure.
+// Windows launch diagnosis (Write-LaunchDiagnosis in the .ps1), checked at
+// source level: CI has no PowerShell.
 // ---------------------------------------------------------------------------
 console.log("\n--- Windows (.ps1) launch diagnosis ---");
 {
@@ -245,14 +244,29 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     !/Get-Content \$elog -Tail/.test(fn) && /Start emulator/.test(fn),
   );
   check(
-    "ps1 diagnosis: no base-image check without a start marker from this launch",
+    "ps1 diagnosis: no base-image check without a start marker from this launch, or while the VM was already running",
     /\$runStart = -1/.test(fn) &&
-      /if \(\$runStart -ge 0\)/.test(fn) &&
+      fn.includes("if ($runStart -ge 0 -and $running.Count -eq 0)") &&
       /\$Since\.TimeOfDay/.test(fn),
   );
   check(
-    "ps1 diagnosis: the recreate carries the VM's RAM when create accepts it",
-    /--ram-size \$ram/.test(fn) && /-contains \$ram/.test(fn),
+    "ps1 diagnosis: the recreate mentions RAM only when it passes --ram-size",
+    /--ram-size \$ram"\s*\$kept = "platform, size and RAM"/.test(fn) &&
+      fn.includes('$kept = "platform and size"'),
+  );
+  check(
+    "ps1 diagnosis: --size must be WIDTHxHEIGHT or the recreate is not offered",
+    fn.includes("$size -notmatch '^\\d{3,5}x\\d{3,5}$'"),
+  );
+  check(
+    "ps1 diagnosis: the emulator-v2 fix line keeps a non-default --timeout",
+    fn.includes("$cli launch --vm-name $Vm$retryTimeout --emulator-path"),
+  );
+  check(
+    "ps1 diagnosis: em-cli lookups get a short cap unless the caller set one",
+    fn.includes(
+      'if (-not $env:TIZEN_EMCLI_TIMEOUT_MS) { $env:TIZEN_EMCLI_TIMEOUT_MS = "30000" }',
+    ),
   );
   check(
     "ps1 diagnosis: a running VM only counts if it predates this launch, and does not stop the search",
@@ -1094,8 +1108,7 @@ console.log("\n--- EMCLI mismatch gate claim sync (script vs docs/parser) ---");
 console.log("\n--- LAUNCH_DIAG key sync (script emits vs parser handles) ---");
 {
   const shSource = fs.readFileSync(SCRIPT_PATH, "utf8");
-  // The .ps1 twin (Write-LaunchDiagnosis) emits through Write-Diag "<key>";
-  // the parser serves both, so a key only Windows emits is not dead.
+  // The .ps1 emits through Write-Diag "<key>"; the parser serves both scripts.
   const ps1Source = fs.readFileSync(
     path.join(path.dirname(SCRIPT_PATH), "tizen-emulator-manager.ps1"),
     "utf8",
