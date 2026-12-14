@@ -2708,32 +2708,63 @@ function launchedResult(output, { vmName, timeout, command, startTime }) {
 
 /**
  * No VM of the profile exists: create '<profile>-vm' (or '-2', '-3', … when a
- * VM of another profile holds that name) at the default size on an installed
- * platform, and launch it.
+ * VM of another profile holds that name; VM folders are case-insensitive on
+ * Windows and macOS) at the default size on the newest installed platform of
+ * the profile. Only creates: the caller launches it like any other VM, so the
+ * launch options, failures and result shape stay those of launch-emulator.
+ *
+ * @returns {Promise<{vmName?: string, note?: string, error?: object}>}
  */
-async function createMissingVm(profile, taken, timeout, command) {
+async function createMissingVm(scriptPath, profile, taken, command) {
+  const used = taken.map((name) => name.toLowerCase());
   let vmName = `${profile}-vm`;
-  for (let n = 2; taken.includes(vmName); n++) vmName = `${profile}-vm-${n}`;
+  for (let n = 2; used.includes(vmName); n++) vmName = `${profile}-vm-${n}`;
+
+  let platform;
+  try {
+    const isTv = (p) => /^tv/i.test(p);
+    platform = parsePlatformList(
+      runEmulatorScript(scriptPath, { action: "list-platform", profile }),
+    )
+      .filter((p) => (profile === "tv" ? isTv(p) : !isTv(p)))
+      .sort(comparePlatformVersions)[0];
+  } catch (_error) {
+    // Listing failed — create resolves the platform itself.
+  }
+
   console.error(
-    `[tizen-emulator] No '${profile}' profile VM exists — creating '${vmName}' (${DEFAULT_SIZE}) and launching it...`,
+    `[tizen-emulator] No '${profile}' profile VM exists — creating '${vmName}' (${DEFAULT_SIZE}${platform ? `, ${platform}` : ""})...`,
   );
-  const result = await createEmulator(
-    {
-      action: "create",
-      vmName,
-      profile,
-      size: DEFAULT_SIZE,
-      launch: true,
-      timeoutSec: timeout,
-    },
+  const created = await createEmulator(
+    { action: "create", vmName, profile, platform, size: DEFAULT_SIZE },
     command,
   );
-  if (result.status === "success") {
-    result.warnings.unshift(
-      `No '${profile}' profile VM existed, so '${vmName}' was created at ${DEFAULT_SIZE} to launch.`,
-    );
+  if (created.status !== "success") return { error: created };
+  if (created.result.status !== "created") {
+    return {
+      error: formatError(
+        command,
+        "execution_error",
+        `No '${profile}' profile VM existed, and creating '${vmName}' failed ` +
+          `(${created.result.status}). Create one with create-emulator, then launch it.`,
+        `node emulator-manager-cli.js create --vm-name ${vmName} --profile ${profile} --size ${DEFAULT_SIZE}`,
+        undefined,
+        created.warnings,
+      ),
+    };
   }
-  return result;
+  return {
+    vmName,
+    note:
+      `No '${profile}' profile VM existed, so '${vmName}' was created at ${DEFAULT_SIZE} ` +
+      `on ${created.result.platform}.`,
+  };
+}
+
+/** Put `note` first in the envelope's warnings, when there is one. */
+function withNote(envelope, note) {
+  if (note) envelope.warnings = [note, ...(envelope.warnings || [])];
+  return envelope;
 }
 
 /**
@@ -2742,7 +2773,7 @@ async function createMissingVm(profile, taken, timeout, command) {
  * If no vmName is given, picks a VM from `em-cli list-vm --detail`: the
  * highest platform version among the VMs of the requested profile
  * (see selectVmForLaunch). When the profile is tizen or tv and no VM of it
- * exists, one is created and launched (see createMissingVm).
+ * exists, one is created first (see createMissingVm), then launched.
  * After launching, waits for the emulator to connect via sdb.
  *
  * @param {object} opts - Options object
@@ -2758,6 +2789,7 @@ async function launchEmulator(
   command = "tizen-sdk launch-emulator",
 ) {
   let vmName = opts.vmName;
+  let createdNote = null;
   // Only an absent value takes the default; 0 must reach the range check.
   const timeoutSec = isBlank(opts.timeoutSec) ? 300 : opts.timeoutSec;
   const startTime = Date.now();
@@ -2786,10 +2818,20 @@ async function launchEmulator(
         timeout,
       );
       if (selection.missing && (profile === "tizen" || profile === "tv")) {
-        return createMissingVm(profile, selection.taken, timeout, command);
+        const made = await createMissingVm(
+          resolved.scriptPath,
+          profile,
+          selection.taken,
+          command,
+        );
+        if (made.error) return made.error;
+        vmName = made.vmName;
+        createdNote = made.note;
+      } else if (selection.error) {
+        return selection.error;
+      } else {
+        vmName = selection.vmName;
       }
-      if (selection.error) return selection.error;
-      vmName = selection.vmName;
     }
 
     console.error(
@@ -2811,13 +2853,19 @@ async function launchEmulator(
         rebaseDisk: opts.rebaseDisk,
       });
     } catch (error) {
-      return launchFailureError(error, vmName, timeout, command, startTime, {
-        clearQuarantine: opts.clearQuarantine,
-        rebaseDisk: opts.rebaseDisk,
-      });
+      return withNote(
+        launchFailureError(error, vmName, timeout, command, startTime, {
+          clearQuarantine: opts.clearQuarantine,
+          rebaseDisk: opts.rebaseDisk,
+        }),
+        createdNote,
+      );
     }
 
-    return launchedResult(output, { vmName, timeout, command, startTime });
+    return withNote(
+      launchedResult(output, { vmName, timeout, command, startTime }),
+      createdNote,
+    );
   } catch (error) {
     return formatError(
       command,

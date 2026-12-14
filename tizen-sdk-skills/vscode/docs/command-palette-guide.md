@@ -291,7 +291,7 @@ It asks nothing. Copy a serial from the list when **Install App** or another com
 | `--timeout` | `300` | Seconds to wait for the VM to connect, 1 to 540. The emulator keeps running when the time is up |
 
 - **Cold boot:** a cold boot can take several minutes.
-- **No VM yet:** without `--vm-name`, it creates a VM named `tizen-vm` at 1080 and starts it. For another size or platform, create one first with **Run SDK Command...** → `create-emulator` (`--size` is required for `create`, for example `1080`).
+- **No VM yet:** without `--vm-name`, it creates a VM named `tizen-vm` at 1080 on the newest installed platform and starts it. For another size or platform, create one first with **Run SDK Command...** → `create-emulator` (`--size` is required for `create`, for example `1080`).
 - **Find a VM name:** **Run SDK Command...** → `create-emulator` with `--action list-vm` lists your VMs.
 
 ## Run SDK Command...
