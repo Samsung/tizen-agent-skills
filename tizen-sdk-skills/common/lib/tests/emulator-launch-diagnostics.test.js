@@ -271,6 +271,12 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     ) && fn.includes("$first = if ($appended) { $LogBefore.Lines } else { 0 }"),
   );
   check(
+    "ps1 diagnosis: relaunch lines use -RetryTimeout when the caller shortened -Timeout",
+    fn.includes(
+      "$retryFor = if ($RetryTimeout) { $RetryTimeout } else { $Timeout }",
+    ) && /\[int\]\$RetryTimeout = 0/.test(ps1Source),
+  );
+  check(
     "ps1 diagnosis: em-cli's 'Error:' and 'empty' lines are not read as installed platforms",
     /\$installed = @\(\$platformRaw \|\s+Where-Object \{[^}]*-notmatch '\^Error:'[^}]*-notmatch 'empty'/.test(
       fn,

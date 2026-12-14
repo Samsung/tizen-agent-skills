@@ -20,6 +20,7 @@ function check(name, condition, details = "") {
 }
 
 const calls = [];
+const winCalls = [];
 let vmList = "";
 let createOut = "[OK] done";
 let listOk = true;
@@ -41,8 +42,9 @@ Module._load = function mockPluginCache(request, parent, isMain) {
     mockApplied = true;
     return {
       resolveScript: () => ({ scriptPath: "/stub/tizen-emulator-manager.sh" }),
-      execPluginScript: (_script, _winArgs, unixArgs) => {
+      execPluginScript: (_script, winArgs, unixArgs) => {
         calls.push(unixArgs);
+        winCalls.push(winArgs);
         if (/-a list-vm/.test(unixArgs)) {
           if (!listOk) return "Error: em-cli failed";
           return vmList;
@@ -179,6 +181,50 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
       r.warnings?.some((w) => /boot wait was shortened/.test(w)),
     `${launchCall()} | ${JSON.stringify(r.warnings)}`,
   );
+  launchFails = true;
+  launchErrorOut =
+    "LAUNCH_DIAG=phase|connect_timeout\nLAUNCH_DIAG=vm|tizen-vm\n[ERROR] no sdb";
+  createSeconds = 100;
+  winCalls.length = 0;
+  await launchEmulator({ timeoutSec: 540 });
+  const winLaunch = winCalls.find((a) => /-Action launch/.test(a)) || "";
+  check(
+    "after a shortened wait the .ps1 gets -RetryTimeout 540 for its relaunch lines",
+    /-Timeout 4[34]\d\b/.test(winLaunch) &&
+      /-RetryTimeout 540\b/.test(winLaunch),
+    winLaunch,
+  );
+  createSeconds = 0;
+  launchFails = false;
+  launchErrorOut = "[ERROR] Failed to launch emulator VM";
+
+  launchFails = true;
+  launchErrorOut = "TV_V2_NEEDS=clear_quarantine";
+  calls.length = 0;
+  r = await launchEmulator({ profile: "tv" });
+  check(
+    "a just-created TV VM's consent retry keeps --rebase-disk",
+    r.status === "failure" &&
+      /--clear-quarantine/.test(r.errors?.[0]?.suggested_fix?.command || "") &&
+      /--rebase-disk/.test(r.errors?.[0]?.suggested_fix?.command || ""),
+    JSON.stringify(r.errors?.[0]).slice(0, 400),
+  );
+  launchFails = false;
+  launchErrorOut = "[ERROR] Failed to launch emulator VM";
+
+  createSeconds = 500;
+  calls.length = 0;
+  r = await launchEmulator({ profile: "tv", timeoutSec: 540 });
+  check(
+    "too little time after creating a TV VM: the retry carries --rebase-disk",
+    r.status === "failure" &&
+      !launchCall() &&
+      r.errors?.[0]?.suggested_fix?.command ===
+        "node emulator-manager-cli.js launch --vm-name tv-vm --timeout 540 --rebase-disk",
+    JSON.stringify(r.errors?.[0]).slice(0, 400),
+  );
+  createSeconds = 0;
+
   createSeconds = 500;
   calls.length = 0;
   r = await launchEmulator({ timeoutSec: 540 });

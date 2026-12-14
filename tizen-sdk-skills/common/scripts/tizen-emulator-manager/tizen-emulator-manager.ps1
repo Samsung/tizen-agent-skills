@@ -37,6 +37,8 @@
 #   -Detail              Detail mode for the list-* actions
 #   -Count               Print only the VM count (list-vm only)
 #   -Timeout             Seconds to wait for the emulator to connect on launch (default 300)
+#   -RetryTimeout        --timeout for the relaunch commands the launch diagnosis prints,
+#                        when the caller shortened -Timeout (default: -Timeout)
 #   -EmulatorPath        Directory of the emulator program (launch only)
 #
 # Environment tuning:
@@ -121,6 +123,7 @@ param(
     [switch]$Detail,
     [switch]$Count,
     [int]$Timeout = 300,
+    [int]$RetryTimeout = 0,
     [string]$EmulatorPath = ""
 )
 
@@ -421,7 +424,8 @@ function Write-LaunchDiagnosis {
         Write-Host "LAUNCH_DIAG=$Key|$($Value -replace '\|', ' ')"
     }
     $cli = "node emulator-manager-cli.js"
-    $retryTimeout = if ($Timeout -and $Timeout -ne 300) { " --timeout $Timeout" } else { "" }
+    $retryFor = if ($RetryTimeout) { $RetryTimeout } else { $Timeout }
+    $retryTimeout = if ($retryFor -and $retryFor -ne 300) { " --timeout $retryFor" } else { "" }
     Write-Diag "phase" "launch_failed"
     Write-Diag "vm" $Vm
     $out = @($LaunchOut | ForEach-Object { "$_" }) -join "`n"

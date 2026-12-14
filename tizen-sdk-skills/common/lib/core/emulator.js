@@ -859,6 +859,7 @@ function buildEmulatorArgs({
   detail,
   count,
   timeoutSec,
+  retryTimeoutSec,
   emulatorPath,
   clearQuarantine,
   rebaseDisk,
@@ -930,6 +931,10 @@ function buildEmulatorArgs({
   if (timeoutSec) {
     winArgs.push(`-Timeout ${timeoutSec}`);
     unixArgs.push(`-t ${timeoutSec}`);
+  }
+  // Only the .ps1's launch diagnosis prints a relaunch --timeout.
+  if (retryTimeoutSec && retryTimeoutSec !== timeoutSec) {
+    winArgs.push(`-RetryTimeout ${retryTimeoutSec}`);
   }
   if (emulatorPath) {
     winArgs.push(`-EmulatorPath "${emulatorPath}"`);
@@ -2777,7 +2782,9 @@ async function createMissingVm(scriptPath, profile, command, startTime) {
     { action: "create", vmName, profile, platform, size: DEFAULT_SIZE },
     command,
   );
-  if (created.status !== "success") return { error: created };
+  if (created.status !== "success") {
+    return { error: withNotes(created, listNotes) };
+  }
   // Only a cleaned-up create left no VM; any other status means it exists.
   if (created.result.status === "create_failed_cleaned_up") {
     return {
@@ -2902,7 +2909,14 @@ async function launchEmulator(
               "execution_error",
               `'${vmName}' was created, but too little of the time limit is left to wait for ` +
                 `its boot. Launch it now.`,
-              launchRetryCommand(vmName, timeout),
+              // The new disk holds nothing: the retry may rebase it (TV, Apple Silicon).
+              [
+                launchRetryCommand(vmName, timeout),
+                ...tvV2ConsentFlags([], {
+                  clearQuarantine: opts.clearQuarantine,
+                  rebaseDisk: profile === "tv",
+                }),
+              ].join(" "),
               startTime,
             ),
             createdNotes,
@@ -2935,6 +2949,7 @@ async function launchEmulator(
         profile: "tizen",
         vmName,
         timeoutSec: wait,
+        retryTimeoutSec: timeout,
         emulatorPath: opts.emulatorPath,
         clearQuarantine: opts.clearQuarantine,
         // A TV VM on Apple Silicon boots with emulator-v2 on a rebased disk;
@@ -2951,7 +2966,7 @@ async function launchEmulator(
           startTime,
           {
             clearQuarantine: opts.clearQuarantine,
-            rebaseDisk: opts.rebaseDisk,
+            rebaseDisk: opts.rebaseDisk || createdHere,
           },
           wait,
         ),
