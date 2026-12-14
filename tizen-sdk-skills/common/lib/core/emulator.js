@@ -2410,7 +2410,12 @@ function selectLaunchVm(listOutput, profile, command, startTime, timeout) {
   const vmDetails = parseVmDetails(listOutput);
 
   if (vmNames.length === 0 && vmDetails.length === 0) {
-    return { error: noVmsError(command, startTime), missing: true, taken: [] };
+    // Without a VM_LIST= line the listing failed: that is not "no VMs".
+    return {
+      error: noVmsError(command, startTime),
+      missing: /^VM_LIST=/m.test(listOutput),
+      taken: [],
+    };
   }
   if (vmDetails.length === 0) {
     return {
@@ -2713,7 +2718,7 @@ function launchedResult(output, { vmName, timeout, command, startTime }) {
  * the profile. Only creates: the caller launches it like any other VM, so the
  * launch options, failures and result shape stay those of launch-emulator.
  *
- * @returns {Promise<{vmName?: string, note?: string, error?: object}>}
+ * @returns {Promise<{vmName?: string, notes?: string[], error?: object}>}
  */
 async function createMissingVm(scriptPath, profile, taken, command) {
   const used = taken.map((name) => name.toLowerCase());
@@ -2722,12 +2727,9 @@ async function createMissingVm(scriptPath, profile, taken, command) {
 
   let platform;
   try {
-    const isTv = (p) => /^tv/i.test(p);
     platform = parsePlatformList(
       runEmulatorScript(scriptPath, { action: "list-platform", profile }),
-    )
-      .filter((p) => (profile === "tv" ? isTv(p) : !isTv(p)))
-      .sort(comparePlatformVersions)[0];
+    ).sort(comparePlatformVersions)[0];
   } catch (_error) {
     // Listing failed — create resolves the platform itself.
   }
@@ -2753,17 +2755,26 @@ async function createMissingVm(scriptPath, profile, taken, command) {
       ),
     };
   }
+  const made = created.result;
+  const madeOn = made.vm_detail?.platform || platform;
   return {
     vmName,
-    note:
-      `No '${profile}' profile VM existed, so '${vmName}' was created at ${DEFAULT_SIZE} ` +
-      `on ${created.result.platform}.`,
+    notes: [
+      `No '${profile}' profile VM existed, so '${vmName}' was created ` +
+        (made.size_applied
+          ? `at ${DEFAULT_SIZE}`
+          : `at em-cli's default size (${DEFAULT_SIZE} could not be applied)`) +
+        (madeOn ? ` on ${madeOn}.` : "."),
+      ...created.warnings,
+    ],
   };
 }
 
-/** Put `note` first in the envelope's warnings, when there is one. */
-function withNote(envelope, note) {
-  if (note) envelope.warnings = [note, ...(envelope.warnings || [])];
+/** Put `notes` first in the envelope's warnings. */
+function withNotes(envelope, notes) {
+  if (notes.length > 0) {
+    envelope.warnings = [...notes, ...(envelope.warnings || [])];
+  }
   return envelope;
 }
 
@@ -2789,13 +2800,13 @@ async function launchEmulator(
   command = "tizen-sdk launch-emulator",
 ) {
   let vmName = opts.vmName;
-  let createdNote = null;
+  const createdNotes = [];
   // Only an absent value takes the default; 0 must reach the range check.
   const timeoutSec = isBlank(opts.timeoutSec) ? 300 : opts.timeoutSec;
   const startTime = Date.now();
 
   try {
-    const timeout = parseInt(timeoutSec, 10);
+    let timeout = parseInt(timeoutSec, 10);
     const validationError = validateLaunchOptions(
       opts,
       { vmName, timeout, timeoutSec },
@@ -2826,7 +2837,16 @@ async function launchEmulator(
         );
         if (made.error) return made.error;
         vmName = made.vmName;
-        createdNote = made.note;
+        createdNotes.push(...made.notes);
+        // The create ran inside this call: the sdb wait gets what is left of
+        // the 540 s cap, which keeps the whole run under the Bash tool's 600 s.
+        const left = 540 - Math.ceil((Date.now() - startTime) / 1000);
+        if (left < timeout) {
+          timeout = Math.max(1, left);
+          createdNotes.push(
+            `Creating the VM took part of the time limit, so the boot wait was shortened to ${timeout}s.`,
+          );
+        }
       } else if (selection.error) {
         return selection.error;
       } else {
@@ -2853,26 +2873,29 @@ async function launchEmulator(
         rebaseDisk: opts.rebaseDisk,
       });
     } catch (error) {
-      return withNote(
+      return withNotes(
         launchFailureError(error, vmName, timeout, command, startTime, {
           clearQuarantine: opts.clearQuarantine,
           rebaseDisk: opts.rebaseDisk,
         }),
-        createdNote,
+        createdNotes,
       );
     }
 
-    return withNote(
+    return withNotes(
       launchedResult(output, { vmName, timeout, command, startTime }),
-      createdNote,
+      createdNotes,
     );
   } catch (error) {
-    return formatError(
-      command,
-      "io_error",
-      `Failed to launch emulator: ${error.message}`,
-      null,
-      startTime,
+    return withNotes(
+      formatError(
+        command,
+        "io_error",
+        `Failed to launch emulator: ${error.message}`,
+        null,
+        startTime,
+      ),
+      createdNotes,
     );
   }
 }

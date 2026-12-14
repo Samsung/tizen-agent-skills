@@ -22,6 +22,12 @@ function check(name, condition, details = "") {
 const calls = [];
 let vmList = "";
 let createOut = "[OK] done";
+let listOk = true;
+// A create can be made to "take" createSeconds by moving Date.now forward.
+let createSeconds = 0;
+let clockShift = 0;
+const realNow = Date.now;
+Date.now = () => realNow() + clockShift;
 let launchFails = false;
 
 const emulatorPath = require.resolve("../core/emulator");
@@ -34,9 +40,15 @@ Module._load = function mockPluginCache(request, parent, isMain) {
       resolveScript: () => ({ scriptPath: "/stub/tizen-emulator-manager.sh" }),
       execPluginScript: (_script, _winArgs, unixArgs) => {
         calls.push(unixArgs);
-        if (/-a list-vm/.test(unixArgs)) return vmList;
+        if (/-a list-vm/.test(unixArgs)) {
+          if (!listOk) return "Error: em-cli failed";
+          return vmList;
+        }
+        // The script lists only the profile's images.
         if (/-a list-platform/.test(unixArgs)) {
-          return "PLATFORM_LIST=tizen-8.0-x86_64,tv-samsung-10.0-x86_64,tizen-10.0-x86_64";
+          return /-p tv/.test(unixArgs)
+            ? "PLATFORM_LIST=tv-samsung-10.0-x86_64"
+            : "PLATFORM_LIST=tizen-8.0-x86_64,tizen-10.0-x86_64";
         }
         if (/-a list-template/.test(unixArgs)) {
           return [
@@ -44,7 +56,10 @@ Module._load = function mockPluginCache(request, parent, isMain) {
             "TEMPLATE_DETAIL=HD1080 TV|tv|1920x1080|2048",
           ].join("\n");
         }
-        if (/-a create/.test(unixArgs)) return createOut;
+        if (/-a create/.test(unixArgs)) {
+          clockShift += createSeconds * 1000;
+          return createOut;
+        }
         if (/-a launch/.test(unixArgs)) {
           if (launchFails) {
             const error = new Error("Command failed");
@@ -117,6 +132,42 @@ const launchCall = () => calls.find((a) => /-a launch/.test(a)) || "";
     JSON.stringify(r).slice(0, 400),
   );
   createOut = "[OK] done";
+
+  createOut = "TEMPLATE_FALLBACK=HD1080";
+  calls.length = 0;
+  r = await launchEmulator({});
+  check(
+    "a create that fell back from the 1080 template does not claim 1080",
+    r.status === "success" &&
+      /em-cli's default size/.test(r.warnings?.[0] || "") &&
+      !/created at 1080/.test(r.warnings?.[0] || ""),
+    JSON.stringify(r.warnings),
+  );
+  createOut = "[OK] done";
+
+  createSeconds = 100;
+  calls.length = 0;
+  r = await launchEmulator({ timeoutSec: 540 });
+  const launchWait = Number((launchCall().match(/-t (\d+)/) || [])[1]);
+  check(
+    "a 100 s create leaves the boot wait at most 440 s, and says so",
+    r.status === "success" &&
+      launchWait <= 440 &&
+      launchWait >= 430 &&
+      r.warnings?.some((w) => /boot wait was shortened/.test(w)),
+    `${launchCall()} | ${JSON.stringify(r.warnings)}`,
+  );
+  createSeconds = 0;
+
+  listOk = false;
+  calls.length = 0;
+  r = await launchEmulator({});
+  check(
+    "a VM listing with no VM_LIST= line is not 'no VMs': nothing is created",
+    r.status === "failure" && !createCall(),
+    JSON.stringify(r).slice(0, 300),
+  );
+  listOk = true;
 
   vmList = [
     "VM_LIST=Tizen-VM",

@@ -389,13 +389,33 @@ function Get-EmCliReason {
     return ($text -join ' | ')
 }
 
+# The VM's emulator.log, under TIZEN_SDK_DATA_PATH from sdk.info.
+function Get-EmulatorLogPath {
+    param([string]$Vm)
+    $dataPath = $null
+    if (Test-Path $sdkInfoPath) {
+        $m = Select-String -Path $sdkInfoPath -Pattern '^TIZEN_SDK_DATA_PATH=(.+)$' | Select-Object -First 1
+        if ($m) { $dataPath = $m.Matches[0].Groups[1].Value.Trim() }
+    }
+    if (-not $dataPath) { $dataPath = Join-Path (Split-Path $sdkRoot) "tizen-sdk-data" }
+    return (Join-Path $dataPath "emulator\vms\$Vm\logs\emulator.log")
+}
+
+# Lines in the VM's emulator.log now (0 when there is none yet).
+function Get-EmulatorLogLineCount {
+    param([string]$Vm)
+    $elog = Get-EmulatorLogPath $Vm
+    if (Test-Path $elog) { return @(Get-Content $elog -ErrorAction SilentlyContinue).Count }
+    return 0
+}
+
 # Post-mortem for a failed launch, the Windows counterpart of the .sh's
 # diagnose_launch_failure(). em-cli reports every cause as "Failed to start this
 # VM."; the reason is on the next lines or in emulator.log. Emits LAUNCH_DIAG
 # lines for parseLaunchDiagnostics. "advice" is for steps the user must agree to
 # (deleting a VM): the envelope lists "fix" lines as steps to run.
 function Write-LaunchDiagnosis {
-    param([string]$Vm, [object]$LaunchOut, [datetime]$Since)
+    param([string]$Vm, [object]$LaunchOut, [datetime]$Since, [int]$LogLinesBefore = 0)
     function Write-Diag([string]$Key, [string]$Value) {
         Write-Host "LAUNCH_DIAG=$Key|$($Value -replace '\|', ' ')"
     }
@@ -434,22 +454,19 @@ function Write-LaunchDiagnosis {
         Write-Diag "advice" "VM '$Vm' already had a running emulator process (PID $($running[0].ProcessId)) before this launch - wait for it to finish booting, or stop it, then relaunch"
     }
 
-    $dataPath = $null
-    if (Test-Path $sdkInfoPath) {
-        $m = Select-String -Path $sdkInfoPath -Pattern '^TIZEN_SDK_DATA_PATH=(.+)$' | Select-Object -First 1
-        if ($m) { $dataPath = $m.Matches[0].Groups[1].Value.Trim() }
-    }
-    if (-not $dataPath) { $dataPath = Join-Path (Split-Path $sdkRoot) "tizen-sdk-data" }
-    $elog = Join-Path $dataPath "emulator\vms\$Vm\logs\emulator.log"
+    $elog = Get-EmulatorLogPath $Vm
     if (-not (Test-Path $elog) -or (Get-Item $elog).LastWriteTime -lt $Since) { return }
 
     Write-Diag "emulator_log" $elog
     # The log may be appended to, so the cause is searched for only after a
-    # "Start emulator..." line stamped (HH:mm:ss, no date) within this launch.
+    # "Start emulator..." line written by this launch: past the lines the log
+    # had before it (a shorter log was rewritten), and stamped (HH:mm:ss, no
+    # date) within the launch.
     $lines = @(Get-Content $elog -ErrorAction SilentlyContinue)
+    $first = if ($lines.Count -ge $LogLinesBefore) { $LogLinesBefore } else { 0 }
     $window = ((Get-Date) - $Since).TotalSeconds + 5
     $runStart = -1
-    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+    for ($i = $lines.Count - 1; $i -ge $first; $i--) {
         if ($lines[$i] -match '^(\d\d):(\d\d):(\d\d)\.\d+\|.*Start emulator\.\.\.') {
             $at = New-TimeSpan -Hours $Matches[1] -Minutes $Matches[2] -Seconds $Matches[3]
             $offset = ($at - $Since.TimeOfDay).TotalSeconds
@@ -1079,6 +1096,7 @@ if ($Action -eq "launch") {
     # em-cli launch shares the detail/modify quirk: "Error: Failed to start
     # this VM." goes to stdout with exit 0, so the text is the only reliable
     # failure signal - trusting the exit code alone burns the full wait below.
+    $logLinesBefore = Get-EmulatorLogLineCount $VmName
     $launchStart = Get-Date
     $launchOut = Invoke-EmCli $launchArgs 2>&1
     if ($launchOut) { $launchOut | ForEach-Object { Write-Host $_ } }
@@ -1093,7 +1111,7 @@ if ($Action -eq "launch") {
                 exit 0
             }
         }
-        Write-LaunchDiagnosis -Vm $VmName -LaunchOut $launchOut -Since $launchStart
+        Write-LaunchDiagnosis -Vm $VmName -LaunchOut $launchOut -Since $launchStart -LogLinesBefore $logLinesBefore
         Write-Err "Failed to launch emulator VM '$VmName'."
         Write-Err "Check if the VM is already running, or launch it manually via Tizen Studio."
         exit 1
@@ -1453,11 +1471,12 @@ if ($Action -eq "create") {
 
         Write-Info "Launching emulator VM: $VmName"
         # Same stdout-Error-with-exit-0 quirk as the launch action above.
+        $logLinesBefore = Get-EmulatorLogLineCount $VmName
         $launchStart = Get-Date
         $launchOut = Invoke-EmCli @("launch", "-n", $VmName) 2>&1
         if ($launchOut) { $launchOut | ForEach-Object { Write-Host $_ } }
         if ($LASTEXITCODE -ne 0 -or (Test-EmCliFailed $launchOut)) {
-            Write-LaunchDiagnosis -Vm $VmName -LaunchOut $launchOut -Since $launchStart
+            Write-LaunchDiagnosis -Vm $VmName -LaunchOut $launchOut -Since $launchStart -LogLinesBefore $logLinesBefore
             Write-Err "Failed to launch emulator VM '$VmName'."
             Write-Err "Check if the VM is already running, or launch it manually via Tizen Studio."
             exit 1

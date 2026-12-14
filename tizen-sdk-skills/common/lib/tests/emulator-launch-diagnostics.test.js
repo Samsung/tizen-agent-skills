@@ -250,6 +250,17 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
       /\$Since\.TimeOfDay/.test(fn),
   );
   check(
+    "ps1 diagnosis: the start marker must come after the lines the log had before this launch",
+    /for \(\$i = \$lines\.Count - 1; \$i -ge \$first; \$i--\)/.test(fn) &&
+      (ps1Source.match(/-LogLinesBefore \$logLinesBefore/g) || []).length ===
+        2 &&
+      (
+        ps1Source.match(
+          /\$logLinesBefore = Get-EmulatorLogLineCount \$VmName\s+\$launchStart = Get-Date/g,
+        ) || []
+      ).length === 2,
+  );
+  check(
     "ps1 diagnosis: the recreate mentions RAM only when it passes --ram-size",
     /--ram-size \$ram"\s*\$kept = "platform, size and RAM"/.test(fn) &&
       fn.includes('$kept = "platform and size"'),

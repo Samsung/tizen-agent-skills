@@ -20,7 +20,8 @@ below use those release tags.
   used to stop with "No emulator VMs exist yet" when no `tizen` (or, with `--profile tv`, `tv`)
   VM existed. It now creates `tizen-vm` (`tv-vm` for TV; `-2`, `-3`… when another VM holds the
   name) at 1080 on the newest installed platform, then launches it like any other VM: the launch
-  options apply, a failed boot is a failure, and the first warning names the new VM. This covers the VS Code **Launch Emulator** command too. A `--vm-name` that does not
+  options apply, a failed boot is a failure, and the first warning names the new VM. The
+  create counts against the 540 s limit, so a slow create shortens the boot wait. This covers the VS Code **Launch Emulator** command too. A `--vm-name` that does not
   exist is still an error, and `mobile`, `wearable` and `iot` profiles are never created.
 
 - **VS Code: Command Palette guide.** `vscode/docs/command-palette-guide.md` (and a Korean
