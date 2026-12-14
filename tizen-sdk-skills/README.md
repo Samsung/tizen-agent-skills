@@ -483,7 +483,7 @@ or test suite is added.
 | VS Code extension tests | 142 cases in 3 files | `cd vscode && npm test` |
 | Hook tests | 261 cases | `bash common/hooks/hooks.test.sh` |
 | Integration TCs (`tests/tc/`) | 301 TCs in 294 YAML files — safe 76 / mutating 79 / device 146; approved 291 | `cd tests && node scripts/verify-doc-stats.mjs` |
-| Documentation | 227 Markdown files (`docs/` 95 in en/ko pairs), 66 SKILL.md | `git ls-files \| grep -c '\.md$'` |
+| Documentation | 229 Markdown files (`docs/` 95 in en/ko pairs), 66 SKILL.md | `git ls-files \| grep -c '\.md$'` |
 
 ### Releases
 
