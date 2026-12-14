@@ -101,16 +101,16 @@ below use those release tags.
   `Error: Failed to start this VM.`, and on Windows the envelope stopped there. `launch` and
   `create --launch` now add the cause and the fix: a missing skin (`modify --skin 1`) or a
   missing `emulator-v2` program (launch with `--emulator-path` pointing at the installed
-  `emulator`). The fix is also the envelope's `suggested_fix`, always a single command; when
-  both apply it is the skin fix. A VM whose base image belonged to another SDK install gets
-  advice to delete it and recreate it with its own platform, size and RAM (not its skin, file
-  sharing or hardware settings), or to install that platform first when this SDK lacks it. If
-  em-cli cannot report the VM's platform and size or this SDK's platforms, the advice says to
-  check them before deleting, and gives no recreate command. The advice comes under its own
-  "ask the user" heading, never as a step to run, because deleting erases the VM's data. The
-  cause is searched for in the whole `emulator.log` of that launch, and skipped when the log
-  has no start line for it. Its last 15 lines are added too, unless the VM was already running
-  before the launch.
+  `emulator`). The fix is also the envelope's `suggested_fix`, always a single command that
+  keeps a non-default `--timeout`; when both apply it is the skin fix. A VM whose base image
+  belonged to another SDK install gets advice to delete it and recreate it with its own
+  platform, size and RAM (not its skin, file sharing or hardware settings), or to install that
+  platform first when this SDK lacks it. If em-cli cannot report the VM's platform and size or
+  this SDK's platforms, the advice says to check them before deleting, and gives no recreate
+  command. The advice comes under its own "ask the user" heading, never as a step to run,
+  because deleting erases the VM's data. The cause is searched for in the whole `emulator.log`
+  of that launch, and skipped when the log has no start line stamped within that launch. Its
+  last 15 lines are added too, unless the VM was already running before the launch.
 
 - **Script installs keep one plugin cache version.** `setup.sh` / `setup.ps1` (and the
   `setup-all` / `setup-remote` scripts that call them) now remove the other `X.Y.Z` folders under

@@ -245,8 +245,10 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     !/Get-Content \$elog -Tail/.test(fn) && /Start emulator/.test(fn),
   );
   check(
-    "ps1 diagnosis: no base-image check without this run's start marker",
-    /\$runStart = -1/.test(fn) && /if \(\$runStart -ge 0\)/.test(fn),
+    "ps1 diagnosis: no base-image check without a start marker from this launch",
+    /\$runStart = -1/.test(fn) &&
+      /if \(\$runStart -ge 0\)/.test(fn) &&
+      /\$Since\.TimeOfDay/.test(fn),
   );
   check(
     "ps1 diagnosis: the recreate carries the VM's RAM when create accepts it",
@@ -258,8 +260,21 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
       !/\$running\.Count -gt 0\) \{[^}]*return/.test(fn),
   );
   check(
-    "ps1 diagnosis: a hung detail (124) skips list-platform",
-    /if \(\$LASTEXITCODE -ne 124\)/.test(fn),
+    "ps1 diagnosis: list-platform runs only after detail gave platform and size",
+    /if \(\$platform -and \$size\) \{\s*\$platformRaw = Invoke-EmCli "list-platform"/.test(
+      fn,
+    ),
+  );
+  check(
+    "ps1 diagnosis: a running VM is found by vm_name= or by its vms\\<vm>\\ path",
+    fn.includes("vm_name=$([regex]::Escape($Vm))") &&
+      fn.includes("vms[\\\\/]$([regex]::Escape($Vm))"),
+  );
+  check(
+    "ps1 diagnosis: the emulator-v2 fallback paths are built only for an emulator-v2 path",
+    fn.includes(
+      "if ($missing -match '[\\\\/]emulator-v2[\\\\/]') {\n            $altBin = Split-Path",
+    ) && fn.includes("$altBin = $null\n"),
   );
   check(
     "ps1 diagnosis: an empty platform list gets its own advice",
@@ -311,6 +326,11 @@ console.log("\n--- Windows (.ps1) launch diagnosis ---");
     "skin_missing + emulator_path → the skin fix alone, never a chained command",
     launchDiagnosisSuggestedFix(both, null) ===
       "node emulator-manager-cli.js modify --vm-name my-new-vm --skin 1",
+  );
+  check(
+    "emulator_path keeps a non-default --timeout",
+    launchDiagnosisSuggestedFix(v2, null, 600) ===
+      'node emulator-manager-cli.js launch --vm-name my-new-vm --timeout 600 --emulator-path "C:\\sdk\\platforms\\tizen-10.0\\common\\emulator\\bin"',
   );
   check(
     "emulator_path → launch --emulator-path",

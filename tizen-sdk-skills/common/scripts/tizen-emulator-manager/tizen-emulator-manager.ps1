@@ -414,9 +414,12 @@ function Write-LaunchDiagnosis {
         $missing = $Matches[1]
         # em-cli may print either separator. The installed emulator's bin must
         # hold the same launcher (emulator.cmd in both layouts), not just exist.
-        $altBin = Split-Path ($missing -replace '[\\/]emulator-v2[\\/]', '\emulator\')
-        $altLauncher = Join-Path $altBin (Split-Path $missing -Leaf)
-        if ($missing -match '[\\/]emulator-v2[\\/]' -and (Test-Path $altLauncher -PathType Leaf)) {
+        $altBin = $null
+        if ($missing -match '[\\/]emulator-v2[\\/]') {
+            $altBin = Split-Path ($missing -replace '[\\/]emulator-v2[\\/]', '\emulator\')
+            if (-not (Test-Path (Join-Path $altBin (Split-Path $missing -Leaf)) -PathType Leaf)) { $altBin = $null }
+        }
+        if ($altBin) {
             Write-Diag "suggest" "emulator_path=$altBin"
             Write-Diag "fix" "This SDK has no emulator-v2 ($missing). Launch with the installed emulator: $cli launch --vm-name $Vm --emulator-path `"$altBin`""
         } else {
@@ -428,7 +431,9 @@ function Write-LaunchDiagnosis {
     # name for it yet) keeps writing emulator.log: its tail would be healthy
     # boot output, so it is not shown. A process this failed launch started is
     # newer than $Since and does not count. The cause is still searched for.
-    $vmArg = "vm_name=$([regex]::Escape($Vm))(\s|`"|$)"
+    # QEMU carries -append "vm_name=<vm> ..."; the emulator.cmd launcher carries
+    # --conf "...\vms\<vm>\vm_launch.conf". Either marks this VM's process.
+    $vmArg = "vm_name=$([regex]::Escape($Vm))(\s|`"|$)|[\\/]vms[\\/]$([regex]::Escape($Vm))[\\/]"
     $running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -match $vmArg -and $_.CreationDate -lt $Since })
     if ($running.Count -gt 0) {
@@ -447,13 +452,21 @@ function Write-LaunchDiagnosis {
     Write-Diag "emulator_log" $elog
     # Search this run's whole log, not a fixed tail: QEMU's shutdown output can
     # push the cause far from the end. A run starts at "Start emulator...".
-    # Without that marker this run cannot be told apart from older ones in an
-    # appended log, so the base-image check is skipped rather than risk
+    # The marker counts only if its own timestamp ("HH:mm:ss.fff|...") falls in
+    # this launch, so an older run's marker in an appended log never does.
+    # Without such a marker the base-image check is skipped rather than risk
     # advising a delete for a past failure; the tail is still shown.
     $lines = @(Get-Content $elog -ErrorAction SilentlyContinue)
+    $window = ((Get-Date) - $Since).TotalSeconds + 5
     $runStart = -1
     for ($i = $lines.Count - 1; $i -ge 0; $i--) {
-        if ($lines[$i] -match 'Start emulator\.\.\.') { $runStart = $i; break }
+        if ($lines[$i] -match '^(\d\d):(\d\d):(\d\d)\.\d+\|.*Start emulator\.\.\.') {
+            $at = New-TimeSpan -Hours $Matches[1] -Minutes $Matches[2] -Seconds $Matches[3]
+            $offset = ($at - $Since.TimeOfDay).TotalSeconds
+            if ($offset -lt -5) { $offset += 86400 }   # the run crossed midnight
+            if ($offset -le $window) { $runStart = $i }
+            break
+        }
     }
     $backing = $null
     if ($runStart -ge 0) {
@@ -481,11 +494,12 @@ function Write-LaunchDiagnosis {
                 $ram = $f[4]
             }
         }
-        # A detail that hit Invoke-EmCli's timeout (124) means em-cli is hung:
-        # skip list-platform rather than wait out a second timeout.
+        # list-platform runs only once detail gave the VM's platform and size:
+        # without them the advice is "check first" whatever it says, and a
+        # detail that failed or hit the 124 timeout must not cost a second wait.
         $listed = $false
         $installed = @()
-        if ($LASTEXITCODE -ne 124) {
+        if ($platform -and $size) {
             $platformRaw = Invoke-EmCli "list-platform" 2>&1
             $listed = $LASTEXITCODE -eq 0 -and -not (Test-EmCliFailed $platformRaw)
             $installed = @($platformRaw |

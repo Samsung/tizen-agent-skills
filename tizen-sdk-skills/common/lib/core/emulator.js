@@ -636,7 +636,7 @@ function launchDiagnosisDetails(diag, combined) {
  * Prefers the script-resolved VM name: on a no-name launch the script picks
  * the first VM itself, so the caller's own vmName may be empty.
  */
-function launchDiagnosisSuggestedFix(diag, vmName) {
+function launchDiagnosisSuggestedFix(diag, vmName, timeout) {
   const vm = diag.vm || vmName || "<vm>";
   if (diag.suggestions.includes("enable_hw_virtualization")) {
     return `node emulator-manager-cli.js modify --vm-name ${vm} --hw-virtualization yes`;
@@ -652,8 +652,9 @@ function launchDiagnosisSuggestedFix(diag, vmName) {
   const emulatorPath = diag.suggestions.find((s) =>
     s.startsWith("emulator_path="),
   );
+  // launchRetryCommand keeps a non-default --timeout the caller asked for.
   return emulatorPath
-    ? `node emulator-manager-cli.js launch --vm-name ${vm} --emulator-path "${emulatorPath.slice("emulator_path=".length)}"`
+    ? `${launchRetryCommand(vm, timeout)} --emulator-path "${emulatorPath.slice("emulator_path=".length)}"`
     : null;
 }
 
@@ -2033,7 +2034,7 @@ function createFailureError(state, opts, error, command, startTime) {
       `VM '${createdVm}' was created, but launching it failed. The VM exists — after fixing ` +
         `the host (see details), relaunch it instead of re-creating: ` +
         `${launchRetryCommand(createdVm, state.launchTimeoutSec)}.`,
-      launchDiagnosisSuggestedFix(diag, createdVm),
+      launchDiagnosisSuggestedFix(diag, createdVm, state.launchTimeoutSec),
       startTime,
       launchDiagnosisDetails(diag, scriptOutput),
     );
@@ -2586,7 +2587,7 @@ function launchFailureError(
       diag.phase === "connect_timeout"
         ? `Emulator launch failed: the VM started but never connected to sdb within ${timeout}s. See details for the boot diagnosis.`
         : `Emulator launch failed: em-cli reported a launch error. See details for the boot diagnosis.`,
-      launchDiagnosisSuggestedFix(diag, vmName),
+      launchDiagnosisSuggestedFix(diag, vmName, timeout),
       startTime,
       launchDiagnosisDetails(diag, combined),
     );
