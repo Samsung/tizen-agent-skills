@@ -32,7 +32,8 @@ const DALI_REPOS = ["dali-core", "dali-adaptor", "dali-ui"];
 const GITHUB = "https://github.com/dalihub";
 
 // Commits verified to build together; setup --latest takes each branch tip
-// instead. dali-ui has no master: its default branch is devel.
+// instead. dali-ui has no master: its default branch is devel. How to bump
+// them before a release: CONTRIBUTING.md section 9.
 const DALI_PINS = {
   "dali-core": {
     branch: "master",
@@ -404,7 +405,11 @@ function cloneRepos(paths, names, latest) {
       : [["clone", "--depth", "1", url, dir]];
     for (const args of cmds) {
       const res = runStep(step, "git", args, opts);
-      if (!res.ok) return { name: step, res };
+      if (!res.ok) {
+        // A half-made clone would be skipped as present on the next setup.
+        fs.rmSync(dir, { recursive: true, force: true });
+        return { name: step, res };
+      }
     }
   }
   return null;

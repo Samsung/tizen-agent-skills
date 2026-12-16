@@ -276,6 +276,29 @@ test("setup clones the pinned commits by default and the branch tips with --late
   );
 });
 
+test("a failed pinned clone leaves no folder behind for the next setup", () => {
+  if (process.platform === "win32") return;
+  // git init creates the folder, then fetch fails as it would offline.
+  const bin = tmpDir();
+  fs.writeFileSync(
+    path.join(bin, "git"),
+    `#!/bin/sh\nfor a; do last="$a"; done\ncase "$*" in init*) mkdir -p "$last";; *fetch*) exit 128;; esac\n`,
+    { mode: 0o755 },
+  );
+  const paths = dali.workspacePaths(tmpDir());
+  const savedPath = process.env.PATH;
+  process.env.PATH = bin + path.delimiter + savedPath;
+  let fail;
+  try {
+    fail = dali.cloneRepos(paths, ["dali-ui"], false);
+  } finally {
+    process.env.PATH = savedPath;
+  }
+  assert.strictEqual(fail.name, "clone-dali-ui");
+  assert.strictEqual(fail.res.status, 128);
+  assert.ok(!fs.existsSync(path.join(paths.workspace, "dali-ui")));
+});
+
 test("CLI: vscode writes the missing .vscode files and never overwrites", async () => {
   const parent = tmpDir();
   await dali.create({ name: "VsApp", parentPath: parent });
