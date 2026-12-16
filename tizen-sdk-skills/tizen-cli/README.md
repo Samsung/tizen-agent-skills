@@ -9,7 +9,7 @@ exposing the shared workflows as standard CLI commands.
 tizen-sdk <command> [--options...]             # standalone launcher (bin/tizen-sdk.js)
 ```
 
-## Commands (flat, 36)
+## Commands (flat, 38)
 
 | Command            | Purpose                                                                        |
 | ------------------ | ------------------------------------------------------------------------------ |
@@ -27,6 +27,7 @@ tizen-sdk <command> [--options...]             # standalone launcher (bin/tizen-
 | `download-mobile-platform` | Download and install the Tizen Mobile platform package (MOBILE-{version}), optionally with IOT-Headed |
 | `install-rootstrap` | Install a custom rootstrap ZIP into the Tizen SDK                              |
 | `dotnet-setup`     | Verify .NET SDK + install the Tizen .NET workload                              |
+| `dali-desktop`     | DALi3 desktop development: build DALi on the host, create/build/run apps in a desktop window, debug with lldb, write VS Code (CodeLLDB) files |
 | `check-node`       | Verify Node.js is installed and on PATH                                        |
 | `check-disk-space` | Verify free disk space before SDK install                                      |
 | `create-project`   | Scaffold a Native/DotNET/WebApp/TV/Platform project from SDK templates (Platform produces .rpm via GBS) |
@@ -37,6 +38,7 @@ tizen-sdk <command> [--options...]             # standalone launcher (bin/tizen-
 | `create-emulator`  | Create a custom Tizen emulator VM (also list/delete platforms, templates, VMs) |
 | `launch-emulator`  | Launch an existing Tizen emulator VM via em-cli                                |
 | `emulator-manager` | Full em-cli surface: create, delete, launch, list, modify, reset, capture VMs |
+| `ecp`              | Run one Emulator Control Panel (ecp-cli) request against a running emulator (device list, help, battery, …) |
 | `device-manager`   | Find a connected device via sdb, list all devices, or stop a running emulator  |
 | `install-app`      | Install (and optionally run) a .tpk/.wgt/.rpm on a device                     |
 | `sdb-helper`       | Run the correct sdb command from a natural-language request                    |
@@ -74,6 +76,7 @@ the Commander program at build time (`--schema`). Below is the full reference.
 | `download-mobile-platform` | —                                                                        | `--platform-version`, `--include-iot-headed`, `--iot-headed-version`, `--force`, `--download-jobs` (1–8)                                                                           |
 | `install-rootstrap` | `--zip-path`                                                                   | `--force`                                                                                     |
 | `dotnet-setup`     | —                                                                                | `--force`, `--workload-version`, `--no-install-sdk`, `--sdk-channel`, `--dotnet-root`, `--persist-env`                                                                             |
+| `dali-desktop`     | —                                                                                | `--action` (check/setup/create/build/run/vscode/debug), `--workspace`, `--name`, `--parent-path`, `--project`, `--width`, `--height`, `--skip-deps`, `--break`, `--print`, `--timeout` |
 | `check-node`       | —                                                                                | —                                                                                                                                                                                  |
 | `check-disk-space` | —                                                                                | `--path`, `--required-gb` (default: `15`)                                                                                                                                          |
 | `create-project`   | `--type` (`native`\|`dotnet`\|`webapp`\|`rpk`\|`tv`\|`platform`), `--template`, `--parent-path`, `--name` | `--force` (replace existing target folder), `--open`, `--platform-version`                                                                                                         |
@@ -84,6 +87,7 @@ the Commander program at build time (`--schema`). Below is the full reference.
 | `create-emulator`  | —                                                                                | `--action` (default: `create`, enum: `create`\|`list-platform`\|`list-template`\|`list-vm`\|`delete`), `--vm-name`, `--platform`, `--size`, `--assume-defaults`, `--template`, `--default`, `--profile` (default: `tizen`), `--launch`, `--timeout`, `--raw-image-path` |
 | `launch-emulator`  | —                                                                                | `--vm-name` (default: first VM), `--timeout` (default: `300`)                                                                                                                       |
 | `emulator-manager` | —                                                                                | `--action` (default: `create`, enum: `create`\|`delete`\|`launch`\|`list-vm`\|`list-platform`\|`list-template`\|`detail`\|`modify`\|`reset`\|`create-image`), `--vm-name`, `--size`, `--assume-defaults`, `--template`, `--default`, `--platform`, `--profile` (default: `tizen`), `--launch`, `--skin`, `--ram-size`, `--file-sharing-path`, `--hw-virtualization`, `--hw-gl-acceleration`, `--custom-path`, `--raw-image-path`, `--output-dir`, `--compress`, `--confirm`, `--detail`, `--count`, `--timeout` (default: `300`), `--emulator-path` |
+| `ecp`              | `--request`                                                                      | `--target`, `--version`, `--profile` |
 | `device-manager`   | —                                                                                | `--action` (default: `start`, enum: `start`\|`stop`\|`list`), `--timeout` (default: `300`), `--vm-name` (default: `tizen-vm-default`), `--profile` (default: `tizen`, enum: `tizen`\|`tv`) |
 | `install-app`      | `--package`                                                                     | `--serial`, `--run`, `--reset-rds`                                                                                                                                                 |
 | `sdb-helper`       | `--request`                                                                      | `--serial`                                                                                                                                                                         |
@@ -148,7 +152,7 @@ src/               TypeScript plugin shell (command engine + declarative specs i
                    --schema/--doctor/--capabilities) — requires ../common/lib/core
 ../common/lib/     Shared CommonJS domain logic (single source of truth)
 ../common/scripts/ Platform .ps1/.sh feature scripts → copied to dist/scripts
-skills/            32 SKILL.md files for agents driving tizen-sdk (30 + umbrella router + tizen-list-templates) → dist/skills
+skills/            33 SKILL.md files for agents driving tizen-sdk (31 + umbrella router + tizen-list-templates) → dist/skills
 bin/               Standalone launcher (tizen-sdk.js): loads the bundle and calls
                    run() → copied to dist/bin
 ```

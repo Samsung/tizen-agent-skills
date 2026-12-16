@@ -29,12 +29,15 @@
 - **`tizen-sdk dali-desktop`과 VS Code 커맨드 팔레트의 DALi 항목.** CLI에
   `dali-desktop --action check|setup|create|build|run`이 추가되고, 확장에 **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App**, **Run App**이 추가됩니다. Create
-  App은 앱 이름과 상위 폴더를 묻고, 만든 프로젝트를 열 수 있게 합니다.
+  App은 앱 이름과 상위 폴더를 묻고, 만든 프로젝트를 열 수 있게 합니다. tizen-cli 플러그인에
+  `tizen-dali-desktop` 스킬이 추가되고, `tizen-sdk` 우산 스킬이 DALi 데스크톱 요청을 이 스킬로 보냅니다.
 - **VS Code에서 DALi 디버깅.** `setup`과 앱 빌드가 `CMAKE_BUILD_TYPE=Debug`를 씁니다. `create`와
   새 `vscode` 동작은 `.vscode/launch.json`("DALi: Debug", CodeLLDB)과 `tasks.json`("DALi: Build")을
-  쓰며, 이미 있는 파일은 덮어쓰지 않습니다. **Tizen AI: DALi Desktop: Debug App**은 이 파일을 쓰고,
+  쓰며, 이미 있는 파일은 덮어쓰지 않습니다. 홈 폴더 아래 경로는 `${userHome}`으로 써서 파일을
+  커밋해 공유할 수 있습니다. **Tizen AI: DALi Desktop: Debug App**은 이 파일을 쓰고,
   CodeLLDB가 없거나 Apple Silicon에서 x64판이면 설치한 뒤(arm64 앱은 arm64판만 디버깅할 수 있고,
-  VS Code가 Rosetta로 돌면 마켓은 x64판을 줍니다) 디버깅을 시작합니다.
+  VS Code가 Rosetta로 돌면 마켓은 x64판을 줍니다) 디버깅을 시작합니다. 고정된 CodeLLDB VSIX는
+  설치 전에 SHA-256을 확인합니다.
 - **프롬프트·CLI에서 DALi 디버깅 (`dali-desktop debug`).** Debug 빌드한 앱을 lldb로 실행해 중단점
   (`--break main.cpp:39` 또는 함수 이름), 크래시, `--timeout`(기본 60초) 중 먼저 오는 시점까지
   진행하고, `status`(`stopped`, `crashed`, `exited`, `timeout`), `stop_reason`, 스택(`frames`),

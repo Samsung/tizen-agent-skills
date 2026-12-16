@@ -7,10 +7,13 @@
  * create, build and run DALi C++ apps in a desktop window — no emulator.
  *
  *   check   — host tools and workspace state
- *   setup   — host dependencies + clone + CMake build into <workspace>/dali-env
- *   create  — new app folder (CMakeLists.txt + src/main.cpp)
- *   build   — CMake build of an app against dali-env
+ *   setup   — host dependencies + clone + CMake Debug build into <workspace>/dali-env
+ *   create  — new app folder (CMakeLists.txt + src/main.cpp + .vscode files)
+ *   build   — CMake Debug build of an app against dali-env
  *   run     — build, then start the app detached and confirm it came up
+ *   vscode  — write the missing .vscode launch/tasks files (CodeLLDB)
+ *   debug   — build, run under lldb --batch to a breakpoint, crash or timeout,
+ *             and report the stop, stack and variables
  *
  * Verified on macOS (Apple Silicon). The Ubuntu and Windows paths follow the
  * dalihub READMEs (dali-ci-env packages, windows-dependencies scripts) and are
@@ -108,6 +111,13 @@ const GRACE_MS = 2000;
 const BUILD_TYPE = "Debug";
 const LAUNCH_NAME = "DALi: Debug";
 const CODELLDB_VERSION = "1.12.3";
+// SHA-256 of the CodeLLDB release VSIXes above; checked before installing.
+const CODELLDB_SHA256 = {
+  "codelldb-darwin-arm64.vsix":
+    "2f114a990e1b368dd1dbd33c80c0e719767af2d228391ec0df0571c957f9ac91",
+  "codelldb-darwin-x64.vsix":
+    "e25cc716b94c62c07fec268ff2785d2b797245b160502baef8b9c970a0c4d8e8",
+};
 const BUILD_TASK = "DALi: Build";
 
 // ---------------------------------------------------------------- host ----
@@ -895,6 +905,26 @@ async function build({ project, workspace } = {}) {
 
 // -------------------------------------------------------------- vscode ----
 
+/**
+ * Values under the home directory as ${userHome}/…, which VS Code expands, so
+ * an app repository can commit its .vscode files without a personal path.
+ */
+function portableEnv(vars, home = os.homedir()) {
+  return Object.fromEntries(
+    Object.entries(vars).map(([k, v]) => [
+      k,
+      String(v)
+        .split(path.delimiter)
+        .map((p) =>
+          p === home || p.startsWith(home + path.sep)
+            ? "${userHome}" + p.slice(home.length)
+            : p,
+        )
+        .join(path.delimiter),
+    ]),
+  );
+}
+
 function vscodeFileContents(target, paths, host) {
   const prefix = nativePrefix(host).join(" ");
   const cmake = (args) => [prefix, "cmake", args].filter(Boolean).join(" ");
@@ -909,7 +939,7 @@ function vscodeFileContents(target, paths, host) {
           program: "${workspaceFolder}/build/" + target,
           cwd: "${workspaceFolder}",
           env: {
-            ...daliOnlyEnv(paths, host),
+            ...portableEnv(daliOnlyEnv(paths, host)),
             DALI_WINDOW_WIDTH: "480",
             DALI_WINDOW_HEIGHT: "800",
           },
@@ -929,7 +959,7 @@ function vscodeFileContents(target, paths, host) {
           ].join(" && "),
           options: {
             cwd: "${workspaceFolder}",
-            env: daliOnlyEnv(paths, host),
+            env: portableEnv(daliOnlyEnv(paths, host)),
           },
           group: { kind: "build", isDefault: true },
           problemMatcher: ["$gcc"],
@@ -981,6 +1011,7 @@ function codelldbInfo(host) {
     vsix_url: vsix
       ? `https://github.com/vadimcn/codelldb/releases/download/v${CODELLDB_VERSION}/${vsix}`
       : null,
+    vsix_sha256: vsix ? CODELLDB_SHA256[vsix] : null,
   };
 }
 
@@ -1445,6 +1476,9 @@ module.exports = {
   setenvText,
   macosConfigureArgs,
   vscodeFileContents,
+  portableEnv,
+  codelldbInfo,
+  runLldb,
   cmakeListsTemplate,
   APP_NAME_RE,
   BREW_PACKAGES,

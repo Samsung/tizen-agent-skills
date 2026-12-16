@@ -60,6 +60,7 @@ import {
   projectNameProblem,
   daliAppNameProblem,
   machOArch,
+  sha256Problem,
   summarizeEnvelope,
 } from "../cli/argv";
 
@@ -1123,6 +1124,15 @@ test("projectNameProblem applies the 10 letters/digits rule", () => {
   assert.match(projectNameProblem("MyApp") ?? "", /has 5/);
   assert.match(projectNameProblem("") ?? "", /Enter an app name/);
   assert.match(projectNameProblem("ws/MyTizenWebApp") ?? "", /not a path/);
+});
+
+test("sha256Problem accepts only the expected digest", () => {
+  const data = new TextEncoder().encode("abc");
+  const abc =
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  assert.strictEqual(sha256Problem(data, abc), undefined);
+  assert.strictEqual(sha256Problem(data, abc.toUpperCase()), undefined);
+  assert.ok(sha256Problem(data, "0".repeat(64))?.includes("mismatch"));
 });
 
 test("machOArch reads the CPU type of a Mach-O header", () => {

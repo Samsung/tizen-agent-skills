@@ -13,7 +13,7 @@ The extension ships the skill and agent asset tree, so entries below cover both 
   this machine and create, run and debug DALi C++ apps in a desktop window. **Debug App** writes
   the missing `.vscode/launch.json` and `tasks.json` of the open app, installs CodeLLDB when it is
   missing — its arm64 build on Apple Silicon, also when VS Code runs under Rosetta and the
-  marketplace would pick the x64 build — and starts the "DALi: Debug" configuration. The
+  marketplace would pick the x64 build, after checking the pinned VSIX against its SHA-256 — and starts the "DALi: Debug" configuration. The
   Command Palette guide has a new DALi desktop section.
 
 - **(skills) `tizen-dali-desktop`.** A new skill and agent for DALi desktop development and

@@ -159,6 +159,82 @@ test("VS Code files: CodeLLDB launch with the DALi env and a Debug build task", 
   assert.ok("LD_LIBRARY_PATH" in linux["launch.json"].configurations[0].env);
 });
 
+test("VS Code files: paths under home become ${userHome}", () => {
+  const home = path.join(path.sep, "home", "dev");
+  const other = path.join(path.sep, "opt", "dali");
+  const out = dali.portableEnv(
+    {
+      A: [path.join(home, "ws", "lib"), other].join(path.delimiter),
+      B: home,
+      C: home + "2",
+    },
+    home,
+  );
+  assert.strictEqual(
+    out.A,
+    ["${userHome}" + path.sep + path.join("ws", "lib"), other].join(
+      path.delimiter,
+    ),
+  );
+  assert.strictEqual(out.B, "${userHome}");
+  assert.strictEqual(out.C, home + "2", "a sibling of home is not under home");
+  const files = dali.vscodeFileContents(
+    "App",
+    dali.workspacePaths(path.join(os.homedir(), "ws")),
+    ARM_MAC,
+  );
+  const env = files["launch.json"].configurations[0].env;
+  assert.ok(env.DYLD_LIBRARY_PATH.startsWith("${userHome}"));
+  assert.ok(!JSON.stringify(files).includes(os.homedir()));
+});
+
+test("CodeLLDB: macOS gets a pinned VSIX with its SHA-256, Linux the marketplace", () => {
+  const arm = dali.codelldbInfo(ARM_MAC);
+  assert.strictEqual(arm.vsix, "codelldb-darwin-arm64.vsix");
+  assert.ok(
+    /\/download\/v\d+\.\d+\.\d+\/codelldb-darwin-arm64\.vsix$/.test(
+      arm.vsix_url,
+    ),
+  );
+  assert.ok(/^[0-9a-f]{64}$/.test(arm.vsix_sha256));
+  const x64 = dali.codelldbInfo({ platform: "darwin", arch: "x64" });
+  assert.ok(/^[0-9a-f]{64}$/.test(x64.vsix_sha256));
+  assert.notStrictEqual(arm.vsix_sha256, x64.vsix_sha256);
+  const linux = dali.codelldbInfo({ platform: "linux", arch: "x64" });
+  assert.deepStrictEqual(
+    [linux.vsix, linux.vsix_url, linux.vsix_sha256],
+    [null, null, null],
+  );
+});
+
+test("debug timeout stops lldb and every process below it", async () => {
+  if (process.platform === "win32") return;
+  // A stand-in for lldb whose child plays the app: both must be gone after the timeout.
+  const bin = tmpDir();
+  fs.writeFileSync(
+    path.join(bin, "lldb"),
+    '#!/bin/sh\nsleep 30 &\necho "child=$!"\nwait\n',
+    { mode: 0o755 },
+  );
+  const log = path.join(tmpDir(), "debug.log");
+  const savedPath = process.env.PATH;
+  process.env.PATH = bin + path.delimiter + savedPath;
+  let res;
+  try {
+    res = await dali.runLldb([], {
+      cwd: bin,
+      log,
+      prefix: [],
+      timeoutMs: 1000,
+    });
+  } finally {
+    process.env.PATH = savedPath;
+  }
+  assert.strictEqual(res.timedOut, true);
+  const pid = Number(fs.readFileSync(log, "utf8").match(/child=(\d+)/)[1]);
+  assert.throws(() => process.kill(pid, 0), /ESRCH/);
+});
+
 test("CLI: vscode writes the missing .vscode files and never overwrites", async () => {
   const parent = tmpDir();
   await dali.create({ name: "VsApp", parentPath: parent });

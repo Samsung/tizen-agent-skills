@@ -19,6 +19,7 @@ import {
   fileFilters,
   installedPlatforms,
   machOArch,
+  sha256Problem,
   missingRequired,
   pathKind,
   platformVersionProblem,
@@ -539,6 +540,7 @@ interface CodelldbInfo {
   extension: string;
   vsix: string | null;
   vsix_url: string | null;
+  vsix_sha256: string | null;
 }
 
 const DALI_LAUNCH = "DALi: Debug";
@@ -637,7 +639,7 @@ async function installCodelldb(
         title: "Installing CodeLLDB",
       },
       async () => {
-        if (!info.vsix || !info.vsix_url) {
+        if (!info.vsix || !info.vsix_url || !info.vsix_sha256) {
           await vscode.commands.executeCommand(
             "workbench.extensions.installExtension",
             info.extension,
@@ -648,10 +650,13 @@ async function installCodelldb(
         // which is x64 under Rosetta, so the right build is downloaded.
         const res = await fetch(info.vsix_url);
         if (!res.ok) throw new Error(`${info.vsix_url}: HTTP ${res.status}`);
+        const data = Buffer.from(await res.arrayBuffer());
+        const bad = sha256Problem(data, info.vsix_sha256);
+        if (bad) throw new Error(`${info.vsix}: ${bad}`);
         const dir = ctx.globalStorageUri.fsPath;
         fs.mkdirSync(dir, { recursive: true });
         const file = path.join(dir, info.vsix);
-        fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+        fs.writeFileSync(file, data);
         await vscode.commands.executeCommand(
           "workbench.extensions.installExtension",
           vscode.Uri.file(file),

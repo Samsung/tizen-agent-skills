@@ -5,6 +5,8 @@
 // schema types, argv building and envelope summaries. Unit-tested in
 // test/pure.test.ts.
 
+import { createHash } from "crypto";
+
 /** One option as `tizen-sdk --schema` describes it. */
 export interface OptionSchema {
   type: string;
@@ -246,4 +248,15 @@ export function machOArch(header: Uint8Array): string | undefined {
   if (view.getUint32(0, true) !== 0xfeedfacf) return undefined;
   const cpu = view.getUint32(4, true);
   return cpu === 0x0100000c ? "arm64" : cpu === 0x01000007 ? "x64" : undefined;
+}
+
+/** Why `data` does not have the expected SHA-256, or undefined when it does. */
+export function sha256Problem(
+  data: Uint8Array,
+  expected: string,
+): string | undefined {
+  const actual = createHash("sha256").update(data).digest("hex");
+  return actual === expected.toLowerCase()
+    ? undefined
+    : `SHA-256 mismatch (expected ${expected}, got ${actual}); the file was not installed.`;
 }

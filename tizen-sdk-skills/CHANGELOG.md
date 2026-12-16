@@ -31,13 +31,16 @@ below use those release tags.
 - **`tizen-sdk dali-desktop` and DALi entries in the VS Code Command Palette.** The CLI gains
   `dali-desktop --action check|setup|create|build|run`, and the extension adds **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App** and **Run App**. Create App asks for
-  the app name and parent folder and offers to open the new project.
+  the app name and parent folder and offers to open the new project. The tizen-cli plugin gains the
+  `tizen-dali-desktop` skill, and the `tizen-sdk` umbrella routes DALi desktop requests to it.
 - **DALi debugging in VS Code.** `setup` and app builds use `CMAKE_BUILD_TYPE=Debug`. `create`
   and the new `vscode` action write `.vscode/launch.json` ("DALi: Debug", CodeLLDB) and
-  `tasks.json` ("DALi: Build") without overwriting existing files. **Tizen AI: DALi Desktop:
+  `tasks.json` ("DALi: Build") without overwriting existing files; paths under the home folder
+  are written as `${userHome}`, so the files can be committed and shared. **Tizen AI: DALi Desktop:
   Debug App** writes them, installs CodeLLDB when it is missing or is the x64 build on Apple
   Silicon (only the arm64 build can debug the arm64 app, and the marketplace gives the x64
-  build when VS Code runs under Rosetta), then starts debugging.
+  build when VS Code runs under Rosetta), then starts debugging. The pinned CodeLLDB VSIX is
+  checked against its SHA-256 before it is installed.
 - **DALi debugging from a prompt or the CLI (`dali-desktop debug`).** Runs the Debug-built app
   under lldb until a breakpoint (`--break main.cpp:39` or a function), a crash or `--timeout`
   (default 60 s), and returns `status` (`stopped`, `crashed`, `exited`, `timeout`),
