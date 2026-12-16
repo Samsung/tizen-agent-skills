@@ -471,6 +471,12 @@ export const SDK_SPECS: CommandSpec[] = [
           "Skip host dependencies (Homebrew/vcpkg, apt check, install.ps1) and rebuild DALi only (setup)",
         default: false,
       },
+      {
+        flags: "--latest",
+        description:
+          "Clone the branch tips of the DALi repositories instead of the pinned commits verified to build together (setup; new clones only)",
+        default: false,
+      },
     ],
     handler: (o) => {
       const opts = {
@@ -481,6 +487,7 @@ export const SDK_SPECS: CommandSpec[] = [
         width: o.width,
         height: o.height,
         skipDeps: !!o.skipDeps,
+        latest: !!o.latest,
         breakAt: o.break,
         print: o.print,
         ...(o.timeout !== undefined ? { timeout: o.timeout } : {}),

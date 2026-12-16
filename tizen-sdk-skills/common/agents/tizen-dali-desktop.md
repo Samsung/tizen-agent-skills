@@ -19,7 +19,7 @@ _tz_o=; [ -z "${ZSH_VERSION:-}" ] || { [[ ! -o nomatch ]] || _tz_o=1; unsetopt n
 node "$CLI" check
 # Actions:
 #   node "$CLI" check  [--workspace <dir>]
-#   node "$CLI" setup  [--workspace <dir>] [--skip-deps] [--jobs <n>]      # 30-90 min first time
+#   node "$CLI" setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]      # 30-90 min first time
 #   node "$CLI" create --name <AppName> [--parent-path <dir>]
 #   node "$CLI" build  --project <dir> [--workspace <dir>]
 #   node "$CLI" run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>]

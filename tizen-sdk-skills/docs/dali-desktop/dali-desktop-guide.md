@@ -52,7 +52,7 @@ C# NUI 앱은 다루지 않습니다.
 | Homebrew 패키지 | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — 이미 있는 것은 건너뜀. `dali-adaptor`의 macOS 빌드가 EFL(ecore)을 씁니다. |
 | vcpkg | `~/dali-workspace/vcpkg`에 클론·부트스트랩. Apple Silicon은 `arm64-osx`, Intel은 `x64-osx` |
 | vcpkg 패키지 (19개) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
-| DALi 소스 | `dali-core`, `dali-adaptor`, `dali-ui`를 dalihub에서 `--depth 1`로 클론 |
+| DALi 소스 | `dali-core`, `dali-adaptor`, `dali-ui`를 dalihub에서 받음. 기본은 runner에 고정된, 함께 빌드되는 것을 확인한 커밋만 받고(`--depth 1`), `--latest`를 주면 각 브랜치의 최신 커밋을 받음 |
 | DALi 빌드 결과 | CMake + Ninja, `CMAKE_BUILD_TYPE=Debug`로 빌드해 `~/dali-workspace/dali-env`에 설치 |
 | `setenv` | 터미널에서 직접 빌드할 때 쓰는 환경 변수 파일 (`source ~/dali-workspace/setenv`) |
 
@@ -123,7 +123,15 @@ tizen-sdk dali-desktop --action check
 ```bash
 tizen-sdk dali-desktop --action setup            # 처음: 35–45분
 tizen-sdk dali-desktop --action setup --skip-deps # Homebrew/vcpkg는 건너뛰고 DALi만 다시 빌드
+tizen-sdk dali-desktop --action setup --latest    # 고정 커밋 대신 각 브랜치의 최신 커밋으로 클론
 ```
+
+**어떤 커밋을 받나.** `setup`은 세 저장소를 함께 빌드되는 것으로 확인한 커밋으로 받습니다
+(`dali-core`·`dali-adaptor`는 `master`, `dali-ui`는 기본 브랜치가 `devel`). 각 저장소의 최신 커밋은
+서로 어긋날 때가 있어서입니다. 예를 들어 `dali-ui`가 GitHub에 아직 올라오지 않은 `dali-adaptor` API를
+먼저 쓰면 컴파일되지 않습니다. 최신이 필요하면 `--latest`를 주세요. 이 경우 빌드가 실패할 수 있습니다.
+이미 받아 둔 저장소는 건드리지 않으므로, 나중에 최신으로 올리려면 그 폴더에서 `git pull`을 한 뒤
+`setup --skip-deps`를 다시 실행합니다.
 
 `check`와 `setup` 결과의 `revisions`에는 내려받은 저장소마다 URL, 브랜치, 태그, 커밋, 커밋 날짜,
 커밋 제목이 들어 있습니다. 태그를 체크아웃한 저장소는 `branch`가 `null`이고 `tag`에 태그 이름이

@@ -20,7 +20,8 @@
   빌드하고, DALi C++ 앱을 만들고 빌드해 데스크톱 창으로 실행합니다. 에뮬레이터, 패키징, 서명이
   필요 없습니다. 동작은 `check`, `setup`, `create`, `build`, `run`입니다. `setup`은 호스트
   의존성(macOS는 Homebrew와 vcpkg)을 설치하고 세 저장소를 `~/dali-workspace`에 클론해
-  `dali-env`에 빌드하며, 다시 실행하면 증분 빌드합니다. `check`와 `setup`은 클론한 저장소마다 URL,
+  `dali-env`에 빌드하며, 다시 실행하면 증분 빌드합니다. 함께 빌드되는 것을 확인해 runner에 고정한
+  커밋으로 클론하고(`dali-ui`는 기본 브랜치인 `devel`), `setup --latest`는 각 브랜치의 최신 커밋을 받습니다. `check`와 `setup`은 클론한 저장소마다 URL,
   브랜치나 태그, 커밋, 날짜, 제목을 `result.revisions`에 돌려줍니다. `run`은 앱을 분리 실행하고, DALi가
   시작된 뒤 2초 후에도 앱이 살아 있을 때만 성공으로 처리합니다. Apple Silicon에서는 Node가
   Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. macOS(Apple Silicon)에서

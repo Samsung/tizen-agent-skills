@@ -52,7 +52,7 @@ Homebrew packages on macOS go outside it.
 | Homebrew packages | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — the ones already installed are skipped. The macOS build of `dali-adaptor` uses EFL (ecore). |
 | vcpkg | Cloned and bootstrapped in `~/dali-workspace/vcpkg`; triplet `arm64-osx` on Apple Silicon, `x64-osx` on Intel |
 | vcpkg packages (19) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
-| DALi sources | `dali-core`, `dali-adaptor`, `dali-ui` cloned from dalihub with `--depth 1` |
+| DALi sources | `dali-core`, `dali-adaptor`, `dali-ui` from dalihub. By default only the commits pinned in the runner, verified to build together (`--depth 1`); `--latest` takes each branch tip |
 | DALi build | CMake + Ninja with `CMAKE_BUILD_TYPE=Debug`, installed into `~/dali-workspace/dali-env` |
 | `setenv` | Environment file for building by hand in a terminal (`source ~/dali-workspace/setenv`) |
 
@@ -122,7 +122,15 @@ When `result.dali_env_ready` is `false`, `result.next_step` points to `setup`.
 ```bash
 tizen-sdk dali-desktop --action setup             # first time: 35–45 min
 tizen-sdk dali-desktop --action setup --skip-deps # skip Homebrew/vcpkg, rebuild DALi only
+tizen-sdk dali-desktop --action setup --latest    # clone each branch tip instead of the pinned commits
 ```
+
+**Which commits.** `setup` clones the three repositories at commits verified to build together
+(`dali-core` and `dali-adaptor` on `master`; `dali-ui`, whose default branch is `devel`). The branch
+tips do not always match: for example, `dali-ui` may use a `dali-adaptor` API that is not on GitHub
+yet and then fails to compile. Pass `--latest` when you need the tips; the build can then fail.
+Repositories already in the workspace are left as they are: to move one to its latest commit later,
+run `git pull` in its folder, then `setup --skip-deps` again.
 
 `revisions` in the `check` and `setup` results gives each downloaded repository its URL, branch,
 tag, commit, commit date and commit subject. A repository on a checked-out tag has `branch: null`

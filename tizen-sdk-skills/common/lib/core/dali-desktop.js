@@ -31,6 +31,25 @@ const COMMAND = "tizen-sdk dali-desktop";
 const DALI_REPOS = ["dali-core", "dali-adaptor", "dali-ui"];
 const GITHUB = "https://github.com/dalihub";
 
+// Commits verified to build together; setup --latest takes each branch tip
+// instead. dali-ui has no master: its default branch is devel.
+const DALI_PINS = {
+  "dali-core": {
+    branch: "master",
+    commit: "ae9c8e311d60e70688214a74b43000ff940ad415",
+  },
+  "dali-adaptor": {
+    branch: "master",
+    commit: "3143d2573ce24478691cf8314d28d3a3ba3d31ff",
+  },
+  "dali-ui": {
+    branch: "devel",
+    commit: "59ba6568a2948808b26c91994a3b9cbbfa5fbac0",
+  },
+};
+const LATEST_HINT =
+  "The branch tips of the DALi repositories may not build together. Re-run setup without --latest in a new --workspace to use the pinned commits.";
+
 const BREW_PACKAGES = [
   "autoconf",
   "automake",
@@ -357,17 +376,36 @@ async function check({ workspace } = {}) {
 
 // --------------------------------------------------------------- setup ----
 
-function cloneRepos(paths, names, prefix) {
+function cloneRepos(paths, names, latest) {
+  const opts = { cwd: paths.workspace, logs: paths.logs };
   for (const name of names) {
     const dir = path.join(paths.workspace, name);
     if (fs.existsSync(dir)) continue;
-    const res = runStep(
-      `clone-${name}`,
-      "git",
-      ["clone", "--depth", "1", `${GITHUB}/${name}.git`, dir],
-      { cwd: paths.workspace, logs: paths.logs, prefix },
-    );
-    if (!res.ok) return { name: `clone-${name}`, res };
+    const url = `${GITHUB}/${name}.git`;
+    const pin = latest ? null : DALI_PINS[name];
+    const step = `clone-${name}`;
+    // A pinned clone fetches only the pinned commit: with the branch tip in
+    // the shallow clone too, a later git pull could not fast-forward.
+    const cmds = pin
+      ? [
+          ["init", "-q", dir],
+          ["-C", dir, "remote", "add", "-t", pin.branch, "origin", url],
+          ["-C", dir, "fetch", "--depth", "1", "origin", pin.commit],
+          ["-C", dir, "checkout", "-q", "-B", pin.branch, pin.commit],
+          [
+            "-C",
+            dir,
+            "update-ref",
+            `refs/remotes/origin/${pin.branch}`,
+            pin.commit,
+          ],
+          ["-C", dir, "branch", "-q", `--set-upstream-to=origin/${pin.branch}`],
+        ]
+      : [["clone", "--depth", "1", url, dir]];
+    for (const args of cmds) {
+      const res = runStep(step, "git", args, opts);
+      if (!res.ok) return { name: step, res };
+    }
   }
   return null;
 }
@@ -489,7 +527,7 @@ function macosConfigureArgs(paths, host, name) {
   return args;
 }
 
-function setupMacos(env, paths, host, { skipDeps, jobs }) {
+function setupMacos(env, paths, host, { skipDeps, jobs, latest }) {
   const prefix = nativePrefix(host);
   const opts = { cwd: paths.workspace, logs: paths.logs, prefix, jobs };
   if (!skipDeps) {
@@ -539,11 +577,12 @@ function setupMacos(env, paths, host, { skipDeps, jobs }) {
     );
     if (!res.ok) return stepFailure(env, "vcpkg install", res);
   }
-  fail = cloneRepos(paths, DALI_REPOS, []);
+  fail = cloneRepos(paths, DALI_REPOS, latest);
   if (fail) return stepFailure(env, fail.name, fail.res);
   for (const name of DALI_REPOS) {
     fail = cmakeBuild(paths, name, macosConfigureArgs(paths, host, name), opts);
-    if (fail) return stepFailure(env, fail.name, fail.res);
+    if (fail)
+      return stepFailure(env, fail.name, fail.res, latest ? LATEST_HINT : null);
   }
   fs.writeFileSync(paths.setenv, setenvText(paths, host));
   return null;
@@ -558,7 +597,7 @@ function missingAptPackages() {
   );
 }
 
-function setupLinux(env, paths, host, { skipDeps, jobs }) {
+function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
   const opts = { cwd: paths.workspace, logs: paths.logs, jobs };
   if (!skipDeps) {
     const missing = missingAptPackages();
@@ -575,19 +614,20 @@ function setupLinux(env, paths, host, { skipDeps, jobs }) {
       });
     }
   }
-  let fail = cloneRepos(paths, DALI_REPOS, []);
+  let fail = cloneRepos(paths, DALI_REPOS, latest);
   if (fail) return stepFailure(env, fail.name, fail.res);
   for (const name of DALI_REPOS) {
     const extra =
       name === "dali-adaptor" ? ["-DENABLE_GRAPHICS_BACKEND=GLES"] : [];
     fail = cmakeBuild(paths, name, extra, opts);
-    if (fail) return stepFailure(env, fail.name, fail.res);
+    if (fail)
+      return stepFailure(env, fail.name, fail.res, latest ? LATEST_HINT : null);
   }
   fs.writeFileSync(paths.setenv, setenvText(paths, host));
   return null;
 }
 
-function setupWindows(env, paths, host, { skipDeps, jobs }) {
+function setupWindows(env, paths, host, { skipDeps, jobs, latest }) {
   const ps = which("pwsh") || which("powershell");
   if (!findVswhere() || !ps) {
     return formatError(
@@ -599,7 +639,7 @@ function setupWindows(env, paths, host, { skipDeps, jobs }) {
     );
   }
   const opts = { cwd: paths.workspace, logs: paths.logs };
-  let fail = cloneRepos(paths, ["windows-dependencies", ...DALI_REPOS], []);
+  let fail = cloneRepos(paths, ["windows-dependencies", ...DALI_REPOS], latest);
   if (fail) return stepFailure(env, fail.name, fail.res);
   const psArgs = (file, extra = []) => [
     "-NoProfile",
@@ -629,12 +669,18 @@ function setupWindows(env, paths, host, { skipDeps, jobs }) {
       ),
       { ...opts, cwd: dir },
     );
-    if (!res.ok) return stepFailure(env, name, res);
+    if (!res.ok)
+      return stepFailure(env, name, res, latest ? LATEST_HINT : null);
   }
   return null;
 }
 
-async function setup({ workspace, skipDeps = false, jobs } = {}) {
+async function setup({
+  workspace,
+  skipDeps = false,
+  latest = false,
+  jobs,
+} = {}) {
   const env = new Envelope(COMMAND);
   const host = detectHost();
   const paths = workspacePaths(resolveWorkspace(workspace));
@@ -672,7 +718,7 @@ async function setup({ workspace, skipDeps = false, jobs } = {}) {
       env.startTime,
     );
   }
-  const failure = handler(env, paths, host, { skipDeps, jobs });
+  const failure = handler(env, paths, host, { skipDeps, jobs, latest });
   if (failure) return failure;
   if (!daliEnvReady(paths.daliEnv)) {
     return formatError(
@@ -1515,6 +1561,8 @@ module.exports = {
   codelldbInfo,
   runLldb,
   cmakeListsTemplate,
+  DALI_PINS,
+  cloneRepos,
   APP_NAME_RE,
   BREW_PACKAGES,
   VCPKG_PACKAGES,

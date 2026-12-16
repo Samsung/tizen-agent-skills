@@ -6,7 +6,7 @@
  * CLI runner for DALi3 desktop development (lib/core/dali-desktop.js).
  *
  *   node <plugin>/lib/cli/dali-desktop-cli.js check  [--workspace <dir>]
- *   node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-deps] [--jobs <n>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js build  --project <dir> [--workspace <dir>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
@@ -33,7 +33,7 @@ const { runCli, parseArgsOrExit, exitWithUsageError } = require("./cli-runner");
 
 const COMMAND = "tizen-sdk dali-desktop";
 const USAGE =
-  "check [--workspace <dir>] | setup [--workspace <dir>] [--skip-deps] [--jobs <n>] | " +
+  "check [--workspace <dir>] | setup [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>] | " +
   "create --name <AppName> [--parent-path <dir>] | build --project <dir> [--workspace <dir>] | " +
   "run --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>] | " +
   "vscode --project <dir> [--workspace <dir>] | " +
@@ -55,7 +55,7 @@ const { options, positional } = parseArgsOrExit(
     "--break": "breakAt",
     "--print": "print",
   },
-  { "--skip-deps": "skipDeps" },
+  { "--skip-deps": "skipDeps", "--latest": "latest" },
 );
 
 const [action = "check", ...extra] = positional;

@@ -76,7 +76,7 @@ Commander 프로그램에서 자동 생성됩니다. 전체 참조는 아래와 
 | `download-mobile-platform` | — | `--platform-version`, `--include-iot-headed`, `--iot-headed-version`, `--force`, `--download-jobs` (1–8) |
 | `install-rootstrap` | `--zip-path` | `--force` |
 | `dotnet-setup` | — | `--force`, `--workload-version`, `--no-install-sdk`, `--sdk-channel`, `--dotnet-root`, `--persist-env` |
-| `dali-desktop` | — | `--action` (check/setup/create/build/run/vscode/debug), `--workspace`, `--name`, `--parent-path`, `--project`, `--width`, `--height`, `--skip-deps`, `--break`, `--print`, `--timeout` |
+| `dali-desktop` | — | `--action` (check/setup/create/build/run/vscode/debug), `--workspace`, `--name`, `--parent-path`, `--project`, `--width`, `--height`, `--skip-deps`, `--latest`, `--break`, `--print`, `--timeout` |
 | `check-node` | — | — |
 | `check-disk-space` | — | `--path`, `--required-gb` (기본: `15`) |
 | `create-project` | `--type` (`native`\|`dotnet`\|`webapp`\|`rpk`\|`tv`\|`platform`), `--template`, `--parent-path`, `--name` | `--force` (기존 대상 폴더 대체), `--open`, `--platform-version` |

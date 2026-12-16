@@ -38,7 +38,8 @@ Say which status applies when you report a result on Ubuntu or Windows.
 | `vscode` | Write the missing `.vscode/launch.json` ("DALi: Debug", CodeLLDB) and `tasks.json` ("DALi: Build") of an app; never overwrites | seconds |
 
 Workspace default: `~/dali-workspace` (`--workspace <dir>` to change). `setup` is incremental:
-re-running it rebuilds only what changed. It never runs `sudo`: on Ubuntu, missing apt
+re-running it rebuilds only what changed. It clones each DALi repository at a commit pinned in
+the runner, verified to build together; repositories already in the workspace are left as they are. It never runs `sudo`: on Ubuntu, missing apt
 packages come back as a `needs_action` envelope whose `suggested_fix.command` is the
 `sudo apt-get install …` line for the **user** to run.
 
@@ -92,7 +93,7 @@ node "<found-path>" check
 
 ```
 check  [--workspace <dir>]
-setup  [--workspace <dir>] [--skip-deps] [--jobs <n>]
+setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]
 create --name <AppName> [--parent-path <dir>]
 build  --project <dir> [--workspace <dir>]
 run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
@@ -101,6 +102,7 @@ debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...
 ```
 
 - `--skip-deps` — skip Homebrew/vcpkg (macOS), apt check (Ubuntu) or `install.ps1` (Windows); rebuild DALi only.
+- `--latest` — clone the branch tips (`dali-core`/`dali-adaptor` `master`, `dali-ui` `devel`) instead of the pinned commits verified to build together. Use it only when the user asks for the latest DALi; the tips can fail to build together.
 - `--name` — a letter, then letters, digits, `-` or `_`.
 - `--width`/`--height` — window size, default 480×800. `--timeout` — start-up wait for `run` (default 20 s), stop wait for `debug` (default 60 s).
 - `--break` — `main.cpp:39` or `AppController::Create`, comma-separated. `--print` — C++ expressions evaluated at the stop, separated by `;`.

@@ -235,6 +235,47 @@ test("debug timeout stops lldb and every process below it", async () => {
   assert.throws(() => process.kill(pid, 0), /ESRCH/);
 });
 
+test("setup clones the pinned commits by default and the branch tips with --latest", () => {
+  if (process.platform === "win32") return;
+  // A stand-in for git that records its arguments and creates the clone folder.
+  const bin = tmpDir();
+  const record = path.join(tmpDir(), "git-args");
+  fs.writeFileSync(
+    path.join(bin, "git"),
+    `#!/bin/sh\necho "$*" >> "${record}"\nfor a; do last="$a"; done\ncase "$1" in init|clone) mkdir -p "$last";; esac\n`,
+    { mode: 0o755 },
+  );
+  const savedPath = process.env.PATH;
+  process.env.PATH = bin + path.delimiter + savedPath;
+  const clone = (latest) => {
+    fs.rmSync(record, { force: true });
+    const paths = dali.workspacePaths(tmpDir());
+    assert.strictEqual(dali.cloneRepos(paths, ["dali-ui"], latest), null);
+    return fs.readFileSync(record, "utf8").trim().split("\n");
+  };
+  let pinned, latest;
+  try {
+    pinned = clone(false);
+    latest = clone(true);
+  } finally {
+    process.env.PATH = savedPath;
+  }
+  const pin = dali.DALI_PINS["dali-ui"];
+  assert.strictEqual(pin.branch, "devel");
+  assert.ok(
+    pinned.some((l) => l.endsWith(`fetch --depth 1 origin ${pin.commit}`)),
+  );
+  assert.ok(
+    pinned.some((l) => l.endsWith(`checkout -q -B devel ${pin.commit}`)),
+  );
+  assert.ok(!pinned.some((l) => l.startsWith("clone")));
+  assert.strictEqual(latest.length, 1);
+  assert.match(
+    latest[0],
+    /^clone --depth 1 https:\/\/github\.com\/dalihub\/dali-ui\.git /,
+  );
+});
+
 test("CLI: vscode writes the missing .vscode files and never overwrites", async () => {
   const parent = tmpDir();
   await dali.create({ name: "VsApp", parentPath: parent });

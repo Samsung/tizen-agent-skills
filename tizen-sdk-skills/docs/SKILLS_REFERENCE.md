@@ -1598,7 +1598,7 @@ not found on device` 경고는 디바이스에 llvm-symbolizer가 없어 리포�
 
 ```
 node <plugin>/lib/cli/dali-desktop-cli.js check  [--workspace <dir>]
-node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-deps] [--jobs <n>]
+node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]
 node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>]
 node <plugin>/lib/cli/dali-desktop-cli.js build  --project <dir> [--workspace <dir>]
 node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--width <px>] [--height <px>] [--timeout <s>]

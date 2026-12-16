@@ -34,6 +34,7 @@ tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|run|vscode|d
 | `--project <dir>` | build, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
 | `--width <px>` / `--height <px>` | no | 480 / 800 | Window size (run, debug) |
 | `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check or `install.ps1`; rebuild DALi only (setup) |
+| `--latest` | no | off | Clone the branch tips instead of the pinned commits verified to build together (setup; new clones only) |
 | `--break <spec>` | no | — | Breakpoints for debug: `<file>:<line>` or a function name, comma-separated |
 | `--print <expr>` | no | — | Expressions printed at the stop (debug), separated by `;` |
 | `--timeout <s>` | no | 20 (run) / 60 (debug) | Start-up wait (run) or stop wait (debug) |

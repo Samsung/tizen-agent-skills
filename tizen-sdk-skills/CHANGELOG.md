@@ -22,7 +22,8 @@ below use those release tags.
   in a desktop window, with no emulator, package or signing. Actions: `check`, `setup`,
   `create`, `build` and `run`. `setup` installs the host dependencies (Homebrew and vcpkg on
   macOS), clones the three repositories into `~/dali-workspace` and builds them into
-  `dali-env`; it is incremental when re-run. `check` and `setup` report the URL, branch or tag,
+  `dali-env`; it is incremental when re-run. It clones commits pinned in the runner, verified to
+  build together (`dali-ui` on `devel`, its default branch); `setup --latest` takes the branch tips. `check` and `setup` report the URL, branch or tag,
   commit, date and subject of each cloned repository in `result.revisions`. `run` starts the app detached and succeeds only
   when DALi has started and the app is still alive two seconds later. On Apple Silicon every
   build tool runs with `arch -arm64`, also when Node runs under Rosetta. Verified on macOS
