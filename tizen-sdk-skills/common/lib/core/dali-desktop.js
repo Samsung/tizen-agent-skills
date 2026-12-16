@@ -48,8 +48,12 @@ const DALI_PINS = {
     commit: "59ba6568a2948808b26c91994a3b9cbbfa5fbac0",
   },
 };
-const LATEST_HINT =
-  "The branch tips of the DALi repositories may not build together. Re-run setup without --latest in a new --workspace to use the pinned commits.";
+// A new workspace would rebuild every vcpkg dependency too: name the DALi
+// folders to move away instead, so the pinned commits clone in place.
+function latestHint(paths) {
+  const dirs = DALI_REPOS.map((r) => path.join(paths.workspace, r)).join(", ");
+  return `The branch tips of the DALi repositories may not build together. Move ${dirs} out of the workspace, then re-run setup --skip-deps without --latest to clone the pinned commits.`;
+}
 
 const BREW_PACKAGES = [
   "autoconf",
@@ -587,7 +591,12 @@ function setupMacos(env, paths, host, { skipDeps, jobs, latest }) {
   for (const name of DALI_REPOS) {
     fail = cmakeBuild(paths, name, macosConfigureArgs(paths, host, name), opts);
     if (fail)
-      return stepFailure(env, fail.name, fail.res, latest ? LATEST_HINT : null);
+      return stepFailure(
+        env,
+        fail.name,
+        fail.res,
+        latest ? latestHint(paths) : null,
+      );
   }
   fs.writeFileSync(paths.setenv, setenvText(paths, host));
   return null;
@@ -626,7 +635,12 @@ function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
       name === "dali-adaptor" ? ["-DENABLE_GRAPHICS_BACKEND=GLES"] : [];
     fail = cmakeBuild(paths, name, extra, opts);
     if (fail)
-      return stepFailure(env, fail.name, fail.res, latest ? LATEST_HINT : null);
+      return stepFailure(
+        env,
+        fail.name,
+        fail.res,
+        latest ? latestHint(paths) : null,
+      );
   }
   fs.writeFileSync(paths.setenv, setenvText(paths, host));
   return null;
@@ -675,7 +689,7 @@ function setupWindows(env, paths, host, { skipDeps, jobs, latest }) {
       { ...opts, cwd: dir },
     );
     if (!res.ok)
-      return stepFailure(env, name, res, latest ? LATEST_HINT : null);
+      return stepFailure(env, name, res, latest ? latestHint(paths) : null);
   }
   return null;
 }
@@ -1568,6 +1582,7 @@ module.exports = {
   cmakeListsTemplate,
   DALI_PINS,
   cloneRepos,
+  latestHint,
   APP_NAME_RE,
   BREW_PACKAGES,
   VCPKG_PACKAGES,

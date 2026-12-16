@@ -276,6 +276,16 @@ test("setup clones the pinned commits by default and the branch tips with --late
   );
 });
 
+test("--latest failure hint keeps the workspace and names the DALi folders", () => {
+  const paths = dali.workspacePaths(tmpDir());
+  const hint = dali.latestHint(paths);
+  for (const r of ["dali-core", "dali-adaptor", "dali-ui"]) {
+    assert.ok(hint.includes(path.join(paths.workspace, r)), r);
+  }
+  assert.match(hint, /setup --skip-deps without --latest/);
+  assert.doesNotMatch(hint, /new --workspace/);
+});
+
 test("a failed pinned clone leaves no folder behind for the next setup", () => {
   if (process.platform === "win32") return;
   // git init creates the folder, then fetch fails as it would offline.

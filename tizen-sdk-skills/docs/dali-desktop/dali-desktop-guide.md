@@ -129,7 +129,9 @@ tizen-sdk dali-desktop --action setup --latest    # 고정 커밋 대신 각 브
 **어떤 커밋을 받나.** `setup`은 세 저장소를 함께 빌드되는 것으로 확인한 커밋으로 받습니다
 (`dali-core`·`dali-adaptor`는 `master`, `dali-ui`는 기본 브랜치가 `devel`). 각 저장소의 최신 커밋은
 서로 어긋날 때가 있어서입니다. 예를 들어 `dali-ui`가 GitHub에 아직 올라오지 않은 `dali-adaptor` API를
-먼저 쓰면 컴파일되지 않습니다. 최신이 필요하면 `--latest`를 주세요. 이 경우 빌드가 실패할 수 있습니다.
+먼저 쓰면 컴파일되지 않습니다. 최신이 필요하면 `--latest`를 주세요. 이 경우 빌드가 실패할 수 있습니다. 실패하면 워크스페이스의
+`dali-core`, `dali-adaptor`, `dali-ui` 폴더만 다른 곳으로 옮기고 `--latest` 없이
+`setup --skip-deps`를 실행하세요. vcpkg 의존성은 그대로 두고 고정 커밋만 다시 받습니다.
 이미 받아 둔 저장소는 건드리지 않으므로, 나중에 최신으로 올리려면 그 폴더에서 `git pull`을 한 뒤
 `setup --skip-deps`를 다시 실행합니다.
 

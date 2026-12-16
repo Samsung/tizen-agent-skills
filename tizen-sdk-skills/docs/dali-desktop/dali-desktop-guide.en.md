@@ -128,7 +128,9 @@ tizen-sdk dali-desktop --action setup --latest    # clone each branch tip instea
 **Which commits.** `setup` clones the three repositories at commits verified to build together
 (`dali-core` and `dali-adaptor` on `master`; `dali-ui`, whose default branch is `devel`). The branch
 tips do not always match: for example, `dali-ui` may use a `dali-adaptor` API that is not on GitHub
-yet and then fails to compile. Pass `--latest` when you need the tips; the build can then fail.
+yet and then fails to compile. Pass `--latest` when you need the tips; the build can then fail. If it does, move only the
+`dali-core`, `dali-adaptor` and `dali-ui` folders out of the workspace and run `setup --skip-deps`
+without `--latest`: the vcpkg dependencies stay and only the pinned commits are cloned again.
 Repositories already in the workspace are left as they are: to move one to its latest commit later,
 run `git pull` in its folder, then `setup --skip-deps` again.
 
