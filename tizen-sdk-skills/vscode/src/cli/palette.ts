@@ -77,6 +77,7 @@ const SHORTCUTS: readonly Shortcut[] = [
     command: "dali-desktop",
     presets: async () => ({ "--action": "setup" }),
     askOptional: false,
+    showResult: true,
   },
   {
     id: "tizenAiExtension.cli.daliCreate",

@@ -125,6 +125,24 @@ tizen-sdk dali-desktop --action setup            # 처음: 35–45분
 tizen-sdk dali-desktop --action setup --skip-deps # Homebrew/vcpkg는 건너뛰고 DALi만 다시 빌드
 ```
 
+`check`와 `setup` 결과의 `revisions`에는 내려받은 저장소마다 URL, 브랜치, 태그, 커밋, 커밋 날짜,
+커밋 제목이 들어 있습니다. 태그를 체크아웃한 저장소는 `branch`가 `null`이고 `tag`에 태그 이름이
+들어갑니다. `result.message`에는 `dali-core master@ae9c8e3, …`처럼 한 줄로 요약됩니다.
+
+```json
+"revisions": {
+  "dali-core": {
+    "url": "https://github.com/dalihub/dali-core.git",
+    "branch": "master",
+    "tag": null,
+    "commit": "ae9c8e311d60e70688214a74b43000ff940ad415",
+    "date": "2026-12-14T06:50:24Z",
+    "subject": "Merge \"hit-test: Update mapping actor task list only if we need\" into devel/master"
+  },
+  …
+}
+```
+
 단계별 로그는 `~/dali-workspace/logs/<단계>.log`에 남습니다. 실패하면 결과 JSON의
 `errors[0].message`에 로그 경로가, `details`에 마지막 로그 줄이 들어 있습니다.
 

@@ -109,6 +109,10 @@ debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...
 `run_in_background` (or a 600000 ms timeout and re-run — it is incremental). Codex CLI: add
 `--background` and poll `node "<same lib/cli dir>/job-cli.js" wait --id <job_id>`.
 
+**Sources.** `check` and `setup` return `result.revisions`: for each DALi repository its `url`,
+`branch` (`null` on a checked-out tag), `tag`, `commit`, `date` and `subject`. Report the branch
+or tag and the short commit of each repository with the result.
+
 **Apple Silicon.** The runner detects Apple Silicon even when Node runs under Rosetta and runs
 every build tool with `arch -arm64`. Do not build by hand with an x86_64 shell.
 

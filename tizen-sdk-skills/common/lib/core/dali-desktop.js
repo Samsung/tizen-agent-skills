@@ -338,13 +338,17 @@ async function check({ workspace } = {}) {
   const repos = Object.fromEntries(
     DALI_REPOS.map((r) => [r, fs.existsSync(path.join(paths.workspace, r))]),
   );
+  const revs = revisions(paths);
+  const sources = revisionText(revs);
   return env.success({
+    message: sources ? `Sources: ${sources}` : "DALi sources not cloned yet.",
     host,
     verified: host.platform === "darwin",
     workspace: paths.workspace,
     dali_env: paths.daliEnv,
     dali_env_ready: ready,
     repos,
+    revisions: revs,
     tools,
     missing_tools: Object.keys(tools).filter((k) => !tools[k]),
     next_step: ready ? "create or run an app" : "setup",
@@ -385,17 +389,46 @@ function cloneVcpkg(paths) {
   return res.ok ? null : { name: "clone-vcpkg", res };
 }
 
+function gitLine(dir, args) {
+  const r = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+/** Branch and commit of each cloned DALi repository (null when not cloned). */
 function revisions(paths) {
   const out = {};
   for (const name of DALI_REPOS) {
-    const r = spawnSync(
-      "git",
-      ["-C", path.join(paths.workspace, name), "rev-parse", "--short", "HEAD"],
-      { encoding: "utf8" },
-    );
-    out[name] = r.status === 0 ? r.stdout.trim() : null;
+    const dir = path.join(paths.workspace, name);
+    const log = fs.existsSync(dir)
+      ? gitLine(dir, ["log", "-1", "--format=%H%n%cI%n%s"])
+      : null;
+    if (!log) {
+      out[name] = null;
+      continue;
+    }
+    const [commit, date, subject] = log.split("\n");
+    out[name] = {
+      url: gitLine(dir, ["remote", "get-url", "origin"]),
+      // null on a detached HEAD, e.g. a checked-out tag
+      branch: gitLine(dir, ["symbolic-ref", "--quiet", "--short", "HEAD"]),
+      tag: gitLine(dir, ["describe", "--tags", "--exact-match"]),
+      commit,
+      date,
+      subject,
+    };
   }
   return out;
+}
+
+/** "dali-core master@ae9c8e3, dali-ui v3.0.4@357b40e" for the envelope message. */
+function revisionText(revs) {
+  return Object.entries(revs)
+    .filter(([, r]) => r)
+    .map(
+      ([name, r]) =>
+        `${name} ${r.branch || r.tag || "detached"}@${r.commit.slice(0, 7)}`,
+    )
+    .join(", ");
 }
 
 function cmakeBuild(paths, name, configureArgs, opts) {
@@ -656,8 +689,10 @@ async function setup({ workspace, skipDeps = false, jobs } = {}) {
       : [
           `${host.platform} setup follows the dalihub READMEs and is not yet verified by this plugin.`,
         ];
+  const revs = revisions(paths);
   return env.success(
     {
+      message: `DALi is ready in ${paths.daliEnv}. Built from ${revisionText(revs)}.`,
       host,
       workspace: paths.workspace,
       dali_env: paths.daliEnv,
@@ -665,7 +700,7 @@ async function setup({ workspace, skipDeps = false, jobs } = {}) {
         host.platform === "win32"
           ? path.join(paths.daliEnv, "setenv.ps1")
           : paths.setenv,
-      revisions: revisions(paths),
+      revisions: revs,
       logs: paths.logs,
       status: "ready",
     },

@@ -395,6 +395,60 @@ test("CLI: check reports host and workspace", () => {
   assert.strictEqual(json.result.next_step, "setup");
 });
 
+test("check reports branch, tag and commit of each cloned repository", () => {
+  const ws = tmpDir();
+  const git = (dir, ...args) => {
+    const r = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+    assert.strictEqual(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  for (const name of ["dali-core", "dali-ui"]) {
+    const dir = path.join(ws, name);
+    fs.mkdirSync(dir);
+    git(dir, "init", "-q", "-b", "master");
+    git(
+      dir,
+      "remote",
+      "add",
+      "origin",
+      `https://github.com/dalihub/${name}.git`,
+    );
+    git(
+      dir,
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "first",
+    );
+  }
+  const ui = path.join(ws, "dali-ui");
+  git(ui, "tag", "v3.0.4");
+  git(ui, "checkout", "-q", "--detach");
+  const { status, json } = cli(["check", "--workspace", ws]);
+  assert.strictEqual(status, 0);
+  const revs = json.result.revisions;
+  const core = revs["dali-core"];
+  assert.strictEqual(core.url, "https://github.com/dalihub/dali-core.git");
+  assert.strictEqual(core.branch, "master");
+  assert.strictEqual(
+    core.commit,
+    git(path.join(ws, "dali-core"), "rev-parse", "HEAD"),
+  );
+  assert.strictEqual(core.subject, "first");
+  assert.strictEqual(revs["dali-ui"].branch, null);
+  assert.strictEqual(revs["dali-ui"].tag, "v3.0.4");
+  assert.strictEqual(revs["dali-adaptor"], null);
+  assert.match(
+    json.result.message,
+    /dali-core master@[0-9a-f]{7}, dali-ui v3\.0\.4@[0-9a-f]{7}/,
+  );
+});
+
 (async () => {
   for (const t of pending) await t();
   console.log(`\n${passed} passed, ${failed} failed`);

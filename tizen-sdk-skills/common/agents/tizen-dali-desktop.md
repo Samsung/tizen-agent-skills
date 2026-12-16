@@ -42,5 +42,5 @@ Exit code: `0` = success envelope, `1` = failure / needs_action / error envelope
 ## Final answer
 
 1. The last Envelope JSON **as-is, unabridged** in a fenced `json` block.
-2. A 1–2 line summary (for `run`: the window is open, `pid`, how to stop it).
+2. A 1–2 line summary (for `run`: the window is open, `pid`, how to stop it; for `check` and `setup`: each repository branch or tag and short commit from `result.revisions`).
 3. Optionally one line on the next step.

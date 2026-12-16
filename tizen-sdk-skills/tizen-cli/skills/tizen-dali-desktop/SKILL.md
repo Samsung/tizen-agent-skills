@@ -47,8 +47,9 @@ Debug requests map to `debug`: "why does it crash" → no `--break`; "stop at li
 click in the app window before `--timeout`: tell them before running.
 
 ## Output
-- `check`: `host`, `dali_env_ready`, `missing_tools`, `next_step`.
-- `setup`: `dali_env`, `setenv`, `revisions`, `logs`. On Ubuntu, missing apt packages come back as
+- `check`: `host`, `dali_env_ready`, `revisions`, `missing_tools`, `next_step`.
+- `setup`: `dali_env`, `setenv`, `revisions`, `logs`. `revisions` gives each DALi repository its
+  `url`, `branch` (`null` on a checked-out tag), `tag`, `commit`, `date` and `subject`; report them. On Ubuntu, missing apt packages come back as
   `needs_action` with the `sudo apt-get install` line in `suggested_fix.command` for the user —
   never run sudo yourself.
 - `create`: `project_path`, `files` (with `.vscode/launch.json`/`tasks.json` except on Windows).

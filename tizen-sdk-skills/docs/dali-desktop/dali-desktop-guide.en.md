@@ -124,6 +124,25 @@ tizen-sdk dali-desktop --action setup             # first time: 35–45 min
 tizen-sdk dali-desktop --action setup --skip-deps # skip Homebrew/vcpkg, rebuild DALi only
 ```
 
+`revisions` in the `check` and `setup` results gives each downloaded repository its URL, branch,
+tag, commit, commit date and commit subject. A repository on a checked-out tag has `branch: null`
+and the tag name in `tag`. `result.message` sums them up on one line, as in
+`dali-core master@ae9c8e3, …`.
+
+```json
+"revisions": {
+  "dali-core": {
+    "url": "https://github.com/dalihub/dali-core.git",
+    "branch": "master",
+    "tag": null,
+    "commit": "ae9c8e311d60e70688214a74b43000ff940ad415",
+    "date": "2026-12-14T06:50:24Z",
+    "subject": "Merge \"hit-test: Update mapping actor task list only if we need\" into devel/master"
+  },
+  …
+}
+```
+
 Each step logs to `~/dali-workspace/logs/<step>.log`. On a failure, `errors[0].message` of the
 result JSON names the log and `details` carries its last lines.
 
