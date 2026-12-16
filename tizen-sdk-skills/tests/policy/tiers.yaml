@@ -4,7 +4,7 @@
 # safe default: nothing runs until a human classifies it.
 #
 # Source: tizen-cli/src/command-specs/*.ts
-# 37 commands total across 8 domain modules (safe 7 / mutating 15 / device 15).
+# 38 commands total across 8 domain modules (safe 7 / mutating 16 / device 15).
 # scripts/verify-doc-stats.mjs fails when this list and tizen-cli/plugin.json
 # (minus the internal-only command group) disagree.
 
@@ -32,6 +32,7 @@ commands:
   tizen-sdk.download-mobile-platform: { tier: mutating }
   tizen-sdk.install-rootstrap: { tier: mutating }
   tizen-sdk.dotnet-setup: { tier: mutating }
+  tizen-sdk.dali-desktop: { tier: mutating }
   tizen-sdk.create-project: { tier: mutating }
   tizen-sdk.import-wgt: { tier: mutating }
   tizen-sdk.project-delete: { tier: mutating }

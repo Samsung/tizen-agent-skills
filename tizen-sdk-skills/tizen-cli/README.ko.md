@@ -9,7 +9,7 @@
 tizen-sdk <command> [--options...]             # 독립 런처 (bin/tizen-sdk.js)
 ```
 
-## 명령어 (flat, 36개)
+## 명령어 (flat, 38개)
 
 | 명령어 | 용도 |
 |---|---|
@@ -27,6 +27,7 @@ tizen-sdk <command> [--options...]             # 독립 런처 (bin/tizen-sdk.js
 | `download-mobile-platform` | Tizen 모바일 플랫폼 패키지(MOBILE-{version}) 다운로드 및 설치, IOT-Headed 옵션 |
 | `install-rootstrap` | ZIP 파일의 커스텀 루트스트랩을 Tizen SDK에 설치 |
 | `dotnet-setup` | .NET SDK 확인 + Tizen .NET workload 설치 |
+| `dali-desktop` | DALi3 데스크톱 개발: 호스트에 DALi 빌드, 앱 생성·빌드·데스크톱 창 실행, lldb 디버깅, VS Code(CodeLLDB) 파일 생성 |
 | `check-node` | Node.js 설치 여부 및 PATH 확인 |
 | `check-disk-space` | SDK 설치 전 디스크 여유 공간 확인 |
 | `create-project` | SDK 템플릿으로 Native/DotNET/WebApp/TV/Platform 프로젝트 생성 (Platform은 GBS로 .rpm 생성) |
@@ -37,6 +38,7 @@ tizen-sdk <command> [--options...]             # 독립 런처 (bin/tizen-sdk.js
 | `create-emulator` | 커스텀 Tizen 에뮬레이터 VM 생성 (플랫폼/템플릿/VM 조회 및 삭제도 지원) |
 | `launch-emulator` | em-cli로 기존 Tizen 에뮬레이터 VM 실행 |
 | `emulator-manager` | em-cli 전체 기능: 생성, 삭제, 실행, 조회, 수정, 리셋, 이미지 캡처 |
+| `ecp` | 실행 중인 에뮬레이터에 Emulator Control Panel(ecp-cli) 요청 하나 실행 (기기 목록, help, battery 등) |
 | `device-manager` | sdb로 디바이스 탐지, 전체 디바이스 목록, 또는 에뮬레이터 중지 |
 | `install-app` | 디바이스에 .tpk/.wgt/.rpm 설치 (및 선택적 실행) |
 | `sdb-helper` | 자연어 요청으로 적절한 sdb 명령 실행 |
@@ -74,6 +76,7 @@ Commander 프로그램에서 자동 생성됩니다. 전체 참조는 아래와 
 | `download-mobile-platform` | — | `--platform-version`, `--include-iot-headed`, `--iot-headed-version`, `--force`, `--download-jobs` (1–8) |
 | `install-rootstrap` | `--zip-path` | `--force` |
 | `dotnet-setup` | — | `--force`, `--workload-version`, `--no-install-sdk`, `--sdk-channel`, `--dotnet-root`, `--persist-env` |
+| `dali-desktop` | — | `--action` (check/setup/create/build/run/vscode/debug), `--workspace`, `--name`, `--parent-path`, `--project`, `--width`, `--height`, `--skip-deps`, `--latest`, `--break`, `--print`, `--timeout` |
 | `check-node` | — | — |
 | `check-disk-space` | — | `--path`, `--required-gb` (기본: `15`) |
 | `create-project` | `--type` (`native`\|`dotnet`\|`webapp`\|`rpk`\|`tv`\|`platform`), `--template`, `--parent-path`, `--name` | `--force` (기존 대상 폴더 대체), `--open`, `--platform-version` |
@@ -84,6 +87,7 @@ Commander 프로그램에서 자동 생성됩니다. 전체 참조는 아래와 
 | `create-emulator` | — | `--action` (기본: `create`, enum: `create`\|`list-platform`\|`list-template`\|`list-vm`\|`delete`), `--vm-name`, `--platform`, `--size`, `--assume-defaults`, `--template`, `--default`, `--profile` (기본: `tizen`), `--launch`, `--timeout`, `--raw-image-path` |
 | `launch-emulator` | — | `--vm-name` (기본: 첫 번째 VM), `--timeout` (기본: `300`) |
 | `emulator-manager` | — | `--action` (기본: `create`, enum: `create`\|`delete`\|`launch`\|`list-vm`\|`list-platform`\|`list-template`\|`detail`\|`modify`\|`reset`\|`create-image`), `--vm-name`, `--size`, `--assume-defaults`, `--template`, `--default`, `--platform`, `--profile` (기본: `tizen`), `--launch`, `--skin`, `--ram-size`, `--file-sharing-path`, `--hw-virtualization`, `--hw-gl-acceleration`, `--custom-path`, `--raw-image-path`, `--output-dir`, `--compress`, `--confirm`, `--detail`, `--count`, `--timeout` (기본: `300`), `--emulator-path` |
+| `ecp` | `--request` | `--target`, `--version`, `--profile` |
 | `device-manager` | — | `--action` (기본: `start`, enum: `start`\|`stop`\|`list`), `--timeout` (기본: `300`), `--vm-name` (기본: `tizen-vm-default`), `--profile` (기본: `tizen`, enum: `tizen`\|`tv`) |
 | `install-app` | `--package` | `--serial`, `--run`, `--reset-rds` |
 | `sdb-helper` | `--request` | `--serial` |
@@ -147,7 +151,7 @@ src/               TypeScript 플러그인 셸 (커맨드 엔진 + command-specs
                    envelope adapter, --schema/--doctor/--capabilities) — ../common/lib/core 필요
 ../common/lib/     공유 CommonJS 도메인 로직 (단일 소스)
 ../common/scripts/ 플랫폼 .ps1/.sh 기능 스크립트 → dist/scripts로 복사
-skills/            tizen-sdk 구동 에이전트용 SKILL.md 32개 (30개 + 우산 라우터 + tizen-list-templates) → dist/skills
+skills/            tizen-sdk 구동 에이전트용 SKILL.md 33개 (31개 + 우산 라우터 + tizen-list-templates) → dist/skills
 bin/               독립 런처 (tizen-sdk.js): 번들을 로드해
                    run()을 호출 → dist/bin으로 복사
 ```

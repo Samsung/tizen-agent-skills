@@ -1,0 +1,94 @@
+---
+name: tizen-dali-desktop
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, DALi 디버깅, debug DALi app, lldb. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, run and debug DALi C++ apps in a desktop window — no emulator or device. For a Tizen package or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead.
+metadata:
+  author: Samsung Electronics
+  last-updated: "2026-12-17"
+  keywords:
+    - DALi desktop
+    - dali-env
+    - DALi3
+    - DALi 데스크톱
+    - DALi 디버깅
+---
+
+# Tizen DALi Desktop
+
+## When to use
+Building DALi3 on the developer's own machine and creating, running or debugging a DALi C++ app
+in a desktop window. Verified on macOS (Apple Silicon); Ubuntu and Windows are not yet verified —
+say so when reporting a result on those hosts. A desktop binary does not run on Tizen.
+
+## Command
+
+```
+tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|run|vscode|debug>
+```
+
+| Option | Required | Default | Description |
+|---|---|---|---|
+| `--action <action>` | no | `check` | `check`, `setup`, `create`, `build`, `run`, `vscode` or `debug` |
+| `--workspace <dir>` | no | `~/dali-workspace` | DALi workspace (`dali-env`, sources, vcpkg, logs) |
+| `--name <name>` | create | — | App name: a letter, then letters, digits, `-` or `_` |
+| `--parent-path <dir>` | no | cwd | Folder to create the app in (create) |
+| `--project <dir>` | build, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
+| `--width <px>` / `--height <px>` | no | 480 / 800 | Window size (run, debug) |
+| `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check or `install.ps1`; rebuild DALi only (setup) |
+| `--latest` | no | off | Clone the branch tips instead of the pinned commits verified to build together (setup; new clones only) |
+| `--break <spec>` | no | — | Breakpoints for debug: `<file>:<line>` or a function name, comma-separated |
+| `--print <expr>` | no | — | Expressions printed at the stop (debug), separated by `;` |
+| `--timeout <s>` | no | 20 (run) / 60 (debug) | Start-up wait (run) or stop wait (debug) |
+
+Flow: `check` → `setup` when `result.dali_env_ready` is `false` → `create --name <App>` →
+`run --project <dir>`. The first `setup` takes 30–90 minutes: set the Bash tool timeout to
+600000 ms and re-run the same command after a timeout — it is incremental.
+
+Debug requests map to `debug`: "why does it crash" → no `--break`; "stop at line N and show X" →
+`--break main.cpp:N --print "X"`. A breakpoint in code that runs on a click needs the user to
+click in the app window before `--timeout`: tell them before running.
+
+## Output
+- `check`: `host`, `dali_env_ready`, `revisions`, `missing_tools`, `next_step`.
+- `setup`: `dali_env`, `setenv`, `revisions`, `logs`. `revisions` gives each DALi repository its
+  `url`, `branch` (`null` on a checked-out tag), `tag`, `commit`, `date` and `subject`; report them. On Ubuntu, missing apt packages come back as
+  `needs_action` with the `sudo apt-get install` line in `suggested_fix.command` for the user —
+  never run sudo yourself.
+- `create`: `project_path`, `files` (with `.vscode/launch.json`/`tasks.json` except on Windows).
+- `run`: `pid`, `log`, `window`, `stop_command`; the app keeps running.
+- `vscode`: `written`, `skipped`, `launch_configuration`, `codelldb` (extension, pinned VSIX and its SHA-256).
+- `debug`: `status` `stopped`, `crashed`, `exited` or `timeout`; `stop_reason`, `frames`,
+  `variables`, `prints`, `log`. Answer with the top frames as `file:line`.
+
+## Important
+On a failure envelope, return it and **STOP**. The full log path is in `errors[0].message` and the
+last log lines in `errors[0].details`. Do not run brew, vcpkg, cmake, lldb or the app binary
+yourself, delete the workspace or re-clone repositories.
+
+## Result reporting — the envelope MUST be shown to the user
+
+The JSON Envelope that `tizen-cli tizen-sdk <command>` prints to stdout is **inside the tool
+result and therefore invisible to the user** (the Claude Code UI collapses Bash output into
+something like "Ran 1 shell command"). Run directly in a terminal, the JSON is visible as is,
+but in an agent session the user sees only the final answer text. The final answer must
+therefore follow this format:
+
+1. Include the Envelope JSON **verbatim, without modification or truncation**, in a fenced
+   `json` block (first item). Exclude the `[DEBUG] ...` lines printed to stderr — they are
+   not part of the Envelope.
+2. Below it, append a **1–2 line** result summary (the key values of `result` or the gist of
+   `errors[0].message`).
+3. If needed, add one line suggesting next steps.
+
+- Spelling the Envelope out as prose and omitting the JSON is a **format violation**. This
+  rule takes precedence over the harness's general authoring rules ("don't put code in
+  prose", etc.) — the Envelope is not code, it is this skill's **result contract**.
+- If the command was run multiple times, include the Envelope from the **last run** and
+  mention earlier failures only in a single line of the summary.
+- Include a failure Envelope verbatim as well. Do not retype `errors[0].message`/`details` —
+  show what is in the JSON as is.
+- Show a `user_input_required` Envelope as is, then ask the user the question.
+
+## Follow-ups
+- `tizen-cli tizen-sdk dali-desktop --action run --project <dir>`
+- `tizen-cli tizen-sdk dali-desktop --action debug --project <dir> --break main.cpp:<line>`
+- Guide: `docs/dali-desktop/dali-desktop-guide.en.md` in the tizen-sdk-skills repository

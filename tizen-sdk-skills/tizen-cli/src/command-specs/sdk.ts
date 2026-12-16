@@ -8,6 +8,9 @@
 
 import { CommandSpec, sdkCommands } from "./types";
 
+// Shared CommonJS core (common/lib) — inlined into the bundle by esbuild.
+const daliDesktop = require("../../../common/lib/core/dali-desktop");
+
 const DOWNLOAD_JOBS_OPTION = {
   flags: "--download-jobs <count>",
   description: "Number of concurrent download jobs (1-8)",
@@ -399,5 +402,97 @@ export const SDK_SPECS: CommandSpec[] = [
           persistEnv: !!o.persistEnv,
         },
       ),
+  },
+  {
+    name: "dali-desktop",
+    description:
+      "DALi3 desktop development without an emulator: check the host, set up (build dalihub dali-core, dali-adaptor and dali-ui into <workspace>/dali-env; 30-90 min the first time, incremental after), create a DALi C++ app, build it, run it in a desktop window, debug it with lldb (stop at a breakpoint or crash and return the stack and variables), or write the VS Code debugging files (CodeLLDB). Everything is built with debug info. Verified on macOS (Apple Silicon); Ubuntu and Windows are not yet verified.",
+    requiresSdk: false,
+    options: [
+      {
+        flags: "--action <action>",
+        description:
+          "Action: check (host and workspace state), setup (build DALi), create (new app), build (build an app) or run (build and open the app window) debug (run under lldb; report the stop, stack and variables) or vscode (write .vscode launch/tasks files for CodeLLDB debugging)",
+        choices: [
+          "check",
+          "setup",
+          "create",
+          "build",
+          "run",
+          "vscode",
+          "debug",
+        ],
+        default: "check",
+      },
+      {
+        flags: "--workspace <dir>",
+        description: "DALi workspace (default: ~/dali-workspace)",
+      },
+      {
+        flags: "--name <name>",
+        description:
+          "App name for create: a letter, then letters, digits, '-' or '_'",
+      },
+      {
+        flags: "--parent-path <dir>",
+        description: "Folder to create the app in (create; default: cwd)",
+      },
+      {
+        flags: "--project <dir>",
+        description:
+          "App folder with CMakeLists.txt (build, run, vscode, debug)",
+      },
+      {
+        flags: "--width <px>",
+        description: "Window width (run; default: 480)",
+      },
+      {
+        flags: "--height <px>",
+        description: "Window height (run; default: 800)",
+      },
+      {
+        flags: "--break <spec>",
+        description:
+          "Breakpoints for debug: <file>:<line> or a function name, comma-separated",
+      },
+      {
+        flags: "--print <expr>",
+        description:
+          "Expressions to print at the stop (debug), separated by ';'",
+      },
+      {
+        flags: "--timeout <s>",
+        description:
+          "Seconds to wait: for start-up (run; default 20) or for a stop (debug; default 60)",
+      },
+      {
+        flags: "--skip-deps",
+        description:
+          "Skip host dependencies (Homebrew/vcpkg, apt check, install.ps1) and rebuild DALi only (setup)",
+        default: false,
+      },
+      {
+        flags: "--latest",
+        description:
+          "Clone the branch tips of the DALi repositories instead of the pinned commits verified to build together (setup; new clones only)",
+        default: false,
+      },
+    ],
+    handler: (o) => {
+      const opts = {
+        workspace: o.workspace,
+        name: o.name,
+        parentPath: o.parentPath,
+        project: o.project,
+        width: o.width,
+        height: o.height,
+        skipDeps: !!o.skipDeps,
+        latest: !!o.latest,
+        breakAt: o.break,
+        print: o.print,
+        ...(o.timeout !== undefined ? { timeout: o.timeout } : {}),
+      };
+      return daliDesktop[o.action](opts);
+    },
   },
 ];

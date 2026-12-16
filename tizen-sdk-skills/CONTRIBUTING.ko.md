@@ -153,6 +153,14 @@ TC 추가: [tests/README.md → Adding a New TC](tests/README.md#adding-a-new-tc
 4. 버전 범프 PR을 링크한 `Release tizen-sdk-skills vX.Y.Z` 제목의 Issue로
    릴리즈를 공지합니다.
 
+**DALi 고정 커밋.** `tizen-dali-desktop`은 `dali-core`, `dali-adaptor`,
+`dali-ui`를 `DALI_PINS`(`common/lib/core/dali-desktop.js`)의 커밋으로
+클론합니다. 릴리즈 전에 maintainer가 macOS에서
+`dali-desktop setup --latest --workspace <새 폴더>`를 실행합니다. 빌드가
+성공하고 `run`으로 앱이 뜨면 `result.revisions`의 저장소별 `branch`와
+`commit`을 `DALI_PINS`에 옮깁니다. 실패하면 지금 고정 커밋을 유지합니다.
+변경 내용은 `CHANGELOG(.ko).md`에 기록합니다.
+
 ## 10. Reviewer 또는 Maintainer가 되려면
 
 역할은 기여를 따릅니다. 한 모듈에 머지된 non-trivial PR이 대략 10건이 되면 본인

@@ -15,13 +15,14 @@ Tizen 개발 환경 구성, 프로젝트 생성, 빌드, 배포, 디버깅을 �
 | [debug/scenario-webapp-debug-walkthrough.md](debug/scenario-webapp-debug-walkthrough.md) | **웹앱 디버깅 E2E 시나리오** — 웹앱 생성 → 빌드 → 설치 → RWI/CDP 디버깅 → DevTools/Playwright 연결 + 검증 체크리스트 |
 | [debug/scenario-native-debug-walkthrough.md](debug/scenario-native-debug-walkthrough.md) | **네이티브 앱 디버깅 E2E 시나리오** — 네이티브 앱 생성 → Debug 빌드 → 설치 → gdbserver/포트 포워딩 셋업 → 호스트 GDB 연결 + 검증 체크리스트 |
 | [debug/scenario-dotnet-debug-walkthrough.md](debug/scenario-dotnet-debug-walkthrough.md) | **.NET 앱 디버깅 E2E 시나리오** — 닷넷 앱 생성 → Debug 빌드 → 설치 → netcoredbg DAP 서버 셋업 → VS Code(F5) 연결 + 검증 체크리스트 |
+| [dali-desktop/dali-desktop-guide.md](dali-desktop/dali-desktop-guide.md) | **DALi 데스크톱 개발 가이드** — 설치 내용·디스크·소요 시간(측정값) → 장점 → 앱 생성·실행 → VS Code(CodeLLDB)와 프롬프트·CLI(`debug`) 디버깅 장면 + 문제 해결 |
 | [debug/scenario-sanitizer-walkthrough.md](debug/scenario-sanitizer-walkthrough.md) | **메모리 오류·누수 검사 시나리오(ASan/LSan)** — 사전 조건(네이티브, Debug, gcc/llvm, 실제 디바이스) → 계측 빌드·실행 → 앱 사용 → `file:line` 수정 위치가 담긴 보고서 + 문제 해결 |
 | [wsl/WSL_EMULATOR_GUIDE.md](wsl/WSL_EMULATOR_GUIDE.md) | **WSL 환경 에뮬레이터 가이드** — WSL2에서 Tizen 에뮬레이터 실행 시 설정, 프로필 선택(표준 vs TV), Buxton 권한 문제 해결, 성능 최적화 |
 | [emulator/emulator-manager-walkthrough.ko.md](emulator/emulator-manager-walkthrough.ko.md) | **에뮬레이터 관리 E2E 시나리오** — 에뮬레이터 패키지 다운로드 → 화면 크기 목록 → VM 생성(1080 / TV 4K / 커스텀 하드웨어) → 부팅 → sdb 확인 → 설정 수정·목록·삭제 → 앱 설치 |
 | [rds/RDS_FAST_DEPLOY_PLAN.md](rds/RDS_FAST_DEPLOY_PLAN.md) | **RDS / Fast Deploy 통합 계획** — `install-app`이 변경 파일만 push하는 delta 배포의 설계, 상태 파일 형식, vendoring 결정, `deploy_type`/`TIZEN_RDS_ENABLED`/`--reset-rds`, Tizen 11 에뮬레이터 실기기 검증 결과 |
 | [envelope/](envelope/) | **Standard JSON Envelope** — 응답 표준화 계층: [사용 가이드](envelope/ENVELOPE_USAGE_GUIDE.md), [호출 흐름](envelope/ENVELOPE_CALL_FLOW.md), [formatSdkInit 해설](envelope/FORMAT_SDK_INIT_EXPLAINED.md), [구현 요약](envelope/ENVELOPE_IMPLEMENTATION_SUMMARY.md) |
 | [sdk-install/](sdk-install/) | **SDK 설치 흐름** — [전체 흐름](sdk-install/INSTALLATION_FLOW.md), [에이전트-installSdk 통합](sdk-install/AGENT_TO_INSTALLSDK_INTEGRATION.md), [설치 검증](sdk-install/SDK_INSTALLATION_VERIFICATION.md), [사용자 지정 저장소 설치](sdk-install/CUSTOM_REPOSITORY_INSTALL.md), [.NET 개발 환경 설정 E2E](sdk-install/DOTNET_SETUP_E2E.md) |
-| [SKILLS_COMMANDS_MAPPING.md](SKILLS_COMMANDS_MAPPING.md) | **스킬 ↔ 커맨드 맵핑** — 34개 스킬이 37개 tizen-cli 커맨드에 어떻게 대응하는지, 개수가 다른 이유 |
+| [SKILLS_COMMANDS_MAPPING.md](SKILLS_COMMANDS_MAPPING.md) | **스킬 ↔ 커맨드 맵핑** — 35개 스킬이 38개 tizen-cli 커맨드에 어떻게 대응하는지, 개수가 다른 이유 |
 
 구현 코드는 [common/lib/](../common/lib/README.md)에 있습니다.
 
@@ -856,4 +857,4 @@ echo %TIZEN_SDK_PATH%   # Windows
 
 **플러그인 전체 버전**: `0.1.0`
 
-모든 34개 스킬은 동일한 버전으로 배포됩니다. 버전은 각 스킬 폴더의 `SKILL.md`에 명시되어 있습니다.
+모든 35개 스킬은 동일한 버전으로 배포됩니다. 버전은 각 스킬 폴더의 `SKILL.md`에 명시되어 있습니다.

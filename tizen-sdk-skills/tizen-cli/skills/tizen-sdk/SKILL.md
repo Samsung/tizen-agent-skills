@@ -1,6 +1,6 @@
 ---
 name: tizen-sdk
-description: Tizen CLI agent workflows umbrella — 타이젠, Tizen 개발, 타이젠 개발 환경, Tizen SDK, 타이젠 앱, tizen-cli 사용법. Use this skill as the router for any Tizen development request that doesn't match a more specific tizen-* skill. It documents the tizen-sdk plugin for tizen-cli — 36 commands covering SDK/platform install and package update, project create/delete/import/build, emulator and device management, app install, certificates, remote debugging, Playwright web app testing, and dlog analysis — all returning a Standard JSON Envelope.
+description: Tizen CLI agent workflows umbrella — 타이젠, Tizen 개발, 타이젠 개발 환경, Tizen SDK, 타이젠 앱, tizen-cli 사용법. Use this skill as the router for any Tizen development request that doesn't match a more specific tizen-* skill. It documents the tizen-sdk plugin for tizen-cli — 38 commands covering SDK/platform install and package update, project create/delete/import/build, emulator and device management, app install, certificates, remote debugging, Playwright web app testing, and dlog analysis, and DALi desktop development — all returning a Standard JSON Envelope.
 
 metadata:
   author: Samsung Electronics
@@ -31,11 +31,11 @@ Exit code is 0 on success, 1 on failure. Diagnostics go to stderr only — parse
 
 ## Command routing table
 
-All 36 commands. Several commands share one skill — a skill can own more than one
+All 38 commands. Several commands share one skill — a skill can own more than one
 command (e.g. `create-project` / `project-delete`), so the counts differ by design:
-36 commands map onto 29 core skills (the `common/skills/` set). This directory adds
-two tizen-cli-only SKILL.md files on top of those 29 — this umbrella router and
-`tizen-list-templates` — for 31 total. See
+38 commands map onto 31 core skills (the `common/skills/` set). This directory adds
+two tizen-cli-only SKILL.md files on top of those 31 — this umbrella router and
+`tizen-list-templates` — for 33 total. See
 `docs/SKILLS_COMMANDS_MAPPING.md` for the full mapping.
 
 ### SDK, platform, packages (12)
@@ -56,13 +56,14 @@ two tizen-cli-only SKILL.md files on top of those 29 — this umbrella router an
 | 모바일 플랫폼 다운로드 / MOBILE platform | `download-mobile-platform` | tizen-download-mobile-platform |
 | 커스텀 루트스트랩 설치 / install rootstrap | `install-rootstrap` | tizen-install-rootstrap |
 
-### Preflight and toolchain (3)
+### Preflight and toolchain (4)
 
 | User intent (ko/en) | Command | Skill |
 |---|---|---|
 | node 확인 / Node.js 설치 여부·버전 ("Node.js가 설치되어 있는지 확인해줘", "Do I have Node.js installed?") — NOT `--doctor` | `check-node` | tizen-check-node |
 | 디스크 공간 확인 | `check-disk-space` | tizen-check-disk-space |
 | 닷넷 워크로드 설치 / .NET setup | `dotnet-setup` | tizen-dotnet-setup |
+| DALi 데스크톱 개발·실행·디버깅 / DALi desktop dev, run, debug | `dali-desktop` | tizen-dali-desktop |
 
 ### Project (5)
 
@@ -108,7 +109,7 @@ two tizen-cli-only SKILL.md files on top of those 29 — this umbrella router an
 
 - `tizen-cli tizen-sdk --capabilities` — which commands are currently runnable (SDK-dependent commands are unavailable until `sdk-install` succeeds).
 - `tizen-cli tizen-sdk --doctor` — environment checks (Node, scripts, shell, SDK, sdb, em-cli). The em-cli check probes `em-cli list-vm`, so a broken emulator Java/JNA runtime is reported here before any create/launch-emulator call fails. It is a whole-setup sweep: a question about Node.js alone ("is Node.js installed?", "which node version?") is answered by `check-node`, not by doctor.
-- `tizen-cli tizen-sdk --schema` — full option schema (required/enum/default) for all 36 commands.
+- `tizen-cli tizen-sdk --schema` — full option schema (required/enum/default) for all 38 commands.
 - `tizen-cli --schema` — full option schema for every installed plugin.
 
 ## Typical pipeline
@@ -125,7 +126,7 @@ check-node → check-disk-space → sdk-install [→ platform-install / tv-sdk-i
 Off-pipeline commands, used when the request calls for them rather than in sequence:
 `sdk-init`, `sdk-repo-info`, `sdk-install-custom-repo`, `validate-repo-url`,
 `update-package`, `install-rootstrap`,
-`download-emulator-package`, `download-mobile-platform`, `dotnet-setup`, `project-delete`,
+`download-emulator-package`, `download-mobile-platform`, `dotnet-setup`, `dali-desktop`, `project-delete`,
 `emulator-manager`, `sdb-helper`, `file-transfer`, `screenshot`, `certificate-manager`,
 `dlog-analyzer` (it is fine to start it beforehand with `--action start` before running the app).
 

@@ -180,6 +180,14 @@ separate; see the repository-root `CONTRIBUTING.md`.
 4. Announce the release in an Issue titled `Release tizen-sdk-skills vX.Y.Z`
    linking the bump PR.
 
+**DALi pinned commits.** `tizen-dali-desktop` clones `dali-core`,
+`dali-adaptor` and `dali-ui` at the commits in `DALI_PINS`
+(`common/lib/core/dali-desktop.js`). Before a release, a maintainer on macOS
+runs `dali-desktop setup --latest --workspace <new folder>`. When the build
+succeeds and `run` opens an app, copy the `branch` and `commit` of each
+repository from `result.revisions` into `DALI_PINS`. When it fails, keep the
+current pins. Record the change in `CHANGELOG(.ko).md`.
+
 ## 10. Becoming a Reviewer or Maintainer
 
 Roles follow contribution. After roughly ten merged, non-trivial pull requests

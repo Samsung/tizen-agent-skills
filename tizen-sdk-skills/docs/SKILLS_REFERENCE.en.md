@@ -21,7 +21,7 @@ All skills return responses in **Standard JSON Envelope** format, ensuring consi
 ## Features
 
 - ✅ **One-command SDK setup** — Node.js check → disk space check → SDK install, fully automated
-- ✅ **34 skills** covering the full Tizen development lifecycle (build, deploy, debug, screenshot capture, log analysis, platform/rootstrap install)
+- ✅ **35 skills** covering the full Tizen development lifecycle (build, deploy, debug, screenshot capture, log analysis, platform/rootstrap install)
 
 - ✅ **Cross-platform** — Windows (PowerShell/cmd), Linux, macOS
 - ✅ **Multi-harness support** — Claude Code, Cline, Codex CLI, Gemini CLI, tizen-cli (one shared `common/`; per-harness setup is `common/setup/setup.{sh,ps1} --harness <name>`)
@@ -1602,6 +1602,39 @@ node <plugin>/lib/cli/sanitizer-cli.js analyze --report <projectDir>/reportASAN.
 
 ---
 
+### 34. tizen-dali-desktop
+
+**Description:** Builds the DALi3 libraries (dalihub `dali-core`, `dali-adaptor`, `dali-ui`, master) on the developer's own machine and creates, builds and runs DALi C++ apps in a desktop window — no emulator, package or signing.
+
+**Use Case:** "Set up DALi on my Mac", "make a DALi app", "run this DALi app on the desktop". Verified on macOS (Apple Silicon); the Ubuntu and Windows paths follow the dalihub READMEs and are not yet verified.
+
+**CLI Runner:**
+
+```
+node <plugin>/lib/cli/dali-desktop-cli.js check  [--workspace <dir>]
+node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]
+node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>]
+node <plugin>/lib/cli/dali-desktop-cli.js build  --project <dir> [--workspace <dir>]
+node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--width <px>] [--height <px>] [--timeout <s>]
+node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir>
+node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
+```
+
+**Automated Steps:**
+
+1. `setup` — macOS: Homebrew packages (incl. `efl`) + vcpkg `arm64-osx`/`x64-osx`; Ubuntu: apt check (missing packages → `needs_action` with the `sudo apt-get` line, never run by the runner); Windows: `windows-dependencies/install.ps1`
+2. Clone the three repositories into `~/dali-workspace` and build them with CMake/Ninja (Debug) into `dali-env` (adaptor with `ENABLE_PROFILE=MACOS` on macOS); every step logs to `<workspace>/logs/<step>.log`
+3. `create` — `CMakeLists.txt` (pkg-config `dali3-ui-foundation`, `dali3-adaptor`) + `src/main.cpp` from the dali-ui sample + `.vscode/launch.json`/`tasks.json` for CodeLLDB
+4. `run` — build, start the app detached with the dali-env runtime environment, wait for DALi start-up plus a 2 s grace period, return `pid`, `log` and `stop_command`
+5. `vscode` — write the missing `.vscode` debugging files of an app ("DALi: Debug" launch, "DALi: Build" task); on Apple Silicon only CodeLLDB's arm64 build can debug the app (`result.codelldb.vsix_url`)
+6. `debug` — Debug build, run under lldb `--batch` until a breakpoint (`--break`), a crash or `--timeout` (default 60 s); return `status` (`stopped`/`crashed`/`exited`/`timeout`), `stop_reason`, `frames`, `variables` and the `--print` values, then stop the app (the whole lldb process tree on timeout)
+
+**Notes:** On Apple Silicon every build tool runs with `arch -arm64`, also when Node runs under Rosetta. A first `setup` takes 30–90 minutes and is incremental afterwards. A desktop binary does not run on Tizen; packaging stays with `tizen-build-project`.
+
+**Dependencies:** None (no SDK or device required)
+
+---
+
 ## Skill Dependency Flow
 
 ```
@@ -1703,6 +1736,7 @@ node <plugin>/lib/cli/sanitizer-cli.js analyze --report <projectDir>/reportASAN.
 | 31  | `tizen-guide`            | —                     | — (docs guide only)       | Answer how-to questions from the published docs (`llms.txt`) |
 | 32  | `tizen-gtest`            | `buildProject()` / `installApp()` | `project-manager-cli.js`  | Build (`--build-type Test`), install and run native gtest tests |
 | 33  | `tizen-sanitizer`        | `buildProject()` / `installApp()` / `runSdb()` | `sanitizer-cli.js` | ASan/LSan instrumented build + launch, report collection and parsing |
+| 34  | `tizen-dali-desktop`     | `check()` / `setup()` / `create()` / `build()` / `run()` | `dali-desktop-cli.js` | Build DALi3 on the host; create, build and run DALi apps in a desktop window |
 
 ---
 

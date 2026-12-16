@@ -5,6 +5,8 @@
 // schema types, argv building and envelope summaries. Unit-tested in
 // test/pure.test.ts.
 
+import { createHash } from "crypto";
+
 /** One option as `tizen-sdk --schema` describes it. */
 export interface OptionSchema {
   type: string;
@@ -128,6 +130,13 @@ export function projectNameProblem(name: string): string | undefined {
     : `Needs at least 10 ASCII letters/digits (has ${count}), e.g. MyTizenWebApp.`;
 }
 
+/** Why a DALi desktop app name is refused (the dali-desktop create rule). */
+export function daliAppNameProblem(name: string): string | undefined {
+  return /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(name)
+    ? undefined
+    : "A letter, then letters, digits, '-' or '_' (64 characters at most).";
+}
+
 /** Why a typed --platform-version is refused, or undefined when it is X.Y. */
 export function platformVersionProblem(version: string): string | undefined {
   return /^\d+\.\d+$/.test(version.trim())
@@ -226,4 +235,28 @@ export function summarizeEnvelope(command: string, env: Envelope): string {
     typeof fix === "string" ? fix : fix?.description || fix?.command;
   if (fixText) text += ` — Fix: ${fixText}`;
   return text;
+}
+
+/**
+ * CPU type of a Mach-O executable from its first 8 bytes: "arm64", "x64",
+ * "universal", or undefined when it is not Mach-O.
+ */
+export function machOArch(header: Uint8Array): string | undefined {
+  if (header.length < 8) return undefined;
+  const view = new DataView(header.buffer, header.byteOffset, 8);
+  if (view.getUint32(0, false) === 0xcafebabe) return "universal";
+  if (view.getUint32(0, true) !== 0xfeedfacf) return undefined;
+  const cpu = view.getUint32(4, true);
+  return cpu === 0x0100000c ? "arm64" : cpu === 0x01000007 ? "x64" : undefined;
+}
+
+/** Why `data` does not have the expected SHA-256, or undefined when it does. */
+export function sha256Problem(
+  data: Uint8Array,
+  expected: string,
+): string | undefined {
+  const actual = createHash("sha256").update(data).digest("hex");
+  return actual === expected.toLowerCase()
+    ? undefined
+    : `SHA-256 mismatch (expected ${expected}, got ${actual}); the file was not installed.`;
 }

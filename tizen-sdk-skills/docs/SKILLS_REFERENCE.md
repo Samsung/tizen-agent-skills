@@ -20,7 +20,7 @@
 ## 주요 기능
 
 - ✅ **원커맨드 SDK 설정** — Node.js 체크 → 디스크 공간 체크 → SDK 설치, 완전 자동화
-- ✅ **34개 스킬**로 Tizen 개발 전체 라이프사이클 커버 (빌드, 배포, 디버깅, 스크린샷 캡처, 로그 분석, 플랫폼/루트스트랩 설치)
+- ✅ **35개 스킬**로 Tizen 개발 전체 라이프사이클 커버 (빌드, 배포, 디버깅, 스크린샷 캡처, 로그 분석, 플랫폼/루트스트랩 설치)
 
 - ✅ **크로스 플랫폼** — Windows (PowerShell/cmd), Linux, macOS
 - ✅ **멀티 하네스 지원** — Claude Code, Cline, Codex CLI, Gemini CLI, tizen-cli (하나의 `common/`을 공유, 하네스별 setup은 `common/setup/setup.{sh,ps1} --harness <이름>`)
@@ -1588,6 +1588,39 @@ not found on device` 경고는 디바이스에 llvm-symbolizer가 없어 리포�
 
 ---
 
+### 34. tizen-dali-desktop
+
+**설명:** 개발자 PC에서 DALi3 라이브러리(dalihub `dali-core`, `dali-adaptor`, `dali-ui`, master)를 빌드하고, DALi C++ 앱을 만들고 빌드해 데스크톱 창으로 실행합니다. 에뮬레이터, 패키징, 서명이 필요 없습니다.
+
+**사용 예:** "맥에 DALi 환경 만들어줘", "DALi 앱 만들어줘", "이 DALi 앱 데스크톱에서 실행해줘". macOS(Apple Silicon)에서 검증했고, Ubuntu와 Windows 경로는 dalihub README를 따르며 아직 검증하지 않았습니다.
+
+**CLI Runner:**
+
+```
+node <plugin>/lib/cli/dali-desktop-cli.js check  [--workspace <dir>]
+node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]
+node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>]
+node <plugin>/lib/cli/dali-desktop-cli.js build  --project <dir> [--workspace <dir>]
+node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--width <px>] [--height <px>] [--timeout <s>]
+node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir>
+node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
+```
+
+**자동 단계:**
+
+1. `setup` — macOS: Homebrew 패키지(`efl` 포함) + vcpkg `arm64-osx`/`x64-osx`, Ubuntu: apt 확인(누락 시 `sudo apt-get` 명령을 담은 `needs_action`, runner는 sudo를 실행하지 않음), Windows: `windows-dependencies/install.ps1`
+2. 세 저장소를 `~/dali-workspace`에 클론하고 CMake/Ninja(Debug)로 `dali-env`에 빌드 (macOS의 adaptor는 `ENABLE_PROFILE=MACOS`). 단계별 로그는 `<workspace>/logs/<step>.log`
+3. `create` — `CMakeLists.txt`(pkg-config `dali3-ui-foundation`, `dali3-adaptor`) + dali-ui 예제 기반 `src/main.cpp` + CodeLLDB용 `.vscode/launch.json`/`tasks.json`
+4. `run` — 빌드 후 dali-env 실행 환경으로 앱을 분리 실행하고, DALi 시작 로그와 2초 유예를 확인한 뒤 `pid`, `log`, `stop_command` 반환
+5. `vscode` — 앱에 없는 `.vscode` 디버깅 파일("DALi: Debug" 실행 구성, "DALi: Build" 작업)을 생성. Apple Silicon에서는 CodeLLDB arm64판만 앱을 디버깅할 수 있음(`result.codelldb.vsix_url`)
+6. `debug` — Debug 빌드 후 lldb `--batch`로 실행해 중단점(`--break`), 크래시, `--timeout`(기본 60초) 중 먼저 오는 시점까지 진행. `status`(`stopped`/`crashed`/`exited`/`timeout`), `stop_reason`, `frames`, `variables`, `--print` 값을 반환하고 앱을 종료(시간 초과 시 lldb 프로세스 트리 전체 종료)
+
+**참고:** Apple Silicon에서는 Node가 Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. 첫 `setup`은 30~90분 걸리고 이후에는 증분 빌드입니다. 데스크톱 바이너리는 Tizen에서 실행되지 않으며, 패키징은 `tizen-build-project`가 담당합니다.
+
+**의존성:** 없음 (SDK나 디바이스 불필요)
+
+---
+
 ## 스킬 의존성 흐름
 
 
@@ -1690,6 +1723,7 @@ not found on device` 경고는 디바이스에 llvm-symbolizer가 없어 리포�
 | 31  | `tizen-guide`            | —                     | — (문서 안내 전용)        | 공개 문서(`llms.txt`) 기반 사용법 질문 응답        |
 | 32  | `tizen-gtest`            | `buildProject()` / `installApp()` | `project-manager-cli.js`  | 네이티브 gtest 빌드(`--build-type Test`)·설치·실행 |
 | 33  | `tizen-sanitizer`        | `buildProject()` / `installApp()` / `runSdb()` | `sanitizer-cli.js` | ASan/LSan 계측 빌드·실행, 리포트 수집·파싱 |
+| 34  | `tizen-dali-desktop`     | `check()` / `setup()` / `create()` / `build()` / `run()` | `dali-desktop-cli.js` | 호스트에서 DALi3 빌드, DALi 앱 생성·빌드·데스크톱 창 실행 |
 
 ---
 

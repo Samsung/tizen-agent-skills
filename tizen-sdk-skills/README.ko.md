@@ -161,7 +161,7 @@ cd tizen-cli
 pnpm install && pnpm run build   # -> dist/tizen-sdk.js + bin/tizen-sdk.js 런처
 
 node bin/tizen-sdk.js --doctor           # SDK 경로, 캐시, 러너 상태
-node bin/tizen-sdk.js --capabilities     # 37개 명령 중 지금 사용 가능한 명령
+node bin/tizen-sdk.js --capabilities     # 38개 명령 중 지금 사용 가능한 명령
 node bin/tizen-sdk.js check-node
 node bin/tizen-sdk.js build-project --project ~/tizen-apps/MyApp
 
@@ -328,8 +328,8 @@ tizen-sdk-skills/
 ├── _repo-root/             # tizen-agent-skills 저장소 루트용 파일 스테이징 (.claude-plugin/marketplace.json → ./tizen-sdk-skills/common, .github/, LICENSE 등 — _repo-root/UPLOAD.md 참고)
 ├── common/                 # 모든 하네스가 공유 (단일 소스)
 │   ├── .claude-plugin/     #   Claude Code 플러그인 메타데이터 (plugin.json)
-│   ├── agents/             #   28개 agent .md (러너 탐색이 .claude/.cline/.codex/.gemini 포괄)
-│   ├── skills/             #   34개 SKILL.md 디렉토리 (러너 탐색이 .claude/.cline/.codex/.gemini 포괄)
+│   ├── agents/             #   29개 agent .md (러너 탐색이 .claude/.cline/.codex/.gemini 포괄)
+│   ├── skills/             #   35개 SKILL.md 디렉토리 (러너 탐색이 .claude/.cline/.codex/.gemini 포괄)
 │   ├── lib/                #   CommonJS 도메인 로직 — CLI 러너, core, envelope, 테스트
 │   │   ├── cli/            #     CLI 진입점 (명령어별 1개, `node <파일>`로 실행)
 │   │   ├── core/           #     sdk-commands.js, plugin-cache.js, certificate, device, emulator, debug, ...
@@ -356,7 +356,7 @@ tizen-sdk-skills/
 ├── tizen-cli/              # 독립 실행형 tizen-sdk CLI (canonical 소스)
 │   ├── src/                #   TypeScript 셸 (flat 36 커맨드, envelope 어댑터, --schema/--doctor)
 │   │   └── command-specs/  #   도메인별 선언적 스펙 (sdk, check, project, device, debug, test, certificate)
-│   ├── skills/             #   CLI 구동 에이전트용 SKILL.md 32개 (30개 + 우산 라우터 + tizen-list-templates)
+│   ├── skills/             #   CLI 구동 에이전트용 SKILL.md 33개 (31개 + 우산 라우터 + tizen-list-templates)
 │   ├── esbuild.config.js   #   빌드 설정
 │   ├── plugin.json         #   CLI 매니페스트 (빌드 시 commands 자동 업데이트)
 │   └── package.json        #   npm/pnpm 패키지
@@ -454,9 +454,9 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 | 항목 | 수치 | 재측정 방법 |
 |------|------|-------------|
 | 하네스 | 6 — Claude Code, Cline, Codex CLI, Gemini CLI, 독립 실행형 tizen-sdk CLI, VS Code 확장 | `ls common/setup/hosts` (dot-dir 호스트 4 × sh/ps1) + `tizen-cli/` + `vscode/` |
-| 스킬 (`common/skills/`) | 34개 (`tizen-cli/skills/`는 32개: `tizen-handoff`, `tizen-guide`, `tizen-gtest`를 뺀 30개 + CLI 전용 2개, `tizen-sanitizer`도 common/skills 전용) | `ls -d common/skills/*/ \| wc -l` |
-| 에이전트 (`common/agents/`) | 28개 | `ls common/agents/*.md \| wc -l` |
-| tizen-sdk CLI 커맨드 | 37개, command-spec 도메인 8개 | `node -e "console.log(require('./tizen-cli/plugin.json').commands.length)"` |
+| 스킬 (`common/skills/`) | 35개 (`tizen-cli/skills/`는 33개: `tizen-handoff`, `tizen-guide`, `tizen-gtest`, `tizen-sanitizer`를 뺀 31개 + CLI 전용 2개) | `ls -d common/skills/*/ \| wc -l` |
+| 에이전트 (`common/agents/`) | 29개 | `ls common/agents/*.md \| wc -l` |
+| tizen-sdk CLI 커맨드 | 38개, command-spec 도메인 8개 | `node -e "console.log(require('./tizen-cli/plugin.json').commands.length)"` |
 | 에러 코드 | envelope 레지스트리 68개 | `node -e "console.log(Object.keys(require('./common/lib/envelope/envelope.js').ERROR_CODES).length)"` |
 | 훅 | PreToolUse 가드 스크립트 3개(가드 규칙 15개)와 세션 시작 업데이트 확인(`check-update.js`) | `common/hooks/` |
 | 단위 테스트 (`common/lib/tests/`) | 109 파일 | `node common/lib/tests/run-all.js` |

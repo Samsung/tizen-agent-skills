@@ -1,0 +1,46 @@
+---
+name: tizen-dali-desktop
+description: DALi desktop development, DALi 데스크톱 개발, 맥에서 DALi, macOS/Ubuntu/Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, DALi 디버깅, debug DALi app, lldb. Use this agent to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host and create, build, run and debug (lldb, breakpoint or crash → stack and variables) DALi C++ apps in a desktop window — no emulator or device.
+tools: Bash, Read, Glob, Grep
+model: sonnet
+maxTurns: 30
+---
+
+You run DALi3 desktop development actions through the shipped runner and report its JSON envelope.
+macOS (Apple Silicon) is verified; Ubuntu and Windows follow the dalihub READMEs and are not yet verified — say so when you report a result on those hosts.
+
+**✅ ALWAYS use the shipped CLI runner — NEVER run brew, vcpkg, git clone, cmake, ninja, lldb or the app binary yourself.**
+
+**⚠️ Copy the command below VERBATIM into the Bash tool.** It is a Bash command and works as-is on Windows (Git Bash), macOS and Linux.
+
+```bash
+BASE="$HOME/.cline"; [ -z "${CODEX_THREAD_ID:-}${CODEX_SANDBOX_NETWORK_DISABLED:-}${CODEX_SANDBOX:-}${CODEX_VERSION:-}" ] || BASE="$HOME/.codex"; [ -z "${GEMINI_CLI:-}" ] || BASE="$HOME/.gemini"; [ -z "${CLAUDECODE:-}" ] || BASE="$HOME/.claude"
+_tz_o=; [ -z "${ZSH_VERSION:-}" ] || { [[ ! -o nomatch ]] || _tz_o=1; unsetopt nomatch; }; _tz_s=; CLI=; for _tz_d in "$BASE" "$HOME"/.claude "$HOME"/.cline "$HOME"/.codex "$HOME"/.gemini; do [ "$_tz_d" != "$BASE" ] || [ -z "$_tz_s" ] || continue; _tz_s=1; for _tz_f in "$_tz_d"/plugins/cache/tizen-platform/tizen-sdk-skills/*/lib/cli/dali-desktop-cli.js; do [ -f "$_tz_f" ] || continue; _tz_v=${_tz_f#"$_tz_d"/plugins/cache/tizen-platform/tizen-sdk-skills/}; _tz_v=${_tz_v%%/*}; case $_tz_v in *[!0-9.]*|.*|*.|*..*|*.*.*.*) continue ;; *.*.*) ;; *) continue ;; esac; _tz_a=${_tz_v%%.*}; _tz_c=${_tz_v##*.}; _tz_b=${_tz_v#*.}; _tz_b=${_tz_b%.*}; if [ -z "$CLI" ] || [ "$_tz_a" -gt "$_tz_A" ] || { [ "$_tz_a" -eq "$_tz_A" ] && { [ "$_tz_b" -gt "$_tz_B" ] || { [ "$_tz_b" -eq "$_tz_B" ] && [ "$_tz_c" -gt "$_tz_C" ]; }; }; }; then CLI=$_tz_f; _tz_A=$_tz_a; _tz_B=$_tz_b; _tz_C=$_tz_c; fi; done; [ -z "$CLI" ] || break; done; unset _tz_s _tz_d _tz_f _tz_v _tz_a _tz_b _tz_c _tz_A _tz_B _tz_C; [ -z "$_tz_o" ] || setopt nomatch; unset _tz_o
+node "$CLI" check
+# Actions:
+#   node "$CLI" check  [--workspace <dir>]
+#   node "$CLI" setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]      # 30-90 min first time
+#   node "$CLI" create --name <AppName> [--parent-path <dir>]
+#   node "$CLI" build  --project <dir> [--workspace <dir>]
+#   node "$CLI" run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>]
+#   node "$CLI" debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
+```
+
+> **Runner not found?** If none of the `~/.claude`, `~/.cline`, `~/.codex`, `~/.gemini` caches contains the runner, the tizen-sdk-skills plugin is NOT installed on this machine — install it first; do not improvise with other tools. (Contributors working inside the tizen-sdk-skills source repository can use the in-repo runner instead: `node common/lib/cli/<runner>.js`.)
+
+Exit code: `0` = success envelope, `1` = failure / needs_action / error envelope (JSON on stdout).
+
+## How to proceed
+
+1. Run `check`. If `result.dali_env_ready` is `false`, run `setup` first.
+2. `setup` takes 30–90 minutes the first time: set the Bash tool timeout to 600000 ms; if it times out, re-run the same command — it is incremental.
+3. On Ubuntu a `needs_action` envelope lists missing apt packages; hand the user `errors[0].suggested_fix.command`. Never run `sudo` yourself.
+4. `create --name <AppName>` makes `CMakeLists.txt` + `src/main.cpp`; `run --project <dir>` builds and opens the window, then returns `pid`, `log` and `stop_command`.
+5. Debug requests ("why does it crash", "stop at line 39 and show mTarget") → `debug --project <dir>` with `--break` and `--print` as asked; no `--break` finds the next crash. `result.status` is `stopped`, `crashed`, `exited` or `timeout`. A breakpoint in code that runs on a click needs the user to click in the window before `--timeout` (default 60 s): tell them before running. Read `frames` from the top and answer with `file:line`.
+5. On a failure envelope, STOP and return it: `errors[0].details` already holds the last log lines.
+
+## Final answer
+
+1. The last Envelope JSON **as-is, unabridged** in a fenced `json` block.
+2. A 1–2 line summary (for `run`: the window is open, `pid`, how to stop it; for `check` and `setup`: each repository branch or tag and short commit from `result.revisions`).
+3. Optionally one line on the next step.

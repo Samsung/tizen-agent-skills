@@ -4,7 +4,7 @@ English | [한국어](README.ko.md)
 
 Self-contained test suite for the `tizen-sdk` plugin. Verifies that each of the 37 plugin commands produces the correct JSON envelope output and that LLM agents (Cline, Claude, tizen-cli) resolve natural-language prompts to the correct commands.
 
-**301 test cases** across 8 domains, covering 34 of the 37 commands plus CLI meta-interfaces (`--capabilities`, `--doctor`, `--schema`). `tv-sdk-install-from-zip` (mutating), `ecp` (device) and `platform-list` (safe) are classified in `policy/tiers.yaml` but have no TCs yet; `platform-list` needs an installed SDK, so it cannot run in the SDK-free safe tier.
+**301 test cases** across 8 domains, covering 34 of the 38 commands plus CLI meta-interfaces (`--capabilities`, `--doctor`, `--schema`). `tv-sdk-install-from-zip` and `dali-desktop` (mutating), `ecp` (device) and `platform-list` (safe) are classified in `policy/tiers.yaml` but have no TCs yet; `platform-list` needs an installed SDK, so it cannot run in the SDK-free safe tier.
 
 ## Architecture Diagram
 
@@ -13,7 +13,7 @@ graph TB
     subgraph "Test Suite Components"
         TC["tc/*.yaml<br/>301 Test Cases (294 YAML files)"]
         SCHEMA["schema/tc-schema.json<br/>JSON Schema validator"]
-        POLICY["policy/tiers.yaml<br/>37 commands → tier classification"]
+        POLICY["policy/tiers.yaml<br/>38 commands → tier classification"]
         RUNNER["runner.mjs<br/>CLI-lane test runner"]
         SKILLS["skills/run-test-suite.md<br/>Prompt-lane execution guide"]
     end
@@ -39,7 +39,7 @@ graph TB
 
     subgraph "Tier System"
         SAFE["safe (7 cmds / 76 TCs)<br/>No side effects<br/>CI gate ✅"]
-        MUTATING["mutating (15 cmds / 79 TCs)<br/>Install/modify/delete<br/>⚠️ With setup"]
+        MUTATING["mutating (16 cmds / 79 TCs)<br/>Install/modify/delete<br/>⚠️ With setup"]
         DEVICE["device (15 cmds / 146 TCs)<br/>Requires emulator/device<br/>❌ Manual: scripts/run-device-tier.mjs"]
         POLICY --> SAFE
         POLICY --> MUTATING
@@ -180,7 +180,7 @@ tests/
   schema/
     tc-schema.json        ← TC YAML JSON Schema
   policy/
-    tiers.yaml            ← 37 commands classified by tier
+    tiers.yaml            ← 38 commands classified by tier
     device-run-order.yaml    ← phased run order for the device tier (see "Device tier")
     mutating-run-order.yaml  ← phased run order for the mutating tier (see "Mutating tier")
   fixtures/               ← committed state files (test cert, profiles.xml) for mutating TCs
@@ -282,19 +282,19 @@ npm run prepare:device                       # = prepare-device-fixtures.mjs
 npm run test:device                          # = plan only
 ```
 
-| Phase | TCs | Precondition / hook |
-| --- | --- | --- |
-| `a-no-device` | missing-required, list-*, handoff envelopes | nothing booted |
-| `b-vm-lifecycle` | create/detail/modify/reset/delete `test-vm`, `create-image` | VM stopped; hook `resetImageDir` empties `${FIXTURE_TMP_DIR}/emulator-images` |
-| `c-boot-1` | `create-emulator.launch`, device-manager, screenshot, sdb-helper | boots `test-vm` and **leaves it running** for c2–c6 |
-| `c2-fixture-apps` | install-app ×3 (native package; `.run` leaves the app running), file-transfer push/pull, `screenshot.output-path` | hook `deviceFixtures`: `sdb root on`, `install-app` the .NET/web fixture packages, write `/tmp/log.txt` |
-| `c3-web-debug` | webapp-debug ×4, playwright-test ×6 | hooks `debugCleanup`, `resetTestProject` (scaffold refuses an existing test file) |
-| `c4-dotnet-debug` | dotnet-debug ×5 | hook `debugCleanup` |
-| `c5a` / `c5b` / `c5c` / `c5d` | gdb-debug launch / attach / breakpoints / `--serial`, one per phase | hook `debugCleanup` before each: attach mode resolves the PID with `pidof <exec>` before it kills a stale gdbserver |
-| `c6-stop` | `device-manager.stop` | hook `debugCleanup` |
-| `d-boot-2` | launch-emulator happy / first-available, stop, delete | only `test-vm` exists |
-| `e-network` | remote-device bookmark chain, scans | hook `stripBookmarksHook` |
-| `f1-tv-create`, `f2-tv-detect` | `create-emulator.tv`, `device-manager.tv` | hook `bootTvVm` between them |
+| Phase                          | TCs                                                                                                               | Precondition / hook                                                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `a-no-device`                  | missing-required, list-*, handoff envelopes                                                                       | nothing booted                                                                                                      |
+| `b-vm-lifecycle`               | create/detail/modify/reset/delete `test-vm`, `create-image`                                                       | VM stopped; hook `resetImageDir` empties `${FIXTURE_TMP_DIR}/emulator-images`                                       |
+| `c-boot-1`                     | `create-emulator.launch`, device-manager, screenshot, sdb-helper                                                  | boots `test-vm` and **leaves it running** for c2–c6                                                                 |
+| `c2-fixture-apps`              | install-app ×3 (native package; `.run` leaves the app running), file-transfer push/pull, `screenshot.output-path` | hook `deviceFixtures`: `sdb root on`, `install-app` the .NET/web fixture packages, write `/tmp/log.txt`             |
+| `c3-web-debug`                 | webapp-debug ×4, playwright-test ×6                                                                               | hooks `debugCleanup`, `resetTestProject` (scaffold refuses an existing test file)                                   |
+| `c4-dotnet-debug`              | dotnet-debug ×5                                                                                                   | hook `debugCleanup`                                                                                                 |
+| `c5a` / `c5b` / `c5c` / `c5d`  | gdb-debug launch / attach / breakpoints / `--serial`, one per phase                                               | hook `debugCleanup` before each: attach mode resolves the PID with `pidof <exec>` before it kills a stale gdbserver |
+| `c6-stop`                      | `device-manager.stop`                                                                                             | hook `debugCleanup`                                                                                                 |
+| `d-boot-2`                     | launch-emulator happy / first-available, stop, delete                                                             | only `test-vm` exists                                                                                               |
+| `e-network`                    | remote-device bookmark chain, scans                                                                               | hook `stripBookmarksHook`                                                                                           |
+| `f1-tv-create`, `f2-tv-detect` | `create-emulator.tv`, `device-manager.tv`                                                                         | hook `bootTvVm` between them                                                                                        |
 
 **Fixtures** (`scripts/prepare-device-fixtures.mjs`, idempotent, `--skip-build` / `--only=…` /
 `--clean`): the c2–c5 TCs and `create-image` use `${FIXTURE_*}` argv placeholders instead of the
@@ -382,15 +382,15 @@ node scripts/run-mutating-tier.mjs --yes --with-installers --keep-scratch-sdk   
 npm run prepare:mutating / npm run test:mutating
 ```
 
-| Phase | TCs | Precondition / hook |
-| --- | --- | --- |
-| `s1-sdk-idempotent` | `sdk-install.happy/.specific-version/.custom-repo`, `sdk-install-custom-repo.happy/.specific-version`, `tv-sdk-install.happy`, `dotnet-setup.happy/.specific-version` | an installed SDK: every command takes its already-installed short-circuit (no download); the `--repo-url` TCs validate `${TC_CUSTOM_REPO_URL}` over the network first |
-| `k1-cert-readonly` | `list-profiles`, `list-distributors`, `inspect-certificate` | — |
-| `k2-cert-keystore` | `generate-author` ×3, `import-certificate` ×2 | hook `cleanKeystore`: removes `author/{TestDev,Jane-Dev,TestDev-v2,test-fixture-author}.*` and `distributor/test-fixture-author.*` under `<sdk-data>/keystore` (only these names) |
-| `k3-cert-profiles` | `create-profile`, `set-active-profile`, `remove-profile` | hook `resetProfileFixtures`: restores `fixtures/profiles/*.xml` from the run's backup, deletes the scratch `${FIXTURE_TMP_DIR}/profiles/created-profiles.xml` that `create-profile` writes (never the SDK's real `profiles.xml`) |
-| `p1-projects` | `create-project.native-happy/.webapp-happy/.dotnet-happy/.force` (`.force` twice — the second run is the real overwrite), `build-project.compiler-flags` (parser rejects `--cflags` → `invalid_argument`), `build-project.happy/.clean/.release`, `project-delete.happy` | hook `resetProjectsDir` empties `${FIXTURE_PROJECTS_DIR}`; the builds target the `MyNativeApp` the first TC creates and sign with the `myProfile` the prepare script made |
-| `s2-sdk-installers` (**opt-in**) | `sdk-install-custom-repo.force`, `tv-sdk-install.force`, `platform-install.happy`, `download-emulator-package.specific-version/.happy/.force`, `download-mobile-platform.happy/.iot-headed`, `update-package.dry-run/.happy/.force`, `install-rootstrap.happy`, `sdk-install.force` | `--with-installers`; the runner env gets `USERPROFILE`/`HOME` = `<scratch>/home` (+ `APPDATA`/`LOCALAPPDATA` under it), no `TIZEN_SDK_PATH`, `TIZEN_SDK_INLINE_INSTALLER=1`, `TIZEN_TOOL_TIMEOUT=3600000`; the driver snapshots the User `Path` / `TIZEN_SDK_PATH` first |
-| `s3-dotnet-workload` (**opt-in**) | `dotnet-setup.force` | `--with-installers`; no home redirect (the workload lives in the real dotnet install) |
+| Phase                             | TCs                                                                                                                                                                                                                                                                                 | Precondition / hook                                                                                                                                                                                                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `s1-sdk-idempotent`               | `sdk-install.happy/.specific-version/.custom-repo`, `sdk-install-custom-repo.happy/.specific-version`, `tv-sdk-install.happy`, `dotnet-setup.happy/.specific-version`                                                                                                               | an installed SDK: every command takes its already-installed short-circuit (no download); the `--repo-url` TCs validate `${TC_CUSTOM_REPO_URL}` over the network first                                                                                                    |
+| `k1-cert-readonly`                | `list-profiles`, `list-distributors`, `inspect-certificate`                                                                                                                                                                                                                         | —                                                                                                                                                                                                                                                                        |
+| `k2-cert-keystore`                | `generate-author` ×3, `import-certificate` ×2                                                                                                                                                                                                                                       | hook `cleanKeystore`: removes `author/{TestDev,Jane-Dev,TestDev-v2,test-fixture-author}.*` and `distributor/test-fixture-author.*` under `<sdk-data>/keystore` (only these names)                                                                                        |
+| `k3-cert-profiles`                | `create-profile`, `set-active-profile`, `remove-profile`                                                                                                                                                                                                                            | hook `resetProfileFixtures`: restores `fixtures/profiles/*.xml` from the run's backup, deletes the scratch `${FIXTURE_TMP_DIR}/profiles/created-profiles.xml` that `create-profile` writes (never the SDK's real `profiles.xml`)                                         |
+| `p1-projects`                     | `create-project.native-happy/.webapp-happy/.dotnet-happy/.force` (`.force` twice — the second run is the real overwrite), `build-project.compiler-flags` (parser rejects `--cflags` → `invalid_argument`), `build-project.happy/.clean/.release`, `project-delete.happy`            | hook `resetProjectsDir` empties `${FIXTURE_PROJECTS_DIR}`; the builds target the `MyNativeApp` the first TC creates and sign with the `myProfile` the prepare script made                                                                                                |
+| `s2-sdk-installers` (**opt-in**)  | `sdk-install-custom-repo.force`, `tv-sdk-install.force`, `platform-install.happy`, `download-emulator-package.specific-version/.happy/.force`, `download-mobile-platform.happy/.iot-headed`, `update-package.dry-run/.happy/.force`, `install-rootstrap.happy`, `sdk-install.force` | `--with-installers`; the runner env gets `USERPROFILE`/`HOME` = `<scratch>/home` (+ `APPDATA`/`LOCALAPPDATA` under it), no `TIZEN_SDK_PATH`, `TIZEN_SDK_INLINE_INSTALLER=1`, `TIZEN_TOOL_TIMEOUT=3600000`; the driver snapshots the User `Path` / `TIZEN_SDK_PATH` first |
+| `s3-dotnet-workload` (**opt-in**) | `dotnet-setup.force`                                                                                                                                                                                                                                                                | `--with-installers`; no home redirect (the workload lives in the real dotnet install)                                                                                                                                                                                    |
 
 The driver runs the runner with **cwd = `tests/`** (the certificate TCs use `fixtures/...`
 relative paths), gates on `fixtures.generated.env` per phase like the device driver, refuses to
@@ -444,16 +444,16 @@ declaration: the Samsung online-CA actions (`samsung-login`,
 `generate-samsung-author/-distributor` — `[sdk, samsung-account]`) and the GBS builds
 (`build-project.arch` / `.gbs` — `[sdk, gbs]`). Neither can run here:
 
-- *Samsung online CA* — `samsung-login` opens a real OAuth browser login (or reuses a cached
+- _Samsung online CA_ — `samsung-login` opens a real OAuth browser login (or reuses a cached
   token) and the two `generate-samsung-*` actions issue real certificates against that
   account. Run them by hand, with an operator's sign-off: `certificate-manager --action
-  samsung-login --profile-name myProfile` once (interactive), then the two TC argv as written
+samsung-login --profile-name myProfile` once (interactive), then the two TC argv as written
   (`node runner.mjs --tc=generate-samsung --include-drafts` is NOT enough — the runner has no
   browser), record the envelopes in the TC NOTE and promote.
-- *GBS builds* — need a Linux host with `gbs`, `~/GBS-ROOT` and a `platform`-type project
+- _GBS builds_ — need a Linux host with `gbs`, `~/GBS-ROOT` and a `platform`-type project
   (`create-project --type platform --template dali-demo --parent-path /tmp/tizen-apps --name
-  MyPlatformApp01`); `tizen-build-project.ps1` has no GBS path. Run `node runner.mjs
-  --tc=build-project.arch --status=draft` / `--tc=build-project.gbs` there and promote.
+MyPlatformApp01`); `tizen-build-project.ps1` has no GBS path. Run `node runner.mjs
+--tc=build-project.arch --status=draft` / `--tc=build-project.gbs` there and promote.
 
 ### CI gate
 
@@ -472,13 +472,13 @@ requires:
   capabilities: [sdk] # or [net]
 ```
 
-| Capability | Meaning                                                                | Declared by                                                                                            |
-| ---------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `sdk`      | An installed Tizen SDK (templates, `sdk.info`, keystore, default path) | `list-templates.*`, `sdk-init.happy`, `sdk-install.unavailable-version`, `certificate-manager.*.happy` |
-| `net`      | Outbound access to `download.tizen.org`                                | `validate-repo-url.happy`, the `--repo-url` and SDK-installer TCs                                     |
-| `net-device` | A Tizen device reachable over the LAN (`sdb connect`)                | `remote-device.connect`, `.connect-custom-port`                                                        |
-| `samsung-account` | A logged-in Samsung account for the online CA                   | `certificate-manager.samsung-login`, `.generate-samsung-author`, `.generate-samsung-distributor`       |
-| `gbs`      | A Linux host with the GBS toolchain and `~/GBS-ROOT` (platform builds) | `build-project.arch`, `build-project.gbs`                                                              |
+| Capability        | Meaning                                                                | Declared by                                                                                            |
+| ----------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `sdk`             | An installed Tizen SDK (templates, `sdk.info`, keystore, default path) | `list-templates.*`, `sdk-init.happy`, `sdk-install.unavailable-version`, `certificate-manager.*.happy` |
+| `net`             | Outbound access to `download.tizen.org`                                | `validate-repo-url.happy`, the `--repo-url` and SDK-installer TCs                                      |
+| `net-device`      | A Tizen device reachable over the LAN (`sdb connect`)                  | `remote-device.connect`, `.connect-custom-port`                                                        |
+| `samsung-account` | A logged-in Samsung account for the online CA                          | `certificate-manager.samsung-login`, `.generate-samsung-author`, `.generate-samsung-distributor`       |
+| `gbs`             | A Linux host with the GBS toolchain and `~/GBS-ROOT` (platform builds) | `build-project.arch`, `build-project.gbs`                                                              |
 
 `--skip-requires` is a declaration about the host, not a probe — the runner never checks
 whether the SDK is really absent. The CI step checks it instead: it fails before running
@@ -531,9 +531,9 @@ promoted once it has run in the CI gate.
 | Tier      | Commands | TCs     | Description              | CI-safe?      |
 | --------- | -------- | ------- | ------------------------ | ------------- |
 | safe      | 7        | 76      | No side effects          | ✅ Yes        |
-| mutating  | 15       | 79      | Install/modify/delete    | ⚠️ With setup |
+| mutating  | 16       | 79      | Install/modify/delete    | ⚠️ With setup |
 | device    | 15       | 146     | Requires emulator/device | ❌ Manual     |
-| **Total** | **37**   | **301** |                          |               |
+| **Total** | **38**   | **301** |                          |               |
 
 See `policy/tiers.yaml` for the full classification. CI runs the `approved` safe TCs on
 every PR (see "CI gate" under Runner Options); the device tier is run manually through
@@ -593,7 +593,7 @@ See `skills/run-test-suite.md` for instructions on how Cline or Claude agents ex
   (#282). The runner drives the standalone launcher through the current Node binary: the file
   `TC_LAUNCHER_JS` points at if that variable is set (any filename; it must be the `tizen-sdk`
   launcher or a copy of it), else `../tizen-cli/bin/tizen-sdk.js` from the source checkout
-  (`RUNNER_NO_EXECUTOR` when neither file exists). Because the launcher *is* the `tizen-sdk`
+  (`RUNNER_NO_EXECUTOR` when neither file exists). Because the launcher _is_ the `tizen-sdk`
   program, the runner always drops the leading `tizen-sdk` token of the TC argv before the
   call. The launcher loads `../dist/tizen-sdk.js` next to itself and prints a
   `PLUGIN_NOT_BUILT` envelope when it is missing, so on a fresh checkout every cli-lane TC

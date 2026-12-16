@@ -58,6 +58,9 @@ import {
   pathKind,
   platformVersionProblem,
   projectNameProblem,
+  daliAppNameProblem,
+  machOArch,
+  sha256Problem,
   summarizeEnvelope,
 } from "../cli/argv";
 
@@ -963,9 +966,14 @@ test("every palette shortcut is contributed in package.json, and only those", ()
     path.join(root, "src", "cli", "palette.ts"),
     "utf-8",
   );
+  // Shortcuts, plus commands registered on their own (Debug App), not run.
   const registered = [
-    ...palette.matchAll(/id: "(tizenAiExtension\.cli\.\w+)"/g),
-  ].map((m) => m[1]);
+    ...palette.matchAll(
+      /(?:id: |registerCommand\()"(tizenAiExtension\.cli\.\w+)"/g,
+    ),
+  ]
+    .map((m) => m[1])
+    .filter((c) => c !== "tizenAiExtension.cli.run");
   const pkg = JSON.parse(
     fs.readFileSync(path.join(root, "package.json"), "utf-8"),
   );
@@ -977,6 +985,7 @@ test("every palette shortcut is contributed in package.json, and only those", ()
         c !== "tizenAiExtension.cli.run",
     );
   assert.ok(registered.includes("tizenAiExtension.cli.installTvSdk"));
+  assert.ok(registered.includes("tizenAiExtension.cli.daliDebug"));
   assert.deepStrictEqual([...registered].sort(), [...contributed].sort());
 });
 
@@ -1115,6 +1124,38 @@ test("projectNameProblem applies the 10 letters/digits rule", () => {
   assert.match(projectNameProblem("MyApp") ?? "", /has 5/);
   assert.match(projectNameProblem("") ?? "", /Enter an app name/);
   assert.match(projectNameProblem("ws/MyTizenWebApp") ?? "", /not a path/);
+});
+
+test("sha256Problem accepts only the expected digest", () => {
+  const data = new TextEncoder().encode("abc");
+  const abc =
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  assert.strictEqual(sha256Problem(data, abc), undefined);
+  assert.strictEqual(sha256Problem(data, abc.toUpperCase()), undefined);
+  assert.ok(sha256Problem(data, "0".repeat(64))?.includes("mismatch"));
+});
+
+test("machOArch reads the CPU type of a Mach-O header", () => {
+  const header = (magic: number, cpu: number, le = true) => {
+    const b = new Uint8Array(8);
+    const v = new DataView(b.buffer);
+    v.setUint32(0, magic, le);
+    v.setUint32(4, cpu, true);
+    return b;
+  };
+  assert.strictEqual(machOArch(header(0xfeedfacf, 0x0100000c)), "arm64");
+  assert.strictEqual(machOArch(header(0xfeedfacf, 0x01000007)), "x64");
+  assert.strictEqual(machOArch(header(0xcafebabe, 0, false)), "universal");
+  assert.strictEqual(machOArch(header(0x464c457f, 0)), undefined);
+  assert.strictEqual(machOArch(new Uint8Array(3)), undefined);
+});
+
+test("daliAppNameProblem: a letter first, no path characters", () => {
+  assert.strictEqual(daliAppNameProblem("HelloDali"), undefined);
+  assert.strictEqual(daliAppNameProblem("my-app_1"), undefined);
+  for (const bad of ["", "1app", "../x", "a b", "a/b"]) {
+    assert.ok(daliAppNameProblem(bad), bad);
+  }
 });
 
 test("platformVersionProblem accepts X.Y only", () => {
