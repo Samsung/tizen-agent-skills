@@ -15,8 +15,10 @@ import {
   adminCommands,
   adminStepsText,
   buildArgv,
+  daliAppNameProblem,
   fileFilters,
   installedPlatforms,
+  machOArch,
   missingRequired,
   pathKind,
   platformVersionProblem,
@@ -41,7 +43,7 @@ const SHORTCUTS: readonly Shortcut[] = [
     id: "tizenAiExtension.cli.buildProject",
     command: "build-project",
     presets: async () => {
-      const project = await pickWorkspaceFolder();
+      const project = await pickFolder("Project to build");
       return project ? { "--project": project } : undefined;
     },
   },
@@ -62,12 +64,45 @@ const SHORTCUTS: readonly Shortcut[] = [
   { id: "tizenAiExtension.cli.createProject", command: "create-project" },
   { id: "tizenAiExtension.cli.installSdk", command: "sdk-install" },
   { id: "tizenAiExtension.cli.installTvSdk", command: pickTvSdkSource },
+  {
+    id: "tizenAiExtension.cli.daliCheck",
+    command: "dali-desktop",
+    presets: async () => ({ "--action": "check" }),
+    askOptional: false,
+    showResult: true,
+  },
+  {
+    id: "tizenAiExtension.cli.daliSetup",
+    command: "dali-desktop",
+    presets: async () => ({ "--action": "setup" }),
+    askOptional: false,
+  },
+  {
+    id: "tizenAiExtension.cli.daliCreate",
+    command: "dali-desktop",
+    presets: pickDaliApp,
+    askOptional: false,
+  },
+  {
+    id: "tizenAiExtension.cli.daliRun",
+    command: "dali-desktop",
+    presets: async () => {
+      const project = await pickFolder(
+        "DALi app to run (folder with CMakeLists.txt)",
+      );
+      return project ? { "--action": "run", "--project": project } : undefined;
+    },
+    askOptional: false,
+  },
 ];
 
 export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     vscode.commands.registerCommand("tizenAiExtension.cli.run", () =>
       promptAndRun(ctx),
+    ),
+    vscode.commands.registerCommand("tizenAiExtension.cli.daliDebug", () =>
+      debugDaliApp(ctx),
     ),
     ...SHORTCUTS.map((s) =>
       vscode.commands.registerCommand(s.id, async () => {
@@ -206,7 +241,10 @@ async function execute(
   const text = summarizeEnvelope(`tizen-sdk ${name}`, envelope);
   const projectPath = (envelope.result as { project_path?: unknown } | null)
     ?.project_path;
-  const openable = name === "create-project" && typeof projectPath === "string";
+  const created =
+    name === "create-project" ||
+    (name === "dali-desktop" && values["--action"] === "create");
+  const openable = created && typeof projectPath === "string";
   const admin = envelope.status === "success" ? adminCommands(envelope) : [];
   const buttons = [
     ...(openable ? ["Open Project"] : []),
@@ -461,19 +499,176 @@ async function pickTvSdkSource(): Promise<string | undefined> {
   return picked?.command;
 }
 
-async function pickWorkspaceFolder(): Promise<string | undefined> {
+async function pickFolder(title: string): Promise<string | undefined> {
   const folders = vscode.workspace.workspaceFolders ?? [];
   if (folders.length === 1) return folders[0].uri.fsPath;
   if (folders.length > 1) {
     const picked = await vscode.window.showWorkspaceFolderPick({
-      placeHolder: "Project to build",
+      placeHolder: title,
     });
     return picked?.uri.fsPath;
   }
   const uris = await vscode.window.showOpenDialog({
-    title: "Project to build",
+    title,
     canSelectFolders: true,
     canSelectFiles: false,
   });
   return uris?.[0]?.fsPath;
+}
+
+/** DALi Desktop: Create App — the app name, then the folder to create it in. */
+async function pickDaliApp(): Promise<OptionValues | undefined> {
+  const name = await vscode.window.showInputBox({
+    title: "--name — DALi app name",
+    ignoreFocusOut: true,
+    validateInput: (v) => daliAppNameProblem(v),
+  });
+  if (!name) return undefined;
+  const uris = await vscode.window.showOpenDialog({
+    title: "--parent-path — folder to create the app in",
+    canSelectFolders: true,
+    canSelectFiles: false,
+    defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri,
+  });
+  const parent = uris?.[0]?.fsPath;
+  if (!parent) return undefined;
+  return { "--action": "create", "--name": name, "--parent-path": parent };
+}
+
+interface CodelldbInfo {
+  extension: string;
+  vsix: string | null;
+  vsix_url: string | null;
+}
+
+const DALI_LAUNCH = "DALi: Debug";
+
+/**
+ * DALi Desktop: Debug App — writes the missing .vscode files with the CLI,
+ * makes sure CodeLLDB is there, then starts the "DALi: Debug" configuration,
+ * whose pre-launch task builds the app.
+ */
+async function debugDaliApp(ctx: vscode.ExtensionContext): Promise<void> {
+  if (!workspaceTrusted()) return;
+  const apps = (vscode.workspace.workspaceFolders ?? []).filter((f) =>
+    fs.existsSync(path.join(f.uri.fsPath, "CMakeLists.txt")),
+  );
+  if (apps.length === 0) {
+    const choice = await vscode.window.showInformationMessage(
+      "Open the DALi app folder (with CMakeLists.txt) first, then run DALi Desktop: Debug App again.",
+      "Open Folder",
+    );
+    if (choice) await vscode.commands.executeCommand("vscode.openFolder");
+    return;
+  }
+  const folder =
+    apps.length === 1
+      ? apps[0]
+      : await vscode.window.showWorkspaceFolderPick({
+          placeHolder: "DALi app to debug",
+        });
+  if (!folder) return;
+
+  const argv = [
+    "dali-desktop",
+    "--action",
+    "vscode",
+    "--project",
+    folder.uri.fsPath,
+  ];
+  const out = cliOutput();
+  out.appendLine(`\n$ tizen-sdk ${argv.join(" ")}`);
+  const { envelope } = await runCli(ctx, argv);
+  out.appendLine(JSON.stringify(envelope, null, 2));
+  if (envelope.status !== "success") {
+    const choice = await vscode.window.showErrorMessage(
+      summarizeEnvelope("tizen-sdk dali-desktop", envelope),
+      "Show Output",
+    );
+    if (choice) out.show(true);
+    return;
+  }
+  const info = (envelope.result as { codelldb: CodelldbInfo }).codelldb;
+  const problem = codelldbProblem(info);
+  if (problem) {
+    const choice = await vscode.window.showWarningMessage(
+      problem,
+      "Install CodeLLDB",
+    );
+    if (choice) await installCodelldb(ctx, info);
+    return;
+  }
+  if (!(await vscode.debug.startDebugging(folder, DALI_LAUNCH))) {
+    vscode.window.showErrorMessage(
+      `Could not start "${DALI_LAUNCH}". Check .vscode/launch.json and the "DALi: Build" task output.`,
+    );
+  }
+}
+
+/** Why the installed CodeLLDB cannot debug the app, or undefined when it can. */
+function codelldbProblem(info: CodelldbInfo): string | undefined {
+  const ext = vscode.extensions.getExtension(info.extension);
+  if (!ext) return "DALi debugging needs the CodeLLDB extension.";
+  if (!info.vsix?.includes("arm64")) return undefined;
+  const adapter = path.join(ext.extensionPath, "adapter", "codelldb");
+  let arch: string | undefined;
+  try {
+    const fd = fs.openSync(adapter, "r");
+    const header = Buffer.alloc(8);
+    fs.readSync(fd, header, 0, 8, 0);
+    fs.closeSync(fd);
+    arch = machOArch(header);
+  } catch {
+    return undefined;
+  }
+  return arch === "x64"
+    ? "The installed CodeLLDB is the x64 build, which cannot debug an arm64 app. Install its arm64 build."
+    : undefined;
+}
+
+async function installCodelldb(
+  ctx: vscode.ExtensionContext,
+  info: CodelldbInfo,
+): Promise<void> {
+  try {
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: "Installing CodeLLDB",
+      },
+      async () => {
+        if (!info.vsix || !info.vsix_url) {
+          await vscode.commands.executeCommand(
+            "workbench.extensions.installExtension",
+            info.extension,
+          );
+          return;
+        }
+        // The marketplace picks the build for VS Code's own architecture,
+        // which is x64 under Rosetta, so the right build is downloaded.
+        const res = await fetch(info.vsix_url);
+        if (!res.ok) throw new Error(`${info.vsix_url}: HTTP ${res.status}`);
+        const dir = ctx.globalStorageUri.fsPath;
+        fs.mkdirSync(dir, { recursive: true });
+        const file = path.join(dir, info.vsix);
+        fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+        await vscode.commands.executeCommand(
+          "workbench.extensions.installExtension",
+          vscode.Uri.file(file),
+        );
+      },
+    );
+  } catch (e) {
+    vscode.window.showErrorMessage(
+      `CodeLLDB could not be installed: ${(e as Error).message}`,
+    );
+    return;
+  }
+  const choice = await vscode.window.showInformationMessage(
+    "CodeLLDB is installed. Reload the window, then run DALi Desktop: Debug App again.",
+    "Reload Window",
+  );
+  if (choice) {
+    await vscode.commands.executeCommand("workbench.action.reloadWindow");
+  }
 }

@@ -1,0 +1,337 @@
+# DALi Desktop Development Guide
+
+English | [한국어](dali-desktop-guide.md)
+
+The `tizen-dali-desktop` skill builds the DALi3 libraries on the developer's own machine (macOS,
+Ubuntu, Windows) and lets you **create, run and debug DALi C++ apps in a desktop window**. No
+emulator, package or signing is involved.
+
+This guide covers what gets installed, how long it takes, what you gain, and a walk-through from a
+new app to a debugging session.
+
+| Host | Status |
+|---|---|
+| macOS (Apple Silicon) | Verified |
+| macOS (Intel) | Same path (`x64-osx`), not verified |
+| Ubuntu | Follows the dalihub READMEs, not yet verified |
+| Windows | Follows the dalihub READMEs, not yet verified; no debugging support |
+
+## 1. Why develop on the desktop
+
+```mermaid
+flowchart LR
+  subgraph desktop["Desktop loop (this skill)"]
+    E1[Edit code] --> R1[run<br/>build + window in about 5 s] --> E1
+  end
+  subgraph emulator["Emulator loop"]
+    E2[Edit code] --> B2[Build TPK] --> S2[Sign] --> I2[Install on emulator] --> L2[Launch] --> E2
+  end
+```
+
+| Benefit | What it means |
+|---|---|
+| Fast edit–run loop | After an edit, `run` builds and shows the window in about 5 seconds (measured below). No packaging, signing, installing or emulator boot. |
+| A real debugger | The app and the DALi libraries are Debug builds, so a breakpoint lets you step from your code into DALi itself (`dali-core`, `dali-ui`) with source lines. |
+| Current DALi3 | Uses dalihub `master` (DALi3, `dali-ui`) as is, so new APIs are available before they reach an SDK emulator image. |
+| Apple Silicon | DALi apps can be developed on Macs where the Tizen x86_64 emulator stops at its hardware-virtualization check. |
+| Three ways in | The same actions work from a prompt (Claude Code and others), the `tizen-sdk` CLI and the VS Code Command Palette. |
+
+There are limits. A desktop binary does not run on Tizen; for a device or emulator use the
+`tizen-create-project` → `tizen-build-project` → `tizen-install-app` flow. C# NUI apps are not
+covered.
+
+## 2. What gets installed
+
+Everything goes under the workspace `~/dali-workspace` (change it with `--workspace`). Only the
+Homebrew packages on macOS go outside it.
+
+### macOS
+
+| Component | Details |
+|---|---|
+| Homebrew packages | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — the ones already installed are skipped. The macOS build of `dali-adaptor` uses EFL (ecore). |
+| vcpkg | Cloned and bootstrapped in `~/dali-workspace/vcpkg`; triplet `arm64-osx` on Apple Silicon, `x64-osx` on Intel |
+| vcpkg packages (19) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
+| DALi sources | `dali-core`, `dali-adaptor`, `dali-ui` cloned from dalihub with `--depth 1` |
+| DALi build | CMake + Ninja with `CMAKE_BUILD_TYPE=Debug`, installed into `~/dali-workspace/dali-env` |
+| `setenv` | Environment file for building by hand in a terminal (`source ~/dali-workspace/setenv`) |
+
+### Ubuntu
+
+`setup` checks the apt package list of [dalihub/dali-ci-env](https://github.com/dalihub/dali-ci-env).
+When packages are missing, the runner **does not run `sudo`**; it returns a `needs_action` result
+holding the `sudo apt-get install -y …` line for you to run. Run `setup` again afterwards.
+
+### Windows
+
+Visual Studio 2022 (Desktop development with C++), CMake, Ninja, Git and PowerShell must be there
+first. `setup` runs `install.ps1` of
+[dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies) and each repository's
+`build\windows\build.ps1`. Installing Visual Studio itself is not automated.
+
+### Disk use (macOS, measured)
+
+| Folder | Size | Notes |
+|---|---|---|
+| `vcpkg/` | 4.6 GB | of which `buildtrees/` (intermediate build files) 3.3 GB, `installed/` 929 MB, `downloads/` 336 MB |
+| `build/` | 1.1 GB | CMake build folders of the three DALi repositories (Debug) |
+| `dali-env/` | 107 MB | Installed DALi libraries and headers |
+| Sources | about 145 MB | `dali-core` 19 MB, `dali-adaptor` 25 MB, `dali-ui` 100 MB |
+
+About 6 GB in all, plus the Homebrew packages.
+
+## 3. How long it takes
+
+| Step | Time | Notes |
+|---|---|---|
+| Homebrew packages | a few minutes | depends on what is already installed and on the network |
+| vcpkg dependency build | about 21 min | first time only |
+| Debug build of the three DALi repositories | about 8 min 30 s | `dali-core` 2 min 40 s, `dali-adaptor` 2 min 15 s, `dali-ui` 3 min 40 s |
+| **First `setup` in total** | **about 35–45 min** | expect 30–90 min on slower machines |
+| `setup` again | minutes | incremental: only what changed is rebuilt |
+| `create` | 0.04 s | |
+| First `run` (configure + build + window) | 6.6 s | includes the 2 s check that the app stays alive after its window is up |
+| `run` after an edit | 5.2 s | includes the same 2 s check |
+| `debug` up to a breakpoint | 8.3 s | build + lldb start + breakpoint + report |
+
+`setup` is long, so Claude Code runs it in the background. If it is interrupted, run the same command
+again: it continues incrementally.
+
+## 4. Getting started
+
+Each action is available in three ways.
+
+| Action | Prompt example | CLI | VS Code palette (Tizen AI:) |
+|---|---|---|---|
+| Check | "Check my DALi development environment" | `tizen-sdk dali-desktop --action check` | DALi Desktop: Check Environment |
+| Set up | "Set up DALi development on my Mac" | `--action setup` | DALi Desktop: Set Up |
+| Create | "Make a DALi app called HelloDali" | `--action create --name HelloDali --parent-path <dir>` | DALi Desktop: Create App |
+| Run | "Run this app on the desktop" | `--action run --project <app dir>` | DALi Desktop: Run App |
+| Debug | "Stop at line 39 and show mTarget" | `--action debug --project <app dir> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App |
+
+The runner inside the plugin works too: `node <plugin>/lib/cli/dali-desktop-cli.js <action> …`.
+
+### 4.1 Check, then set up
+
+```bash
+tizen-sdk dali-desktop --action check
+```
+
+When `result.dali_env_ready` is `false`, `result.next_step` points to `setup`.
+
+```bash
+tizen-sdk dali-desktop --action setup             # first time: 35–45 min
+tizen-sdk dali-desktop --action setup --skip-deps # skip Homebrew/vcpkg, rebuild DALi only
+```
+
+Each step logs to `~/dali-workspace/logs/<step>.log`. On a failure, `errors[0].message` of the
+result JSON names the log and `details` carries its last lines.
+
+On Apple Silicon the runner runs every build tool with `arch -arm64`, also when Node or the terminal
+runs under Rosetta (x86_64). When building by hand, do not build from an x86_64 shell.
+
+### 4.2 Create an app
+
+```bash
+tizen-sdk dali-desktop --action create --name HelloDali --parent-path ~/dali-apps
+```
+
+The name starts with a letter and holds letters, digits, `-` and `_` (64 characters at most).
+
+```text
+HelloDali/
+├── CMakeLists.txt        links dali3-ui-foundation and dali3-adaptor through pkg-config
+├── src/main.cpp          dali-ui sample: a blue View and a red button in a yellow Layout
+└── .vscode/
+    ├── launch.json       "DALi: Debug" (CodeLLDB)
+    └── tasks.json        "DALi: Build" (Debug build)
+```
+
+`main.cpp` calls `UiConfig::New().Apply()` before the window is created. Without it `dali-ui`
+stops with an assert when the window is created.
+
+### 4.3 Run
+
+```bash
+tizen-sdk dali-desktop --action run --project ~/dali-apps/HelloDali
+```
+
+A 480×800 window opens (`--width`, `--height` to change it). Clicking the red button turns the blue
+square green. `run` waits for DALi's start-up log and succeeds only when the app is still alive two
+seconds later. The result carries the `pid`, the log (`build/run.log`) and `stop_command`. The app
+keeps running, so stop it before the next `run`.
+
+## 5. Debugging
+
+The app and the DALi libraries are Debug builds, so the debugger shows your code and DALi's sources
+together. There are three ways.
+
+| Way | Best for |
+|---|---|
+| A. VS Code (CodeLLDB) | Stepping line by line, the Variables view, several stops — interactive debugging |
+| B. Prompt or CLI (`debug` action) | "Why does it crash", "what is this value here" in one go — the answer comes back as JSON |
+| C. lldb in a terminal | By hand, without the skill |
+
+### A. Debugging in VS Code
+
+**Once, before the first session**
+
+1. Open the app folder (the one with `CMakeLists.txt`) in VS Code.
+2. Run **Tizen AI: DALi Desktop: Debug App** from the palette.
+3. Without CodeLLDB, **Install CodeLLDB** appears; click it. When it is installed, click
+   **Reload Window** and run Debug App again.
+
+> **Apple Silicon.** Only the **arm64 build** of CodeLLDB can debug an arm64 app. When VS Code (or
+> code-server) runs under Rosetta (x64), the marketplace installs the x64 build. Debug App detects
+> this and installs the arm64 build (`codelldb-darwin-arm64.vsix`) from GitHub.
+
+For an existing app without `.vscode/launch.json` or `tasks.json`, Debug App writes them. Files that
+already exist are left unchanged. From the CLI: `tizen-sdk dali-desktop --action vscode --project <app dir>`.
+
+**A debugging session**
+
+1. In `src/main.cpp`, set a breakpoint on the line inside the button callback
+   (`mTarget.SetBackgroundColor(UiColor(0x00FF00));`).
+2. Press **F5** or run **DALi Desktop: Debug App**. The "DALi: Build" task builds in Debug and the
+   app window opens.
+3. Click the red button in the app window. Execution stops at the breakpoint. The app window does not
+   respond while it is stopped; that is expected.
+4. The **Variables** view shows the lambda's `this` and arguments, and the **Call Stack** follows the
+   click on its way to your code. DALi frames show source lines too:
+
+   ```text
+   main.cpp:39                        AppController::Create(...)::lambda
+   callback.h:566                     Dali::FunctorDispatcher2<...>::Dispatch
+   dali-signal.h:802                  Dali::Signal<void (View, InputEvent)>::Emit
+   interactive-trait-impl.cpp:471     Dali::Ui::Internal::InteractiveTraitImpl::OnClicked
+   interactive-trait-impl.cpp:459     Dali::Ui::Internal::InteractiveTraitImpl::OnTap
+   tap-gesture-detector-impl.cpp:282  Dali::Internal::TapGestureDetector::EmitTapGestureSignal
+   tap-gesture-recognizer.cpp:260     Dali::Internal::TapGestureRecognizer::EmitSingleTap
+   ```
+
+5. Step with F10 (over), F11 (into) and F5 (continue). After continuing, the square turns green.
+
+### B. Debugging from a prompt or the CLI (`debug` action)
+
+`debug` builds the app in Debug and runs it under lldb in batch mode. At a breakpoint or a crash it
+collects the stop reason, the stack, the local variables and the `--print` values, returns them as
+JSON and stops the app.
+
+```bash
+tizen-sdk dali-desktop --action debug --project <app dir> \
+  [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
+```
+
+| Option | Meaning |
+|---|---|
+| `--break` | `main.cpp:39` or `AppController::Create`, comma-separated. Without it, `debug` waits for a crash |
+| `--print` | C++ expressions evaluated at the stop, separated by `;` |
+| `--timeout` | How long to wait for a stop (default 60 s); after that the app is stopped and the result is `timeout` |
+
+| `result.status` | Meaning | Comes with |
+|---|---|---|
+| `stopped` | Stopped at a breakpoint | `frames`, `variables`, `prints` |
+| `crashed` | A crash (`EXC_BAD_ACCESS`, a signal, …) | `stop_reason`, `frames`, `variables`, `prints` |
+| `exited` | Ended without a stop | `exit_code` |
+| `timeout` | No stop in time | a warning (check whether the code needs a click) |
+
+**Scene 1 — "Stop at line 39 and show mTarget"**
+
+Line 39 is inside the button's click callback, so it stops only after **you click the red button**
+once the window is up. The skill says so before it runs.
+
+```bash
+tizen-sdk dali-desktop --action debug --project ~/dali-apps/HelloDali \
+  --break main.cpp:39 --print mTarget --timeout 120
+```
+
+Result (excerpt):
+
+```json
+{
+  "status": "success",
+  "result": {
+    "status": "stopped",
+    "stop_reason": "breakpoint 1.1",
+    "frames": [
+      { "index": 0, "function": "HelloDali`AppController::Create(...)::'lambda'(Dali::Ui::View, Dali::Ui::InputEvent)::operator()(...) const", "location": "main.cpp:39" },
+      { "index": 8, "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnClicked(...)", "location": "interactive-trait-impl.cpp:471" },
+      { "index": 9, "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnTap(...)", "location": "interactive-trait-impl.cpp:459" }
+    ],
+    "prints": [
+      { "expression": "mTarget", "value": "(Dali::Ui::View) $0 = { Dali::CustomActor = { Dali::Actor = { Dali::Handle = { Dali::BaseHandle ={...} } } } }" }
+    ],
+    "log": "<app dir>/build/debug.log"
+  }
+}
+```
+
+**Scene 2 — "The app dies right at start-up, find out why"**
+
+Without `--break`, `debug` stops where the app crashes. With code in `Create()` that writes through a
+null pointer:
+
+```bash
+tizen-sdk dali-desktop --action debug --project ~/dali-apps/CrashApp
+```
+
+```json
+{
+  "result": {
+    "status": "crashed",
+    "stop_reason": "EXC_BAD_ACCESS (code=1, address=0x0)",
+    "frames": [
+      { "index": 0, "function": "CrashApp`AppController::Create(...)", "location": "main.cpp:23" }
+    ],
+    "variables": ["(int *) bad = 0x0000000000000000", "(int) depth = 3"]
+  }
+}
+```
+
+It shows at once that `bad` was dereferenced while null at `main.cpp:23`.
+
+**Limits**
+
+- One stop per run; run it again for the next one. To step line by line, use A (VS Code).
+- Code that runs on a click or a key needs that input in the app window within `--timeout`.
+- Nested members beyond lldb's default display depth show as `{...}`; `--print` a more specific
+  expression for the value you need.
+- On timeout, lldb, debugserver and the app are all stopped. The full lldb output is in
+  `build/debug.log`.
+
+### C. lldb in a terminal
+
+```bash
+cd <app dir>
+source ~/dali-workspace/setenv
+arch -arm64 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_OSX_ARCHITECTURES=arm64
+arch -arm64 cmake --build build
+arch -arm64 lldb -- build/<app name>
+(lldb) settings set target.env-vars DYLD_LIBRARY_PATH=$DYLD_LIBRARY_PATH DALI_DATA_READ_ONLY_DIR=$DALI_DATA_READ_ONLY_DIR FONTCONFIG_FILE=$FONTCONFIG_FILE
+(lldb) b main.cpp:39
+(lldb) run
+```
+
+macOS starts `/usr/bin/lldb` with the `DYLD_*` variables removed (System Integrity Protection), so
+pass the environment to the app with `settings set target.env-vars`. On Linux drop `arch -arm64` and
+`CMAKE_OSX_ARCHITECTURES`, and use `LD_LIBRARY_PATH` instead of `DYLD_LIBRARY_PATH`.
+
+## 6. Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| The app stops with `Assert (gCurrentConfig && UICONFIG_NOT_APPLIED_MESSAGE)` | No `UiConfig::New().Apply()` before the window is created. The `create` template has it |
+| The build comes out x86_64 or fails to link | Built by hand from a Rosetta shell. Use the runner or prefix `arch -arm64` |
+| DALi frames in the call stack have no source lines | `dali-env` was built before debug builds. Rebuild with `setup --skip-deps` |
+| Debugging does not start in VS Code (Apple Silicon) | The x64 build of CodeLLDB is installed. Run Debug App to replace it with the arm64 build |
+| No DALi entries in the palette | The extension was installed or updated without a window reload. **Developer: Reload Window** |
+| `debug` ends with `timeout` | The code needs a click, or the breakpoint is in the wrong place. Read the warning and `build/debug.log` |
+| Warning `A breakpoint matched no code` | Check the file name, line number or function name |
+| DALi ERROR lines such as `gpu-environment-gles.conf` | Messages about DALi's cache files; they do not affect the app |
+| `needs_action` on Ubuntu | Run the `sudo apt-get install -y …` line it gives, then `setup` again |
+
+## 7. Related documents
+
+- Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
+- Skill reference: [SKILLS_REFERENCE.en.md](../SKILLS_REFERENCE.en.md) — 34. tizen-dali-desktop
+- Debugging native apps on a Tizen device: [debug/scenario-native-debug-walkthrough.en.md](../debug/scenario-native-debug-walkthrough.en.md)

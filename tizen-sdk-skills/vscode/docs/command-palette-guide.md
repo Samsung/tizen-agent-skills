@@ -14,6 +14,7 @@ To open the Command Palette, press `Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS. Ty
 - [SDK setup commands](#sdk-setup-commands)
 - [Project commands](#project-commands)
 - [Device and emulator commands](#device-and-emulator-commands)
+- [DALi desktop commands](#dali-desktop-commands)
 - [Run SDK Command...](#run-sdk-command)
 - [Troubleshooting](#troubleshooting)
 
@@ -33,6 +34,11 @@ To open the Command Palette, press `Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS. Ty
 | [Install App](#install-app) | Install a package on a device or emulator | Yes |
 | [List Devices](#list-devices) | See the devices and emulators that `sdb` reports | Yes |
 | [Launch Emulator](#launch-emulator) | Start an existing emulator VM | Yes |
+| [DALi Desktop: Check Environment](#dali-desktop-check-environment) | See whether DALi is built on this machine | No |
+| [DALi Desktop: Set Up](#dali-desktop-set-up) | Build the DALi3 libraries on this machine | No |
+| [DALi Desktop: Create App](#dali-desktop-create-app) | Create a DALi C++ app for the desktop | No |
+| [DALi Desktop: Run App](#dali-desktop-run-app) | Build a DALi app and open its window | No |
+| [DALi Desktop: Debug App](#dali-desktop-debug-app) | Debug the open DALi app with CodeLLDB | No |
 | [Run SDK Command...](#run-sdk-command) | Run any `tizen-sdk` command | Depends on the command |
 
 The four skill management commands are also in the **Tizen AI** view in the Activity Bar.
@@ -294,6 +300,50 @@ It asks nothing. Copy a serial from the list when **Install App** or another com
 - **No VM yet:** without `--vm-name`, it creates a VM named `tizen-vm` at 1080 on the newest installed platform and starts it. For another size or platform, create one first with **Run SDK Command...** → `create-emulator` (`--size` is required for `create`, for example `1080`).
 - **Find a VM name:** **Run SDK Command...** → `create-emulator` with `--action list-vm` lists your VMs.
 
+## DALi desktop commands
+
+These build and run DALi3 C++ apps in a desktop window on this machine, with no SDK, emulator or
+signing. They run `tizen-sdk dali-desktop`. Verified on macOS (Apple Silicon); Ubuntu and Windows are
+not yet verified. The [DALi desktop development guide](../../docs/dali-desktop/dali-desktop-guide.en.md) covers what is installed, how
+long it takes and debugging in detail.
+
+### DALi Desktop: Check Environment
+
+Runs `dali-desktop --action check` and opens the output channel: the host, the workspace
+(`~/dali-workspace`) and whether DALi is built (`dali_env_ready`). `next_step` says what to run.
+
+### DALi Desktop: Set Up
+
+Runs `dali-desktop --action setup`. It installs the host dependencies (Homebrew and vcpkg on macOS),
+clones `dali-core`, `dali-adaptor` and `dali-ui`, and builds them in Debug into
+`~/dali-workspace/dali-env`. The first run takes about 35–45 minutes on a fast Mac (30–90 minutes
+elsewhere); running it again is incremental. Cancel stops it; run it again to continue.
+
+### DALi Desktop: Create App
+
+Asks for the app name (a letter, then letters, digits, `-` or `_`) and the folder to create it in,
+then runs `dali-desktop --action create`. The app holds `CMakeLists.txt`, `src/main.cpp` and
+`.vscode/launch.json`/`tasks.json` for debugging. **Open Project** opens it.
+
+### DALi Desktop: Run App
+
+Asks for the app folder, then runs `dali-desktop --action run`: it builds the app and opens a
+480×800 window. The result gives the `pid` and the command that stops the app.
+
+### DALi Desktop: Debug App
+
+Debugs the DALi app that is open in VS Code (a workspace folder with `CMakeLists.txt`):
+
+1. Writes the missing `.vscode/launch.json` ("DALi: Debug") and `tasks.json` ("DALi: Build");
+   existing files are left unchanged.
+2. Checks for the CodeLLDB extension. When it is missing, or is the x64 build on Apple Silicon
+   (only the arm64 build can debug the arm64 app), **Install CodeLLDB** installs the right build.
+   Reload the window and run Debug App again.
+3. Starts "DALi: Debug": the build task runs, the app window opens, and breakpoints in `main.cpp`
+   stop it. After that, **F5** starts the same configuration.
+
+With no DALi app open, it offers **Open Folder**.
+
 ## Run SDK Command...
 
 **Tizen AI: Run SDK Command...** lists every `tizen-sdk` command with its description. Pick one, then answer its prompts as described in [How the SDK commands work](#how-the-sdk-commands-work). Type part of a name or description to filter the list.
@@ -309,6 +359,7 @@ The CLI's commands, grouped by area:
 | Devices | `device-manager`, `remote-device`, `install-app`, `sdb-helper`, `file-transfer`, `screenshot` |
 | Debugging and testing | `gdb-debug`, `dotnet-debug`, `webapp-debug`, `playwright-test`, `dlog-analyzer` |
 | Signing | `certificate-manager` |
+| DALi desktop | `dali-desktop` |
 
 These commands have no menu of their own, so they are most often reached through **Run SDK Command...**:
 

@@ -14,6 +14,42 @@ below use those release tags.
 
 ## [Unreleased]
 
+### Added
+
+- **DALi desktop development (`tizen-dali-desktop`).** A new skill and runner
+  (`dali-desktop-cli.js`) build the DALi3 libraries — dalihub `dali-core`, `dali-adaptor` and
+  `dali-ui` (master) — on the developer's own machine and create, build and run DALi C++ apps
+  in a desktop window, with no emulator, package or signing. Actions: `check`, `setup`,
+  `create`, `build` and `run`. `setup` installs the host dependencies (Homebrew and vcpkg on
+  macOS), clones the three repositories into `~/dali-workspace` and builds them into
+  `dali-env`; it is incremental when re-run. `run` starts the app detached and succeeds only
+  when DALi has started and the app is still alive two seconds later. On Apple Silicon every
+  build tool runs with `arch -arm64`, also when Node runs under Rosetta. Verified on macOS
+  (Apple Silicon); the Ubuntu and Windows paths follow the dalihub READMEs and are not yet
+  verified. On Ubuntu, missing apt packages come back as `needs_action` with the
+  `sudo apt-get install` line for the user; the runner never runs `sudo`.
+- **`tizen-sdk dali-desktop` and DALi entries in the VS Code Command Palette.** The CLI gains
+  `dali-desktop --action check|setup|create|build|run`, and the extension adds **Tizen AI: DALi
+  Desktop: Check Environment**, **Set Up**, **Create App** and **Run App**. Create App asks for
+  the app name and parent folder and offers to open the new project.
+- **DALi debugging in VS Code.** `setup` and app builds use `CMAKE_BUILD_TYPE=Debug`. `create`
+  and the new `vscode` action write `.vscode/launch.json` ("DALi: Debug", CodeLLDB) and
+  `tasks.json` ("DALi: Build") without overwriting existing files. **Tizen AI: DALi Desktop:
+  Debug App** writes them, installs CodeLLDB when it is missing or is the x64 build on Apple
+  Silicon (only the arm64 build can debug the arm64 app, and the marketplace gives the x64
+  build when VS Code runs under Rosetta), then starts debugging.
+- **DALi debugging from a prompt or the CLI (`dali-desktop debug`).** Runs the Debug-built app
+  under lldb until a breakpoint (`--break main.cpp:39` or a function), a crash or `--timeout`
+  (default 60 s), and returns `status` (`stopped`, `crashed`, `exited`, `timeout`),
+  `stop_reason`, the stack (`frames`), local `variables` and the `--print` expressions, then
+  stops the app. lldb gets the same report commands for a breakpoint (`-o`) and a crash (`-k`)
+  with stdin closed, so it never waits at its prompt; on timeout the whole lldb process tree is
+  stopped, as the app runs in its own process group under debugserver.
+- **DALi desktop development guide** (`docs/dali-desktop/dali-desktop-guide.en.md`, Korean
+  mirror): what is installed, disk use and measured times, the benefits,
+  creating and running an app, and debugging scenes in VS Code and from a prompt or the CLI. The
+  VS Code Command Palette guide gains a DALi desktop section.
+
 ## [1.13.0] — 2026-12-14
 
 ### Added

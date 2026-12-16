@@ -1,0 +1,1453 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Samsung Electronics Co., Ltd.
+
+/**
+ * DALi3 desktop development: build the DALi libraries (dali-core,
+ * dali-adaptor, dali-ui from github.com/dalihub, master) on the host, then
+ * create, build and run DALi C++ apps in a desktop window — no emulator.
+ *
+ *   check   — host tools and workspace state
+ *   setup   — host dependencies + clone + CMake build into <workspace>/dali-env
+ *   create  — new app folder (CMakeLists.txt + src/main.cpp)
+ *   build   — CMake build of an app against dali-env
+ *   run     — build, then start the app detached and confirm it came up
+ *
+ * Verified on macOS (Apple Silicon). The Ubuntu and Windows paths follow the
+ * dalihub READMEs (dali-ci-env packages, windows-dependencies scripts) and are
+ * not yet verified.
+ */
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { spawn, spawnSync } = require("child_process");
+const { Envelope, ERROR_CODES } = require("../envelope/envelope");
+const { formatError } = require("../envelope/response-formatter");
+
+const COMMAND = "tizen-sdk dali-desktop";
+const DALI_REPOS = ["dali-core", "dali-adaptor", "dali-ui"];
+const GITHUB = "https://github.com/dalihub";
+
+const BREW_PACKAGES = [
+  "autoconf",
+  "automake",
+  "autoconf-archive",
+  "libtool",
+  "gettext",
+  "pkg-config",
+  "cmake",
+  "ninja",
+  "efl",
+  "jpeg-turbo",
+];
+
+const VCPKG_PACKAGES = [
+  "angle",
+  "bzip2",
+  "cairo",
+  "curl",
+  "expat",
+  "fontconfig",
+  "freetype",
+  "fribidi",
+  "gettext",
+  "giflib",
+  "glib",
+  "harfbuzz",
+  "libexif",
+  "libffi",
+  "libiconv",
+  "libjpeg-turbo",
+  "libpng",
+  "libwebp",
+  "pcre",
+  "pixman",
+  "zlib",
+];
+
+// dalihub/dali-ci-env packages.txt, reduced to what the three libraries build with.
+const APT_PACKAGES = [
+  "build-essential",
+  "cmake",
+  "ninja-build",
+  "pkg-config",
+  "git",
+  "automake",
+  "libtool",
+  "gettext",
+  "libexif-dev",
+  "libgles2-mesa-dev",
+  "libdrm-dev",
+  "libgif-dev",
+  "libturbojpeg0-dev",
+  "libfribidi-dev",
+  "libharfbuzz-dev",
+  "libhyphen-dev",
+  "libcurl4-gnutls-dev",
+  "libssl-dev",
+  "libcairo2-dev",
+  "libwebp-dev",
+  "libuv1-dev",
+  "libefl-all-dev",
+  "libfontconfig1-dev",
+  "libfreetype6-dev",
+  "libpng-dev",
+  "libx11-dev",
+  "libx11-xcb-dev",
+  "libxcb1-dev",
+  "libxdamage-dev",
+  "libxfixes-dev",
+  "libxi-dev",
+  "libxrender-dev",
+];
+
+const APP_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+const READY_MARKER = "Adaptor::Start: Started";
+const GRACE_MS = 2000;
+// Libraries and apps are built with debug info so an app can be stepped into.
+const BUILD_TYPE = "Debug";
+const LAUNCH_NAME = "DALi: Debug";
+const CODELLDB_VERSION = "1.12.3";
+const BUILD_TASK = "DALi: Build";
+
+// ---------------------------------------------------------------- host ----
+
+function detectHost(platform = process.platform) {
+  let arch = process.arch;
+  // A Rosetta-translated node reports x64 on Apple Silicon; the build must
+  // still be arm64, because Homebrew and the toolchain there are arm64.
+  if (platform === "darwin") {
+    const r = spawnSync("sysctl", ["-n", "hw.optional.arm64"], {
+      encoding: "utf8",
+    });
+    if (r.status === 0 && r.stdout.trim() === "1") arch = "arm64";
+  }
+  return { platform, arch };
+}
+
+/** Command prefix that forces native arm64 for universal tools under Rosetta. */
+function nativePrefix(host) {
+  return host.platform === "darwin" && host.arch === "arm64"
+    ? ["arch", "-arm64"]
+    : [];
+}
+
+function vcpkgTriplet(host) {
+  return host.arch === "arm64" ? "arm64-osx" : "x64-osx";
+}
+
+function which(cmd) {
+  const r = spawnSync(process.platform === "win32" ? "where" : "which", [cmd], {
+    encoding: "utf8",
+  });
+  return r.status === 0 ? r.stdout.split(/\r?\n/)[0].trim() : null;
+}
+
+function brewPath() {
+  for (const p of ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]) {
+    if (fs.existsSync(p)) return p;
+  }
+  return which("brew");
+}
+
+// ----------------------------------------------------------- workspace ----
+
+function resolveWorkspace(workspace) {
+  return path.resolve(workspace || path.join(os.homedir(), "dali-workspace"));
+}
+
+function workspacePaths(ws) {
+  return {
+    workspace: ws,
+    vcpkg: path.join(ws, "vcpkg"),
+    daliEnv: path.join(ws, "dali-env"),
+    build: path.join(ws, "build"),
+    logs: path.join(ws, "logs"),
+    setenv: path.join(ws, "setenv"),
+    windowsDeps: path.join(ws, "windows-dependencies"),
+    windowsSdk: path.join(ws, "WindowsDependenciesSDK"),
+  };
+}
+
+function daliEnvReady(daliEnv) {
+  const pc = path.join(daliEnv, "lib", "pkgconfig", "dali3-ui-foundation.pc");
+  return fs.existsSync(pc);
+}
+
+/** Environment a DALi app needs at build and run time. */
+function daliEnvVars(paths, host, extra = {}) {
+  const env = { ...process.env };
+  const lib = path.join(paths.daliEnv, "lib");
+  const pc = [path.join(lib, "pkgconfig")];
+  const sep = path.delimiter;
+  if (host.platform === "darwin") {
+    const vlib = path.join(paths.vcpkg, "installed", vcpkgTriplet(host), "lib");
+    pc.push(path.join(vlib, "pkgconfig"));
+    env.DYLD_LIBRARY_PATH = [lib, vlib, env.DYLD_LIBRARY_PATH]
+      .filter(Boolean)
+      .join(sep);
+    env.FONTCONFIG_FILE = path.join(
+      paths.vcpkg,
+      "installed",
+      vcpkgTriplet(host),
+      "etc",
+      "fonts",
+      "fonts.conf",
+    );
+  } else if (host.platform === "linux") {
+    env.LD_LIBRARY_PATH = [lib, env.LD_LIBRARY_PATH].filter(Boolean).join(sep);
+  } else if (host.platform === "win32") {
+    const bins = [path.join(paths.daliEnv, "bin")];
+    for (const cfg of ["release", "debug"]) {
+      bins.push(
+        path.join(
+          paths.windowsSdk,
+          "vcpkg",
+          "installed",
+          "x64-windows",
+          cfg,
+          "bin",
+        ),
+      );
+    }
+    env.PATH = [...bins, env.PATH].filter(Boolean).join(sep);
+  }
+  env.PKG_CONFIG_PATH = [...pc, env.PKG_CONFIG_PATH].filter(Boolean).join(sep);
+  env.CMAKE_PREFIX_PATH = paths.daliEnv;
+  env.DALI_DATA_READ_ONLY_DIR = path.join(paths.daliEnv, "share", "dali") + "/";
+  return { ...env, ...extra };
+}
+
+/** The DALi variables of daliEnvVars, without the rest of process.env. */
+function daliOnlyEnv(paths, host) {
+  const vars = daliEnvVars(paths, host);
+  const keys = [
+    "PKG_CONFIG_PATH",
+    "CMAKE_PREFIX_PATH",
+    "DALI_DATA_READ_ONLY_DIR",
+    host.platform === "darwin" ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH",
+    ...(host.platform === "darwin" ? ["FONTCONFIG_FILE"] : []),
+  ];
+  return Object.fromEntries(keys.map((k) => [k, vars[k]]));
+}
+
+function setenvText(paths, host) {
+  const lines = [`export DESKTOP_PREFIX="${paths.daliEnv}"`];
+  for (const [k, v] of Object.entries(daliOnlyEnv(paths, host))) {
+    lines.push(`export ${k}="${v}"`);
+  }
+  return lines.join("\n") + "\n";
+}
+
+// ------------------------------------------------------------- process ----
+
+/**
+ * Run one step, appending its output to <logs>/<step>.log.
+ * Returns { ok, status, log }; the exit status is always checked by callers.
+ */
+function runStep(step, cmd, args, { cwd, env, logs, prefix = [] }) {
+  fs.mkdirSync(logs, { recursive: true });
+  const log = path.join(logs, `${step}.log`);
+  const full = [...prefix, cmd, ...args];
+  fs.appendFileSync(log, `$ ${full.join(" ")}\n`);
+  const fd = fs.openSync(log, "a");
+  try {
+    const r = spawnSync(full[0], full.slice(1), {
+      cwd,
+      env: env || process.env,
+      stdio: ["ignore", fd, fd],
+    });
+    const status = r.error ? -1 : r.status;
+    if (r.error) fs.appendFileSync(log, `${r.error.message}\n`);
+    return { ok: status === 0, status, log };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function tailFile(file, lines = 30) {
+  try {
+    // DALi logs colour their level tags; strip the ANSI codes for the envelope.
+    // eslint-disable-next-line no-control-regex
+    const text = fs.readFileSync(file, "utf8").replace(/\x1b\[[0-9;]*m/g, "");
+    return text.split(/\r?\n/).filter(Boolean).slice(-lines);
+  } catch {
+    return [];
+  }
+}
+
+function stepFailure(env, step, res, hint) {
+  return formatError(
+    COMMAND,
+    "execution_error",
+    `Step '${step}' failed (exit ${res.status}). Full log: ${res.log}`,
+    hint || null,
+    env.startTime,
+    tailFile(res.log),
+  );
+}
+
+// --------------------------------------------------------------- check ----
+
+function toolStatus(host) {
+  const tools = {
+    git: which("git"),
+    cmake: which("cmake"),
+    ninja: which("ninja"),
+  };
+  if (host.platform === "darwin") {
+    tools.brew = brewPath();
+    tools["pkg-config"] = which("pkg-config");
+  } else if (host.platform === "linux") {
+    tools["pkg-config"] = which("pkg-config");
+    tools["dpkg-query"] = which("dpkg-query");
+  } else if (host.platform === "win32") {
+    tools.vswhere = findVswhere();
+    tools.powershell = which("pwsh") || which("powershell");
+  }
+  return tools;
+}
+
+function findVswhere() {
+  const base = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const p = path.join(
+    base,
+    "Microsoft Visual Studio",
+    "Installer",
+    "vswhere.exe",
+  );
+  return fs.existsSync(p) ? p : null;
+}
+
+async function check({ workspace } = {}) {
+  const env = new Envelope(COMMAND);
+  const host = detectHost();
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const tools = toolStatus(host);
+  const ready = daliEnvReady(paths.daliEnv);
+  const repos = Object.fromEntries(
+    DALI_REPOS.map((r) => [r, fs.existsSync(path.join(paths.workspace, r))]),
+  );
+  return env.success({
+    host,
+    verified: host.platform === "darwin",
+    workspace: paths.workspace,
+    dali_env: paths.daliEnv,
+    dali_env_ready: ready,
+    repos,
+    tools,
+    missing_tools: Object.keys(tools).filter((k) => !tools[k]),
+    next_step: ready ? "create or run an app" : "setup",
+  });
+}
+
+// --------------------------------------------------------------- setup ----
+
+function cloneRepos(paths, names, prefix) {
+  for (const name of names) {
+    const dir = path.join(paths.workspace, name);
+    if (fs.existsSync(dir)) continue;
+    const res = runStep(
+      `clone-${name}`,
+      "git",
+      ["clone", "--depth", "1", `${GITHUB}/${name}.git`, dir],
+      { cwd: paths.workspace, logs: paths.logs, prefix },
+    );
+    if (!res.ok) return { name: `clone-${name}`, res };
+  }
+  return null;
+}
+
+function cloneVcpkg(paths) {
+  if (fs.existsSync(paths.vcpkg)) return null;
+  const res = runStep(
+    "clone-vcpkg",
+    "git",
+    [
+      "clone",
+      "--depth",
+      "1",
+      "https://github.com/microsoft/vcpkg.git",
+      paths.vcpkg,
+    ],
+    { cwd: paths.workspace, logs: paths.logs },
+  );
+  return res.ok ? null : { name: "clone-vcpkg", res };
+}
+
+function revisions(paths) {
+  const out = {};
+  for (const name of DALI_REPOS) {
+    const r = spawnSync(
+      "git",
+      ["-C", path.join(paths.workspace, name), "rev-parse", "--short", "HEAD"],
+      { encoding: "utf8" },
+    );
+    out[name] = r.status === 0 ? r.stdout.trim() : null;
+  }
+  return out;
+}
+
+function cmakeBuild(paths, name, configureArgs, opts) {
+  const src = path.join(paths.workspace, name, "build", "tizen");
+  const bld = path.join(paths.build, name);
+  const conf = runStep(
+    name,
+    "cmake",
+    [
+      "-S",
+      src,
+      "-B",
+      bld,
+      "-G",
+      "Ninja",
+      `-DCMAKE_INSTALL_PREFIX=${paths.daliEnv}`,
+      `-DCMAKE_PREFIX_PATH=${paths.daliEnv}`,
+      "-DINSTALL_CMAKE_MODULES=ON",
+      `-DCMAKE_BUILD_TYPE=${BUILD_TYPE}`,
+      ...configureArgs,
+    ],
+    opts,
+  );
+  if (!conf.ok) return { name: `${name} (configure)`, res: conf };
+  const build = runStep(
+    name,
+    "cmake",
+    [
+      "--build",
+      bld,
+      "--target",
+      "install",
+      ...(opts.jobs ? ["-j", String(opts.jobs)] : []),
+    ],
+    opts,
+  );
+  return build.ok ? null : { name: `${name} (build)`, res: build };
+}
+
+function macosConfigureArgs(paths, host, name) {
+  const triplet = vcpkgTriplet(host);
+  const args = [
+    `-DCMAKE_TOOLCHAIN_FILE=${path.join(paths.vcpkg, "scripts", "buildsystems", "vcpkg.cmake")}`,
+    `-DVCPKG_TARGET_TRIPLET=${triplet}`,
+    `-DCMAKE_OSX_ARCHITECTURES=${host.arch === "arm64" ? "arm64" : "x86_64"}`,
+  ];
+  if (name === "dali-adaptor") {
+    args.push("-DENABLE_PROFILE=MACOS", "-DPROFILE_LCASE=macos");
+  }
+  if (name === "dali-ui") {
+    // dali-ui's macOS link needs libintl/libiconv from vcpkg and CoreFoundation.
+    const flags = `-L${path.join(paths.vcpkg, "installed", triplet, "lib")} -lintl -liconv -framework CoreFoundation`;
+    args.push(
+      `-DCMAKE_SHARED_LINKER_FLAGS=${flags}`,
+      `-DCMAKE_EXE_LINKER_FLAGS=${flags}`,
+    );
+  }
+  return args;
+}
+
+function setupMacos(env, paths, host, { skipDeps, jobs }) {
+  const prefix = nativePrefix(host);
+  const opts = { cwd: paths.workspace, logs: paths.logs, prefix, jobs };
+  if (!skipDeps) {
+    const brew = brewPath();
+    if (!brew) {
+      return formatError(
+        COMMAND,
+        "install_required",
+        "Homebrew is required on macOS. Install it from https://brew.sh, then re-run setup.",
+        '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"',
+        env.startTime,
+      );
+    }
+    const listCmd = [...prefix, brew, "list", "--versions"];
+    const missing = BREW_PACKAGES.filter(
+      (p) => spawnSync(listCmd[0], [...listCmd.slice(1), p]).status !== 0,
+    );
+    if (missing.length) {
+      const res = runStep("brew", brew, ["install", ...missing], opts);
+      if (!res.ok) return stepFailure(env, "brew install", res);
+    }
+  }
+  let fail = cloneVcpkg(paths);
+  if (fail) return stepFailure(env, fail.name, fail.res);
+  if (!skipDeps) {
+    const vcpkgBin = path.join(paths.vcpkg, "vcpkg");
+    if (!fs.existsSync(vcpkgBin)) {
+      const res = runStep(
+        "vcpkg",
+        path.join(paths.vcpkg, "bootstrap-vcpkg.sh"),
+        ["-disableMetrics"],
+        opts,
+      );
+      if (!res.ok) return stepFailure(env, "vcpkg bootstrap", res);
+    }
+    const res = runStep(
+      "vcpkg",
+      vcpkgBin,
+      [
+        "install",
+        "--triplet",
+        vcpkgTriplet(host),
+        "--disable-metrics",
+        ...VCPKG_PACKAGES,
+      ],
+      opts,
+    );
+    if (!res.ok) return stepFailure(env, "vcpkg install", res);
+  }
+  fail = cloneRepos(paths, DALI_REPOS, []);
+  if (fail) return stepFailure(env, fail.name, fail.res);
+  for (const name of DALI_REPOS) {
+    fail = cmakeBuild(paths, name, macosConfigureArgs(paths, host, name), opts);
+    if (fail) return stepFailure(env, fail.name, fail.res);
+  }
+  fs.writeFileSync(paths.setenv, setenvText(paths, host));
+  return null;
+}
+
+function missingAptPackages() {
+  return APT_PACKAGES.filter(
+    (p) =>
+      spawnSync("dpkg-query", ["-W", "-f=${Status}", p], {
+        encoding: "utf8",
+      }).stdout?.includes("install ok installed") !== true,
+  );
+}
+
+function setupLinux(env, paths, host, { skipDeps, jobs }) {
+  const opts = { cwd: paths.workspace, logs: paths.logs, jobs };
+  if (!skipDeps) {
+    const missing = missingAptPackages();
+    if (missing.length) {
+      // Installing system packages needs sudo, which this runner never runs.
+      return env.needsAction({
+        ...ERROR_CODES.INSTALL_REQUIRED,
+        message: `${missing.length} Ubuntu package(s) are missing. Install them, then re-run setup.`,
+        details: missing,
+        suggested_fix: {
+          command: `sudo apt-get install -y ${missing.join(" ")}`,
+          auto_fixable: false,
+        },
+      });
+    }
+  }
+  let fail = cloneRepos(paths, DALI_REPOS, []);
+  if (fail) return stepFailure(env, fail.name, fail.res);
+  for (const name of DALI_REPOS) {
+    const extra =
+      name === "dali-adaptor" ? ["-DENABLE_GRAPHICS_BACKEND=GLES"] : [];
+    fail = cmakeBuild(paths, name, extra, opts);
+    if (fail) return stepFailure(env, fail.name, fail.res);
+  }
+  fs.writeFileSync(paths.setenv, setenvText(paths, host));
+  return null;
+}
+
+function setupWindows(env, paths, host, { skipDeps, jobs }) {
+  const ps = which("pwsh") || which("powershell");
+  if (!findVswhere() || !ps) {
+    return formatError(
+      COMMAND,
+      "install_required",
+      "Visual Studio 2022 (Desktop development with C++), CMake, Ninja, Git and PowerShell are required. Install them, then re-run setup.",
+      null,
+      env.startTime,
+    );
+  }
+  const opts = { cwd: paths.workspace, logs: paths.logs };
+  let fail = cloneRepos(paths, ["windows-dependencies", ...DALI_REPOS], []);
+  if (fail) return stepFailure(env, fail.name, fail.res);
+  const psArgs = (file, extra = []) => [
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    file,
+    ...extra,
+  ];
+  if (!skipDeps) {
+    const res = runStep(
+      "windows-dependencies",
+      ps,
+      psArgs(path.join(paths.windowsDeps, "install.ps1")),
+      { ...opts, cwd: paths.windowsDeps },
+    );
+    if (!res.ok) return stepFailure(env, "windows-dependencies install", res);
+  }
+  for (const name of DALI_REPOS) {
+    const dir = path.join(paths.workspace, name);
+    const res = runStep(
+      name,
+      ps,
+      psArgs(
+        path.join(dir, "build", "windows", "build.ps1"),
+        jobs ? ["-Jobs", String(jobs)] : [],
+      ),
+      { ...opts, cwd: dir },
+    );
+    if (!res.ok) return stepFailure(env, name, res);
+  }
+  return null;
+}
+
+async function setup({ workspace, skipDeps = false, jobs } = {}) {
+  const env = new Envelope(COMMAND);
+  const host = detectHost();
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  if (jobs !== undefined && !/^[1-9][0-9]{0,2}$/.test(String(jobs))) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      "--jobs must be a positive integer.",
+      null,
+      env.startTime,
+    );
+  }
+  if (!which("git") || (host.platform !== "darwin" && !which("cmake"))) {
+    return formatError(
+      COMMAND,
+      "install_required",
+      "git and cmake must be on PATH before setup.",
+      null,
+      env.startTime,
+    );
+  }
+  fs.mkdirSync(paths.workspace, { recursive: true });
+  const handlers = {
+    darwin: setupMacos,
+    linux: setupLinux,
+    win32: setupWindows,
+  };
+  const handler = handlers[host.platform];
+  if (!handler) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      `Unsupported host OS: ${host.platform}`,
+      null,
+      env.startTime,
+    );
+  }
+  const failure = handler(env, paths, host, { skipDeps, jobs });
+  if (failure) return failure;
+  if (!daliEnvReady(paths.daliEnv)) {
+    return formatError(
+      COMMAND,
+      "execution_error",
+      `The build finished but ${paths.daliEnv} has no dali3-ui-foundation.pc. Check the logs in ${paths.logs}.`,
+      null,
+      env.startTime,
+    );
+  }
+  const warnings =
+    host.platform === "darwin"
+      ? []
+      : [
+          `${host.platform} setup follows the dalihub READMEs and is not yet verified by this plugin.`,
+        ];
+  return env.success(
+    {
+      host,
+      workspace: paths.workspace,
+      dali_env: paths.daliEnv,
+      setenv:
+        host.platform === "win32"
+          ? path.join(paths.daliEnv, "setenv.ps1")
+          : paths.setenv,
+      revisions: revisions(paths),
+      logs: paths.logs,
+      status: "ready",
+    },
+    { warnings },
+  );
+}
+
+// -------------------------------------------------------------- create ----
+
+function cmakeListsTemplate(name) {
+  return `cmake_minimum_required(VERSION 3.16)
+project(${name} CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(DALI REQUIRED IMPORTED_TARGET dali3-ui-foundation dali3-adaptor)
+
+add_executable(${name} src/main.cpp)
+target_link_libraries(${name} PRIVATE PkgConfig::DALI)
+set_target_properties(${name} PROPERTIES BUILD_RPATH "\${DALI_LIBRARY_DIRS}")
+`;
+}
+
+const MAIN_CPP = `#include <dali-ui-foundation/dali-ui-foundation.h>
+#include <dali/devel-api/adaptor-framework/application.h>
+
+using namespace Dali;
+using namespace Dali::Ui;
+
+// A yellow layout with a blue and a red square. Clicking the red square turns
+// the blue one green.
+class AppController : public ConnectionTracker
+{
+public:
+  explicit AppController(Application& application)
+  : mApplication(application)
+  {
+    mApplication.InitSignal().Connect(this, &AppController::Create);
+  }
+
+  void Create(Application application)
+  {
+    Window window = application.GetWindow();
+    window.SetBackgroundColor(Color::WHITE);
+
+    Layout parent = Layout::New();
+    parent.SetBackgroundColor(UiColor(0xFFFF00));
+    parent.SetRequestedWidth(200_spx);
+    parent.SetRequestedHeight(200_spx);
+
+    mTarget = View::New();
+    mTarget.SetBackgroundColor(UiColor(0x0000FF));
+    mTarget.SetRequestedWidth(100_spx);
+    mTarget.SetRequestedHeight(100_spx);
+
+    InteractiveView button = InteractiveView::New();
+    button.SetBackgroundColor(UiColor(0xFF0000));
+    button.SetRequestedWidth(100_spx);
+    button.SetRequestedHeight(100_spx);
+    button.ConnectClickedSignal(this, [this](View, InputEvent) -> bool
+    {
+      mTarget.SetBackgroundColor(UiColor(0x00FF00));
+      return true;
+    });
+
+    parent.Add(mTarget);
+    parent.Add(button);
+    window.Add(parent);
+  }
+
+private:
+  Application& mApplication;
+  View         mTarget;
+};
+
+int DALI_EXPORT_API main(int argc, char** argv)
+{
+  Application application = Application::New(&argc, &argv);
+  // dali-ui asserts at window creation when no UiConfig has been applied.
+  UiConfig config = UiConfig::New();
+  config.Apply();
+  AppController controller(application);
+  application.MainLoop();
+  return 0;
+}
+`;
+
+async function create({ name, parentPath, workspace } = {}) {
+  const env = new Envelope(COMMAND);
+  if (!name || !APP_NAME_RE.test(name)) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      "--name is required: a letter, then letters, digits, '-' or '_' (64 characters at most).",
+      null,
+      env.startTime,
+    );
+  }
+  const parent = path.resolve(parentPath || process.cwd());
+  const dir = path.join(parent, name);
+  if (fs.existsSync(dir)) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      `${dir} already exists.`,
+      null,
+      env.startTime,
+    );
+  }
+  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "CMakeLists.txt"), cmakeListsTemplate(name));
+  fs.writeFileSync(path.join(dir, "src", "main.cpp"), MAIN_CPP);
+  const files = ["CMakeLists.txt", "src/main.cpp"];
+  const warnings = [];
+  const host = detectHost();
+  if (host.platform !== "win32") {
+    const paths = workspacePaths(resolveWorkspace(workspace));
+    const vs = writeVscodeFiles(dir, name, paths, host);
+    files.push(...vs.written);
+    warnings.push(...vs.warnings);
+  }
+  return env.success(
+    { project_path: dir, files, status: "created" },
+    { warnings },
+  );
+}
+
+// --------------------------------------------------------------- build ----
+
+function appTargetName(projectDir) {
+  const text = fs.readFileSync(path.join(projectDir, "CMakeLists.txt"), "utf8");
+  const m = text.match(/add_executable\s*\(\s*([A-Za-z0-9_.-]+)/i);
+  return m ? m[1] : null;
+}
+
+function binaryPath(projectDir, target, host) {
+  return path.join(
+    projectDir,
+    "build",
+    host.platform === "win32" ? `${target}.exe` : target,
+  );
+}
+
+function appConfigureArgs(host) {
+  return [
+    `-DCMAKE_BUILD_TYPE=${BUILD_TYPE}`,
+    ...(host.platform === "darwin"
+      ? [
+          `-DCMAKE_OSX_ARCHITECTURES=${host.arch === "arm64" ? "arm64" : "x86_64"}`,
+        ]
+      : []),
+  ];
+}
+
+function buildApp(env, projectDir, paths, host) {
+  if (!fs.existsSync(path.join(projectDir, "CMakeLists.txt"))) {
+    return {
+      failure: formatError(
+        COMMAND,
+        "invalid_parameters",
+        `${projectDir} has no CMakeLists.txt.`,
+        null,
+        env.startTime,
+      ),
+    };
+  }
+  if (!daliEnvReady(paths.daliEnv)) {
+    return {
+      failure: formatError(
+        COMMAND,
+        "install_required",
+        `DALi is not built in ${paths.daliEnv}. Run setup first.`,
+        "dali-desktop-cli.js setup",
+        env.startTime,
+      ),
+    };
+  }
+  const target = appTargetName(projectDir);
+  if (!target) {
+    return {
+      failure: formatError(
+        COMMAND,
+        "invalid_parameters",
+        "CMakeLists.txt has no add_executable().",
+        null,
+        env.startTime,
+      ),
+    };
+  }
+  const bld = path.join(projectDir, "build");
+  const opts = {
+    cwd: projectDir,
+    env: daliEnvVars(paths, host),
+    logs: bld,
+    prefix: nativePrefix(host),
+  };
+  const conf = runStep(
+    "build",
+    "cmake",
+    ["-S", projectDir, "-B", bld, "-G", "Ninja", ...appConfigureArgs(host)],
+    opts,
+  );
+  const res = conf.ok
+    ? runStep("build", "cmake", ["--build", bld], opts)
+    : conf;
+  if (!res.ok) {
+    return {
+      failure: formatError(
+        COMMAND,
+        "build_failed",
+        `App build failed (exit ${res.status}). Full log: ${res.log}`,
+        null,
+        env.startTime,
+        tailFile(res.log),
+      ),
+    };
+  }
+  return { binary: binaryPath(projectDir, target, host), log: res.log };
+}
+
+async function build({ project, workspace } = {}) {
+  const env = new Envelope(COMMAND);
+  const host = detectHost();
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const projectDir = path.resolve(project || process.cwd());
+  const out = buildApp(env, projectDir, paths, host);
+  if (out.failure) return out.failure;
+  return env.success({
+    project_path: projectDir,
+    binary: out.binary,
+    log: out.log,
+    status: "built",
+  });
+}
+
+// -------------------------------------------------------------- vscode ----
+
+function vscodeFileContents(target, paths, host) {
+  const prefix = nativePrefix(host).join(" ");
+  const cmake = (args) => [prefix, "cmake", args].filter(Boolean).join(" ");
+  return {
+    "launch.json": {
+      version: "0.2.0",
+      configurations: [
+        {
+          name: LAUNCH_NAME,
+          type: "lldb",
+          request: "launch",
+          program: "${workspaceFolder}/build/" + target,
+          cwd: "${workspaceFolder}",
+          env: {
+            ...daliOnlyEnv(paths, host),
+            DALI_WINDOW_WIDTH: "480",
+            DALI_WINDOW_HEIGHT: "800",
+          },
+          preLaunchTask: BUILD_TASK,
+        },
+      ],
+    },
+    "tasks.json": {
+      version: "2.0.0",
+      tasks: [
+        {
+          label: BUILD_TASK,
+          type: "shell",
+          command: [
+            cmake(`-S . -B build -G Ninja ${appConfigureArgs(host).join(" ")}`),
+            cmake("--build build"),
+          ].join(" && "),
+          options: {
+            cwd: "${workspaceFolder}",
+            env: daliOnlyEnv(paths, host),
+          },
+          group: { kind: "build", isDefault: true },
+          problemMatcher: ["$gcc"],
+        },
+      ],
+    },
+  };
+}
+
+/** Writes the .vscode files that do not exist yet; never overwrites. */
+function writeVscodeFiles(projectDir, target, paths, host) {
+  const warnings = [];
+  const written = [];
+  const skipped = [];
+  const files = vscodeFileContents(target, paths, host);
+  const dir = path.join(projectDir, ".vscode");
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(dir, name);
+    const rel = `.vscode/${name}`;
+    if (fs.existsSync(file)) {
+      skipped.push(rel);
+      continue;
+    }
+    fs.writeFileSync(file, JSON.stringify(content, null, 2) + "\n");
+    written.push(rel);
+  }
+  if (skipped.length) {
+    warnings.push(
+      `${skipped.join(", ")} already exist and were left unchanged; the "${LAUNCH_NAME}" launch configuration needs to be in launch.json.`,
+    );
+  }
+  return { written, skipped, warnings };
+}
+
+/**
+ * CodeLLDB to install. On Apple Silicon only its arm64 build can debug the
+ * arm64 app, also when VS Code runs under Rosetta (as the marketplace then
+ * picks the x64 build); that build starts its adapter natively by itself.
+ */
+function codelldbInfo(host) {
+  const vsix =
+    host.platform === "darwin"
+      ? `codelldb-darwin-${host.arch === "arm64" ? "arm64" : "x64"}.vsix`
+      : null;
+  return {
+    extension: "vadimcn.vscode-lldb",
+    vsix,
+    vsix_url: vsix
+      ? `https://github.com/vadimcn/codelldb/releases/download/v${CODELLDB_VERSION}/${vsix}`
+      : null,
+  };
+}
+
+async function vscode({ project, workspace } = {}) {
+  const env = new Envelope(COMMAND);
+  const host = detectHost();
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const projectDir = path.resolve(project || process.cwd());
+  if (host.platform === "win32") {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      "VS Code debugging files are not generated on Windows yet.",
+      null,
+      env.startTime,
+    );
+  }
+  if (!fs.existsSync(path.join(projectDir, "CMakeLists.txt"))) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      `${projectDir} has no CMakeLists.txt.`,
+      null,
+      env.startTime,
+    );
+  }
+  const target = appTargetName(projectDir);
+  if (!target) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      "CMakeLists.txt has no add_executable().",
+      null,
+      env.startTime,
+    );
+  }
+  const out = writeVscodeFiles(projectDir, target, paths, host);
+  return env.success(
+    {
+      project_path: projectDir,
+      written: out.written,
+      skipped: out.skipped,
+      launch_configuration: LAUNCH_NAME,
+      codelldb: codelldbInfo(host),
+      status: "ready",
+    },
+    { warnings: out.warnings },
+  );
+}
+
+// ----------------------------------------------------------------- run ----
+
+function waitForReady(child, log, timeoutMs) {
+  return new Promise((resolve) => {
+    let exited = null;
+    child.on("exit", (code) => {
+      exited = code;
+    });
+    const start = Date.now();
+    const tick = () => {
+      let text = "";
+      try {
+        text = fs.readFileSync(log, "utf8");
+      } catch {
+        // log not created yet
+      }
+      if (text.includes(READY_MARKER)) {
+        // Survive a grace period: a crash right after start-up still counts.
+        return setTimeout(
+          () => resolve({ ready: exited === null, exited }),
+          GRACE_MS,
+        );
+      }
+      if (exited !== null || Date.now() - start > timeoutMs) {
+        return resolve({ ready: false, exited });
+      }
+      setTimeout(tick, 250);
+    };
+    tick();
+  });
+}
+
+async function run({ project, workspace, width, height, timeout = 20 } = {}) {
+  const env = new Envelope(COMMAND);
+  const host = detectHost();
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const projectDir = path.resolve(project || process.cwd());
+  for (const [flag, v] of [
+    ["--width", width],
+    ["--height", height],
+  ]) {
+    if (v !== undefined && !/^[1-9][0-9]{1,4}$/.test(String(v))) {
+      return formatError(
+        COMMAND,
+        "invalid_parameters",
+        `${flag} must be a positive integer.`,
+        null,
+        env.startTime,
+      );
+    }
+  }
+  const built = buildApp(env, projectDir, paths, host);
+  if (built.failure) return built.failure;
+
+  const log = path.join(projectDir, "build", "run.log");
+  const fd = fs.openSync(log, "w");
+  const child = spawn(built.binary, [], {
+    cwd: projectDir,
+    env: daliEnvVars(paths, host, {
+      DALI_WINDOW_WIDTH: String(width || 480),
+      DALI_WINDOW_HEIGHT: String(height || 800),
+    }),
+    detached: true,
+    stdio: ["ignore", fd, fd],
+  });
+  fs.closeSync(fd);
+  const state = await waitForReady(child, log, Number(timeout) * 1000);
+  child.unref();
+  if (!state.ready) {
+    if (state.exited === null) {
+      try {
+        process.kill(child.pid);
+      } catch {
+        // already gone
+      }
+    }
+    return formatError(
+      COMMAND,
+      "execution_error",
+      state.exited !== null
+        ? `The app exited (code ${state.exited}) during start-up. Log: ${log}`
+        : `DALi did not report start-up within ${timeout}s; the app was stopped. Log: ${log}`,
+      null,
+      env.startTime,
+      tailFile(log),
+    );
+  }
+  return env.success({
+    project_path: projectDir,
+    binary: built.binary,
+    pid: child.pid,
+    log,
+    window: { width: Number(width || 480), height: Number(height || 800) },
+    stop_command:
+      host.platform === "win32"
+        ? `taskkill /PID ${child.pid}`
+        : `kill ${child.pid}`,
+    status: "running",
+  });
+}
+
+// --------------------------------------------------------------- debug ----
+
+const BREAK_FILE_LINE = /^[\w./+-]+:[1-9][0-9]*$/;
+const BREAK_FUNCTION = /^[A-Za-z_~][\w:~]*$/;
+const MAX_LINES = 80;
+
+/** Breakpoint specs, or an error message. */
+function parseBreaks(spec) {
+  if (!spec) return { breaks: [] };
+  const breaks = String(spec)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const bad = breaks.find(
+    (b) => !BREAK_FILE_LINE.test(b) && !BREAK_FUNCTION.test(b),
+  );
+  return bad
+    ? {
+        error: `--break "${bad}" is neither <file>:<line> nor a function name.`,
+      }
+    : { breaks };
+}
+
+/** Expressions to print at the stop, separated by ';'. */
+function parsePrints(spec) {
+  if (!spec) return { prints: [] };
+  const prints = String(spec)
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  // eslint-disable-next-line no-control-regex
+  return prints.some((p) => /[\x00-\x1f]/.test(p))
+    ? { error: "--print must not contain control characters." }
+    : { prints };
+}
+
+/**
+ * lldb --batch arguments. The commands after `run` are given twice: -o runs
+ * them at a breakpoint stop, -k after a crash, where lldb would otherwise
+ * wait at its prompt (stdin is closed, so it quits).
+ */
+function lldbArgs(binary, env, breaks, prints) {
+  const args = ["--batch"];
+  for (const [k, v] of Object.entries(env)) {
+    args.push("-o", `settings append target.env-vars "${k}=${v}"`);
+  }
+  for (const b of breaks) {
+    const m = b.match(/^(.+):(\d+)$/);
+    args.push(
+      "-o",
+      m
+        ? `breakpoint set --file ${m[1]} --line ${m[2]}`
+        : `breakpoint set --name ${b}`,
+    );
+  }
+  args.push("-o", "run");
+  const after = [
+    "bt 30",
+    "frame variable",
+    ...prints.map((p) => `expression -- ${p}`),
+    "process kill",
+  ];
+  for (const c of after) args.push("-o", c);
+  for (const c of [...after, "quit"]) args.push("-k", c);
+  args.push("--", binary);
+  return args;
+}
+
+/** Output of each echoed lldb command, in order; the first one wins. */
+function lldbSections(text) {
+  const sections = {};
+  let current = null;
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\(lldb\) (.*)$/);
+    if (m) {
+      current = m[1].trim();
+      if (!(current in sections)) sections[current] = [];
+      else current = null;
+      continue;
+    }
+    if (current) sections[current].push(line);
+  }
+  return sections;
+}
+
+function trimLines(lines) {
+  const kept = lines.filter((l) => l.trim());
+  return kept.length > MAX_LINES
+    ? [...kept.slice(0, MAX_LINES), `… ${kept.length - MAX_LINES} more lines`]
+    : kept;
+}
+
+/** Turns lldb --batch output into the debug result. */
+function parseLldbOutput(text, prints = []) {
+  // eslint-disable-next-line no-control-regex
+  const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
+  const sections = lldbSections(plain);
+  const runOut = (sections.run || []).join("\n");
+  const reason = runOut.match(/stop reason = (.+)/)?.[1]?.trim() || null;
+  const exit = runOut.match(/Process \d+ exited with status = (-?\d+)/);
+  const frames = [];
+  for (const line of sections["bt 30"] || []) {
+    const m = line.match(
+      /frame #(\d+): 0x[0-9a-f]+ (.+?)(?: at ([^\s:]+:\d+)(?::\d+)?)?$/,
+    );
+    if (m)
+      frames.push({
+        index: Number(m[1]),
+        function: m[2],
+        location: m[3] || null,
+      });
+  }
+  let state = "unknown";
+  if (reason) state = /^breakpoint/.test(reason) ? "stopped" : "crashed";
+  else if (exit) state = "exited";
+  return {
+    state,
+    stop_reason: reason,
+    exit_code: !reason && exit ? Number(exit[1]) : null,
+    frames,
+    variables: reason ? trimLines(sections["frame variable"] || []) : [],
+    prints: reason
+      ? prints.map((expr) => ({
+          expression: expr,
+          value: trimLines(sections[`expression -- ${expr}`] || []).join("\n"),
+        }))
+      : [],
+    unresolved_breakpoints: /Unable to resolve breakpoint/.test(plain),
+  };
+}
+
+/** Pids below `root` in the process tree, parents before children. */
+function descendants(root) {
+  const r = spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" });
+  if (r.status !== 0) return [];
+  const children = new Map();
+  for (const line of r.stdout.split("\n")) {
+    const [pid, ppid] = line.trim().split(/\s+/).map(Number);
+    if (!pid) continue;
+    if (!children.has(ppid)) children.set(ppid, []);
+    children.get(ppid).push(pid);
+  }
+  const out = [];
+  const queue = [root];
+  while (queue.length) {
+    for (const c of children.get(queue.shift()) || []) {
+      out.push(c);
+      queue.push(c);
+    }
+  }
+  return out;
+}
+
+function runLldb(args, { cwd, log, prefix, timeoutMs }) {
+  return new Promise((resolve) => {
+    const fd = fs.openSync(log, "w");
+    const [cmd, ...pre] = [...prefix, "lldb"];
+    const child = spawn(cmd, [...pre, ...args], {
+      cwd,
+      stdio: ["ignore", fd, fd],
+    });
+    fs.closeSync(fd);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      // The app runs under debugserver in its own process group, so stop
+      // lldb's whole process tree, the app first.
+      for (const pid of [...descendants(child.pid).reverse(), child.pid]) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // already gone
+        }
+      }
+    }, timeoutMs);
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      resolve({ error: e.message, timedOut });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, timedOut });
+    });
+  });
+}
+
+async function debug({
+  project,
+  workspace,
+  breakAt,
+  print,
+  width,
+  height,
+  timeout = 60,
+} = {}) {
+  const env = new Envelope(COMMAND);
+  const host = detectHost();
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const projectDir = path.resolve(project || process.cwd());
+  const invalid = (message) =>
+    formatError(COMMAND, "invalid_parameters", message, null, env.startTime);
+  if (host.platform === "win32") {
+    return invalid("debug is not supported on Windows yet.");
+  }
+  const { breaks, error: breakError } = parseBreaks(breakAt);
+  if (breakError) return invalid(breakError);
+  const { prints, error: printError } = parsePrints(print);
+  if (printError) return invalid(printError);
+  for (const [flag, v] of [
+    ["--width", width],
+    ["--height", height],
+  ]) {
+    if (v !== undefined && !/^[1-9][0-9]{1,4}$/.test(String(v))) {
+      return invalid(`${flag} must be a positive integer.`);
+    }
+  }
+  if (!/^[1-9][0-9]{0,2}$/.test(String(timeout))) {
+    return invalid("--timeout must be 1-999 seconds.");
+  }
+  if (host.platform !== "darwin" && !which("lldb")) {
+    return formatError(
+      COMMAND,
+      "install_required",
+      "lldb is not on PATH. Install it (Ubuntu: sudo apt-get install -y lldb), then retry.",
+      null,
+      env.startTime,
+    );
+  }
+  const built = buildApp(env, projectDir, paths, host);
+  if (built.failure) return built.failure;
+
+  const log = path.join(projectDir, "build", "debug.log");
+  const runEnv = {
+    ...daliOnlyEnv(paths, host),
+    DALI_WINDOW_WIDTH: String(width || 480),
+    DALI_WINDOW_HEIGHT: String(height || 800),
+  };
+  const res = await runLldb(lldbArgs(built.binary, runEnv, breaks, prints), {
+    cwd: projectDir,
+    log,
+    prefix: nativePrefix(host),
+    timeoutMs: Number(timeout) * 1000,
+  });
+  if (res.error) {
+    return formatError(
+      COMMAND,
+      "execution_error",
+      `lldb could not be started: ${res.error}`,
+      null,
+      env.startTime,
+    );
+  }
+  const out = parseLldbOutput(fs.readFileSync(log, "utf8"), prints);
+  if (res.timedOut) out.state = "timeout";
+  else if (out.state === "unknown") {
+    return formatError(
+      COMMAND,
+      "execution_error",
+      `lldb exited (code ${res.code}) without starting the app. Log: ${log}`,
+      null,
+      env.startTime,
+      tailFile(log),
+    );
+  }
+  const warnings = [];
+  if (out.unresolved_breakpoints) {
+    warnings.push(
+      "A breakpoint matched no code: check the file name, line or function.",
+    );
+  }
+  if (out.state === "timeout") {
+    warnings.push(
+      `No breakpoint or crash within ${timeout}s; the app was stopped. Code that runs on a click or key needs that input in the app window while debug waits.`,
+    );
+  }
+  if (out.state === "exited" && breaks.length) {
+    warnings.push("The app exited without reaching a breakpoint.");
+  }
+  delete out.unresolved_breakpoints;
+  return env.success(
+    {
+      project_path: projectDir,
+      binary: built.binary,
+      breakpoints: breaks,
+      ...out,
+      log,
+      status: out.state,
+    },
+    { warnings },
+  );
+}
+
+module.exports = {
+  check,
+  setup,
+  create,
+  build,
+  run,
+  vscode,
+  debug,
+  // exported for tests
+  lldbArgs,
+  parseLldbOutput,
+  parseBreaks,
+  parsePrints,
+  detectHost,
+  nativePrefix,
+  vcpkgTriplet,
+  workspacePaths,
+  daliEnvVars,
+  setenvText,
+  macosConfigureArgs,
+  vscodeFileContents,
+  cmakeListsTemplate,
+  APP_NAME_RE,
+  BREW_PACKAGES,
+  VCPKG_PACKAGES,
+  APT_PACKAGES,
+};

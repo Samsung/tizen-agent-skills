@@ -132,6 +132,31 @@
         "command": "tizenAiExtension.cli.installTvSdk",
         "title": "Install TV SDK",
         "category": "Tizen AI"
+      },
+      {
+        "command": "tizenAiExtension.cli.daliCheck",
+        "title": "DALi Desktop: Check Environment",
+        "category": "Tizen AI"
+      },
+      {
+        "command": "tizenAiExtension.cli.daliSetup",
+        "title": "DALi Desktop: Set Up",
+        "category": "Tizen AI"
+      },
+      {
+        "command": "tizenAiExtension.cli.daliCreate",
+        "title": "DALi Desktop: Create App",
+        "category": "Tizen AI"
+      },
+      {
+        "command": "tizenAiExtension.cli.daliRun",
+        "title": "DALi Desktop: Run App",
+        "category": "Tizen AI"
+      },
+      {
+        "command": "tizenAiExtension.cli.daliDebug",
+        "title": "DALi Desktop: Debug App",
+        "category": "Tizen AI"
       }
     ],
     "configuration": {

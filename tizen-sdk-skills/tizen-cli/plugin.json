@@ -18,6 +18,7 @@
     "download-mobile-platform",
     "install-rootstrap",
     "dotnet-setup",
+    "dali-desktop",
     "check-node",
     "check-disk-space",
     "create-project",

@@ -14,6 +14,7 @@ VS Code 커맨드 팔레트의 **Tizen AI** 명령을 하나씩 설명합니다.
 - [SDK 설치 명령](#sdk-설치-명령)
 - [프로젝트 명령](#프로젝트-명령)
 - [디바이스·에뮬레이터 명령](#디바이스에뮬레이터-명령)
+- [DALi 데스크톱 명령](#dali-데스크톱-명령)
 - [Run SDK Command...](#run-sdk-command)
 - [문제 해결](#문제-해결)
 
@@ -33,6 +34,11 @@ VS Code 커맨드 팔레트의 **Tizen AI** 명령을 하나씩 설명합니다.
 | [Install App](#install-app) | 디바이스·에뮬레이터에 패키지 설치 | 예 |
 | [List Devices](#list-devices) | `sdb`가 보는 디바이스·에뮬레이터 목록 | 예 |
 | [Launch Emulator](#launch-emulator) | 기존 에뮬레이터 VM 실행 | 예 |
+| [DALi Desktop: Check Environment](#dali-desktop-check-environment) | 이 PC에 DALi가 빌드돼 있는지 확인 | 아니요 |
+| [DALi Desktop: Set Up](#dali-desktop-set-up) | 이 PC에 DALi3 라이브러리 빌드 | 아니요 |
+| [DALi Desktop: Create App](#dali-desktop-create-app) | 데스크톱용 DALi C++ 앱 생성 | 아니요 |
+| [DALi Desktop: Run App](#dali-desktop-run-app) | DALi 앱을 빌드하고 창 띄우기 | 아니요 |
+| [DALi Desktop: Debug App](#dali-desktop-debug-app) | 열린 DALi 앱을 CodeLLDB로 디버깅 | 아니요 |
 | [Run SDK Command...](#run-sdk-command) | `tizen-sdk` 명령 아무거나 실행 | 명령에 따라 다름 |
 
 스킬 관리 명령 네 개는 액티비티 바의 **Tizen AI** 뷰에도 있습니다.
@@ -294,6 +300,50 @@ AI 호스트(Claude Code, Cline, Codex CLI)용으로 확장이 설치하는 파�
 - **VM이 아직 없으면:** `--vm-name` 없이 실행하면 설치된 플랫폼 중 가장 높은 버전으로 `tizen-vm`이라는 VM을 1080으로 만들고 켭니다. 다른 크기나 플랫폼이 필요하면 **Run SDK Command...** → `create-emulator`로 먼저 만듭니다(`create`에는 `--size`가 꼭 필요합니다. 예: `1080`).
 - **VM 이름 찾기:** **Run SDK Command...** → `create-emulator`에서 `--action list-vm`으로 VM 목록을 봅니다.
 
+## DALi 데스크톱 명령
+
+SDK, 에뮬레이터, 서명 없이 이 PC에서 DALi3 C++ 앱을 데스크톱 창으로 만들고 실행합니다.
+`tizen-sdk dali-desktop`을 실행합니다. macOS(Apple Silicon)에서 검증했고 Ubuntu와 Windows는 아직
+검증하지 않았습니다. 설치 내용, 걸리는 시간, 디버깅은 [DALi 데스크톱 개발 가이드](../../docs/dali-desktop/dali-desktop-guide.md)에
+자세히 있습니다.
+
+### DALi Desktop: Check Environment
+
+`dali-desktop --action check`를 실행하고 출력 창을 엽니다. 호스트, 작업 폴더(`~/dali-workspace`),
+DALi 빌드 여부(`dali_env_ready`)를 보여 주고, `next_step`이 다음에 실행할 것을 알려 줍니다.
+
+### DALi Desktop: Set Up
+
+`dali-desktop --action setup`을 실행합니다. 호스트 의존성(macOS는 Homebrew와 vcpkg)을 설치하고
+`dali-core`, `dali-adaptor`, `dali-ui`를 클론해 `~/dali-workspace/dali-env`에 Debug로 빌드합니다.
+빠른 Mac에서 처음 실행은 35–45분(다른 PC는 30–90분)이 걸리고, 다시 실행하면 증분 빌드합니다.
+취소하면 멈추고, 다시 실행하면 이어서 진행합니다.
+
+### DALi Desktop: Create App
+
+앱 이름(영문자로 시작, 영문자·숫자·`-`·`_`)과 만들 폴더를 물은 뒤 `dali-desktop --action create`를
+실행합니다. 앱에는 `CMakeLists.txt`, `src/main.cpp`, 디버깅용 `.vscode/launch.json`·`tasks.json`이
+들어 있습니다. **Open Project**로 바로 엽니다.
+
+### DALi Desktop: Run App
+
+앱 폴더를 물은 뒤 `dali-desktop --action run`을 실행합니다. 앱을 빌드하고 480×800 창을 띄웁니다.
+결과에 `pid`와 앱을 종료하는 명령이 나옵니다.
+
+### DALi Desktop: Debug App
+
+VS Code에 열려 있는 DALi 앱(`CMakeLists.txt`가 있는 작업 영역 폴더)을 디버깅합니다.
+
+1. 없는 `.vscode/launch.json`("DALi: Debug")과 `tasks.json`("DALi: Build")을 만듭니다. 이미 있는
+   파일은 그대로 둡니다.
+2. CodeLLDB 확장을 확인합니다. 없거나 Apple Silicon에서 x64판이면(arm64 앱은 arm64판만 디버깅할
+   수 있음) **Install CodeLLDB**가 맞는 판을 설치합니다. 창을 다시 불러온 뒤 Debug App을 다시
+   실행합니다.
+3. "DALi: Debug"를 시작합니다. 빌드 작업이 돌고 앱 창이 뜨며, `main.cpp`의 중단점에서 멈춥니다.
+   그다음부터는 **F5**로 같은 구성을 시작할 수 있습니다.
+
+DALi 앱이 열려 있지 않으면 **Open Folder**를 제안합니다.
+
 ## Run SDK Command...
 
 **Tizen AI: Run SDK Command...**는 모든 `tizen-sdk` 명령을 설명과 함께 보여 줍니다. 하나를 고른 뒤 [SDK 명령의 공통 동작](#sdk-명령의-공통-동작)에 나온 방식으로 질문에 답합니다. 이름이나 설명 일부를 입력하면 목록이 좁혀집니다.
@@ -309,6 +359,7 @@ CLI 명령을 분야별로 나누면 다음과 같습니다.
 | 디바이스 | `device-manager`, `remote-device`, `install-app`, `sdb-helper`, `file-transfer`, `screenshot` |
 | 디버깅과 테스트 | `gdb-debug`, `dotnet-debug`, `webapp-debug`, `playwright-test`, `dlog-analyzer` |
 | 서명 | `certificate-manager` |
+| DALi 데스크톱 | `dali-desktop` |
 
 다음 명령은 전용 메뉴가 없어서 주로 **Run SDK Command...**로 실행합니다.
 

@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Samsung Electronics Co., Ltd.
+
+/**
+ * CLI runner for DALi3 desktop development (lib/core/dali-desktop.js).
+ *
+ *   node <plugin>/lib/cli/dali-desktop-cli.js check  [--workspace <dir>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-deps] [--jobs <n>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js build  --project <dir> [--workspace <dir>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir> [--workspace <dir>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
+ *
+ * setup clones and builds vcpkg dependencies plus dali-core, dali-adaptor and
+ * dali-ui: 30–90 minutes on a first run. Run it with --background and poll
+ * job-cli.js wait --id <job_id>. Re-running setup is incremental.
+ *
+ * Exit code: success=0, failure/error/needs_action=1
+ */
+
+const {
+  check,
+  setup,
+  create,
+  build,
+  run,
+  vscode,
+  debug,
+} = require("../core/dali-desktop");
+const { runCli, parseArgsOrExit, exitWithUsageError } = require("./cli-runner");
+
+const COMMAND = "tizen-sdk dali-desktop";
+const USAGE =
+  "check [--workspace <dir>] | setup [--workspace <dir>] [--skip-deps] [--jobs <n>] | " +
+  "create --name <AppName> [--parent-path <dir>] | build --project <dir> [--workspace <dir>] | " +
+  "run --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>] | " +
+  "vscode --project <dir> [--workspace <dir>] | " +
+  "debug --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>] [--workspace <dir>]";
+
+const { options, positional } = parseArgsOrExit(
+  COMMAND,
+  USAGE,
+  process.argv.slice(2),
+  {
+    "--workspace": "workspace",
+    "--jobs": "jobs",
+    "--name": "name",
+    "--parent-path": "parentPath",
+    "--project": "project",
+    "--width": "width",
+    "--height": "height",
+    "--timeout": "timeout",
+    "--break": "breakAt",
+    "--print": "print",
+  },
+  { "--skip-deps": "skipDeps" },
+);
+
+const [action = "check", ...extra] = positional;
+const actions = { check, setup, create, build, run, vscode, debug };
+if (!actions[action] || extra.length) {
+  exitWithUsageError(
+    COMMAND,
+    USAGE,
+    `Unknown action or extra arguments: ${positional.join(" ")}`,
+  );
+}
+if (
+  options.timeout !== undefined &&
+  !/^[1-9][0-9]{0,2}$/.test(options.timeout)
+) {
+  exitWithUsageError(COMMAND, USAGE, "--timeout must be 1-999 seconds");
+}
+
+runCli(COMMAND, () => actions[action](options));

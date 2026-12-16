@@ -13,6 +13,40 @@
 
 ## [Unreleased]
 
+### 추가
+
+- **DALi 데스크톱 개발 (`tizen-dali-desktop`).** 새 스킬과 runner(`dali-desktop-cli.js`)가
+  개발자 PC에서 DALi3 라이브러리(dalihub `dali-core`, `dali-adaptor`, `dali-ui`, master)를
+  빌드하고, DALi C++ 앱을 만들고 빌드해 데스크톱 창으로 실행합니다. 에뮬레이터, 패키징, 서명이
+  필요 없습니다. 동작은 `check`, `setup`, `create`, `build`, `run`입니다. `setup`은 호스트
+  의존성(macOS는 Homebrew와 vcpkg)을 설치하고 세 저장소를 `~/dali-workspace`에 클론해
+  `dali-env`에 빌드하며, 다시 실행하면 증분 빌드합니다. `run`은 앱을 분리 실행하고, DALi가
+  시작된 뒤 2초 후에도 앱이 살아 있을 때만 성공으로 처리합니다. Apple Silicon에서는 Node가
+  Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. macOS(Apple Silicon)에서
+  검증했고, Ubuntu와 Windows 경로는 dalihub README를 따르며 아직 검증하지 않았습니다.
+  Ubuntu에서 apt 패키지가 없으면 사용자가 실행할 `sudo apt-get install` 명령을 담은
+  `needs_action`을 반환하며, runner가 `sudo`를 실행하지는 않습니다.
+- **`tizen-sdk dali-desktop`과 VS Code 커맨드 팔레트의 DALi 항목.** CLI에
+  `dali-desktop --action check|setup|create|build|run`이 추가되고, 확장에 **Tizen AI: DALi
+  Desktop: Check Environment**, **Set Up**, **Create App**, **Run App**이 추가됩니다. Create
+  App은 앱 이름과 상위 폴더를 묻고, 만든 프로젝트를 열 수 있게 합니다.
+- **VS Code에서 DALi 디버깅.** `setup`과 앱 빌드가 `CMAKE_BUILD_TYPE=Debug`를 씁니다. `create`와
+  새 `vscode` 동작은 `.vscode/launch.json`("DALi: Debug", CodeLLDB)과 `tasks.json`("DALi: Build")을
+  쓰며, 이미 있는 파일은 덮어쓰지 않습니다. **Tizen AI: DALi Desktop: Debug App**은 이 파일을 쓰고,
+  CodeLLDB가 없거나 Apple Silicon에서 x64판이면 설치한 뒤(arm64 앱은 arm64판만 디버깅할 수 있고,
+  VS Code가 Rosetta로 돌면 마켓은 x64판을 줍니다) 디버깅을 시작합니다.
+- **프롬프트·CLI에서 DALi 디버깅 (`dali-desktop debug`).** Debug 빌드한 앱을 lldb로 실행해 중단점
+  (`--break main.cpp:39` 또는 함수 이름), 크래시, `--timeout`(기본 60초) 중 먼저 오는 시점까지
+  진행하고, `status`(`stopped`, `crashed`, `exited`, `timeout`), `stop_reason`, 스택(`frames`),
+  지역 변수(`variables`), `--print` 식의 값을 반환한 뒤 앱을 종료합니다. 중단점(`-o`)과
+  크래시(`-k`)에 같은 보고 명령을 주고 stdin을 닫아 lldb가 프롬프트에서 기다리지 않으며, 시간
+  초과 시에는 앱이 debugserver 아래 별도 프로세스 그룹에서 돌기 때문에 lldb 프로세스 트리 전체를
+  종료합니다.
+- **DALi 데스크톱 개발 가이드** (`docs/dali-desktop/dali-desktop-guide.md`, 영문판 포함): 설치되는
+  것, 디스크 사용량과 소요 시간, 장점, 앱 생성·실행, VS Code와
+  프롬프트·CLI 디버깅 장면을 담았습니다. VS Code 커맨드 팔레트 가이드에 DALi 데스크톱 절을
+  추가했습니다.
+
 ## [1.13.0] — 2026-12-14
 
 ### 추가

@@ -2,9 +2,9 @@
 
 [English](README.md) | 한국어
 
-`tizen-sdk` 플러그인의 독립 테스트 스위트입니다. 37개 플러그인 명령 각각이 올바른 JSON 봉투(envelope)를 출력하는지, 그리고 LLM 에이전트(Cline, Claude, tizen-cli)가 자연어 프롬프트를 올바른 명령으로 해석하는지 검증합니다.
+`tizen-sdk` 플러그인의 독립 테스트 스위트입니다. 38개 플러그인 명령 각각이 올바른 JSON 봉투(envelope)를 출력하는지, 그리고 LLM 에이전트(Cline, Claude, tizen-cli)가 자연어 프롬프트를 올바른 명령으로 해석하는지 검증합니다.
 
-8개 도메인에 걸쳐 **301개 테스트 케이스**가 있으며, 37개 명령 중 34개와 CLI 메타 인터페이스(`--capabilities`, `--doctor`, `--schema`)를 다룹니다. `tv-sdk-install-from-zip`(mutating), `ecp`(device), `platform-list`(safe)는 `policy/tiers.yaml`에 분류되어 있지만 아직 TC가 없습니다. `platform-list`는 설치된 SDK가 있어야 하므로 SDK 없이 도는 safe 티어에서 실행할 수 없습니다.
+8개 도메인에 걸쳐 **301개 테스트 케이스**가 있으며, 38개 명령 중 34개와 CLI 메타 인터페이스(`--capabilities`, `--doctor`, `--schema`)를 다룹니다. `tv-sdk-install-from-zip`·`dali-desktop`(mutating), `ecp`(device), `platform-list`(safe)는 `policy/tiers.yaml`에 분류되어 있지만 아직 TC가 없습니다. `platform-list`는 설치된 SDK가 있어야 하므로 SDK 없이 도는 safe 티어에서 실행할 수 없습니다.
 
 ## 아키텍처 다이어그램
 
@@ -13,7 +13,7 @@ graph TB
     subgraph "테스트 스위트 구성 요소"
         TC["tc/*.yaml<br/>301 Test Cases (294 YAML files)"]
         SCHEMA["schema/tc-schema.json<br/>JSON Schema validator"]
-        POLICY["policy/tiers.yaml<br/>37 commands → tier classification"]
+        POLICY["policy/tiers.yaml<br/>38 commands → tier classification"]
         RUNNER["runner.mjs<br/>CLI-lane test runner"]
         SKILLS["skills/run-test-suite.md<br/>Prompt-lane execution guide"]
     end
@@ -39,7 +39,7 @@ graph TB
 
     subgraph "티어 시스템"
         SAFE["safe (7 cmds / 76 TCs)<br/>부작용 없음<br/>CI 게이트 ✅"]
-        MUTATING["mutating (15 cmds / 79 TCs)<br/>설치/수정/삭제<br/>⚠️ 셋업 필요"]
+        MUTATING["mutating (16 cmds / 79 TCs)<br/>설치/수정/삭제<br/>⚠️ 셋업 필요"]
         DEVICE["device (15 cmds / 146 TCs)<br/>에뮬레이터/디바이스 필요<br/>❌ 수동: scripts/run-device-tier.mjs"]
         POLICY --> SAFE
         POLICY --> MUTATING
@@ -150,21 +150,21 @@ node runner.mjs              # 모든 TC 실행 — mutating·device 티어까�
 
 ## 무엇을 테스트하는가
 
-| 레이어          | TCs | 대상                                   | 방법                                                                                         |
-| --------------- | --- | -------------------------------------- | -------------------------------------------------------------------------------------------- |
-| **cli 레인**    | 180 | 명령이 올바른 봉투를 출력              | `runner.mjs`가 `tizen-sdk <command>`를 실행하고 status, jsonpath, errors를 확인               |
-| **prompt 레인** | 121 | LLM이 프롬프트를 올바른 명령으로 해석  | Cline/Claude가 TC를 읽고 프롬프트를 보내 도구 호출을 검증 (`skills/run-test-suite.md` 참고)  |
+| 레이어          | TCs | 대상                                  | 방법                                                                                        |
+| --------------- | --- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **cli 레인**    | 180 | 명령이 올바른 봉투를 출력             | `runner.mjs`가 `tizen-sdk <command>`를 실행하고 status, jsonpath, errors를 확인             |
+| **prompt 레인** | 121 | LLM이 프롬프트를 올바른 명령으로 해석 | Cline/Claude가 TC를 읽고 프롬프트를 보내 도구 호출을 검증 (`skills/run-test-suite.md` 참고) |
 
 모든 TC는 레인을 하나만 정의하므로 두 수를 더하면 전체 301개가 됩니다.
 
 ### 기존 단위 테스트(`common/lib/tests/`)와의 비교
 
-|          | 단위 테스트              | 이 스위트                |
-| -------- | ------------------------ | ------------------------ |
-| 범위     | 개별 함수                | 명령 전체                |
-| 환경     | Node.js만                | tizen-cli + 플러그인     |
-| LLM      | 테스트 안 함             | 프롬프트 해석 검증       |
-| 목적     | 리팩터링 중 회귀 방지    | 릴리스 품질 게이트       |
+|      | 단위 테스트           | 이 스위트            |
+| ---- | --------------------- | -------------------- |
+| 범위 | 개별 함수             | 명령 전체            |
+| 환경 | Node.js만             | tizen-cli + 플러그인 |
+| LLM  | 테스트 안 함          | 프롬프트 해석 검증   |
+| 목적 | 리팩터링 중 회귀 방지 | 릴리스 품질 게이트   |
 
 ## 디렉터리 구조
 
@@ -179,7 +179,7 @@ tests/
   schema/
     tc-schema.json        ← TC YAML JSON Schema
   policy/
-    tiers.yaml            ← 37개 명령의 티어 분류
+    tiers.yaml            ← 38개 명령의 티어 분류
     device-run-order.yaml    ← device 티어의 단계별 실행 순서 ("Device 티어" 참고)
     mutating-run-order.yaml  ← mutating 티어의 단계별 실행 순서 ("Mutating 티어" 참고)
   fixtures/               ← mutating TC용 커밋된 상태 파일 (테스트 인증서, profiles.xml)
@@ -217,14 +217,14 @@ tests/
 
 ## TC 패턴
 
-| 패턴                      | 설명                                                                     |
-| ------------------------- | ------------------------------------------------------------------------ |
-| `*.happy.yaml`            | 정상 실행 → `status: success` 기대                                       |
-| `*.missing-required.yaml` | 필수 옵션 누락 → `status: failure` + `invalid_argument` 기대            |
-| `*.invalid-type.yaml`     | 잘못된 선택 값 → `status: failure` 기대                                  |
-| `*.invalid-path.yaml`     | 존재하지 않는 경로 → `status: failure` 기대                              |
-| `*.prompt-happy.yaml`     | LLM 프롬프트 해석 → 도구 호출 + 명령 검증                                |
-| `*.scan-happy.yaml`       | 네트워크 스캔 → `status: success` 기대                                   |
+| 패턴                      | 설명                                                         |
+| ------------------------- | ------------------------------------------------------------ |
+| `*.happy.yaml`            | 정상 실행 → `status: success` 기대                           |
+| `*.missing-required.yaml` | 필수 옵션 누락 → `status: failure` + `invalid_argument` 기대 |
+| `*.invalid-type.yaml`     | 잘못된 선택 값 → `status: failure` 기대                      |
+| `*.invalid-path.yaml`     | 존재하지 않는 경로 → `status: failure` 기대                  |
+| `*.prompt-happy.yaml`     | LLM 프롬프트 해석 → 도구 호출 + 명령 검증                    |
+| `*.scan-happy.yaml`       | 네트워크 스캔 → `status: success` 기대                       |
 
 ## 러너 옵션
 
@@ -275,19 +275,19 @@ npm run prepare:device                       # = prepare-device-fixtures.mjs
 npm run test:device                          # = 계획만 출력
 ```
 
-| Phase | TCs | 전제 / hook |
-| --- | --- | --- |
-| `a-no-device` | missing-required, list-*, handoff 봉투 | 부팅된 것 없음 |
-| `b-vm-lifecycle` | `test-vm` create/detail/modify/reset/delete, `create-image` | VM 정지; hook `resetImageDir`가 `${FIXTURE_TMP_DIR}/emulator-images`를 비움 |
-| `c-boot-1` | `create-emulator.launch`, device-manager, screenshot, sdb-helper | `test-vm`을 부팅하고 c2~c6까지 **켜진 채로 유지** |
-| `c2-fixture-apps` | install-app ×3 (네이티브 패키지; `.run`은 앱을 실행 상태로 남김), file-transfer push/pull, `screenshot.output-path` | hook `deviceFixtures`: `sdb root on`, .NET/웹 fixture 패키지 `install-app`, `/tmp/log.txt` 기록 |
-| `c3-web-debug` | webapp-debug ×4, playwright-test ×6 | hook `debugCleanup`, `resetTestProject` (scaffold는 기존 테스트 파일을 거부) |
-| `c4-dotnet-debug` | dotnet-debug ×5 | hook `debugCleanup` |
-| `c5a` / `c5b` / `c5c` / `c5d` | gdb-debug launch / attach / breakpoints / `--serial`, 단계당 1개 | 각 단계 전 hook `debugCleanup`: attach 모드는 stale gdbserver를 죽이기 전에 `pidof <exec>`로 PID를 구함 |
-| `c6-stop` | `device-manager.stop` | hook `debugCleanup` |
-| `d-boot-2` | launch-emulator happy / first-available, stop, delete | `test-vm`만 존재 |
-| `e-network` | remote-device 북마크 체인, 스캔 | hook `stripBookmarksHook` |
-| `f1-tv-create`, `f2-tv-detect` | `create-emulator.tv`, `device-manager.tv` | 사이에 hook `bootTvVm` |
+| Phase                          | TCs                                                                                                                 | 전제 / hook                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `a-no-device`                  | missing-required, list-*, handoff 봉투                                                                              | 부팅된 것 없음                                                                                          |
+| `b-vm-lifecycle`               | `test-vm` create/detail/modify/reset/delete, `create-image`                                                         | VM 정지; hook `resetImageDir`가 `${FIXTURE_TMP_DIR}/emulator-images`를 비움                             |
+| `c-boot-1`                     | `create-emulator.launch`, device-manager, screenshot, sdb-helper                                                    | `test-vm`을 부팅하고 c2~c6까지 **켜진 채로 유지**                                                       |
+| `c2-fixture-apps`              | install-app ×3 (네이티브 패키지; `.run`은 앱을 실행 상태로 남김), file-transfer push/pull, `screenshot.output-path` | hook `deviceFixtures`: `sdb root on`, .NET/웹 fixture 패키지 `install-app`, `/tmp/log.txt` 기록         |
+| `c3-web-debug`                 | webapp-debug ×4, playwright-test ×6                                                                                 | hook `debugCleanup`, `resetTestProject` (scaffold는 기존 테스트 파일을 거부)                            |
+| `c4-dotnet-debug`              | dotnet-debug ×5                                                                                                     | hook `debugCleanup`                                                                                     |
+| `c5a` / `c5b` / `c5c` / `c5d`  | gdb-debug launch / attach / breakpoints / `--serial`, 단계당 1개                                                    | 각 단계 전 hook `debugCleanup`: attach 모드는 stale gdbserver를 죽이기 전에 `pidof <exec>`로 PID를 구함 |
+| `c6-stop`                      | `device-manager.stop`                                                                                               | hook `debugCleanup`                                                                                     |
+| `d-boot-2`                     | launch-emulator happy / first-available, stop, delete                                                               | `test-vm`만 존재                                                                                        |
+| `e-network`                    | remote-device 북마크 체인, 스캔                                                                                     | hook `stripBookmarksHook`                                                                               |
+| `f1-tv-create`, `f2-tv-detect` | `create-emulator.tv`, `device-manager.tv`                                                                           | 사이에 hook `bootTvVm`                                                                                  |
 
 **Fixture** (`scripts/prepare-device-fixtures.mjs`, 멱등, `--skip-build` / `--only=…` / `--clean`):
 c2~c5 TC와 `create-image`는 원래 작성 시의 Linux `/tmp/...` 경로와 하드코딩된 앱 id 대신 `${FIXTURE_*}` argv
@@ -362,15 +362,15 @@ node scripts/run-mutating-tier.mjs --yes --with-installers --keep-scratch-sdk   
 npm run prepare:mutating / npm run test:mutating
 ```
 
-| Phase | TCs | 전제 / hook |
-| --- | --- | --- |
-| `s1-sdk-idempotent` | `sdk-install.happy/.specific-version/.custom-repo`, `sdk-install-custom-repo.happy/.specific-version`, `tv-sdk-install.happy`, `dotnet-setup.happy/.specific-version` | 설치된 SDK: 모든 명령이 이미 설치됨 short-circuit을 탐(다운로드 없음); `--repo-url` TC는 먼저 네트워크로 `${TC_CUSTOM_REPO_URL}`을 검증 |
-| `k1-cert-readonly` | `list-profiles`, `list-distributors`, `inspect-certificate` | — |
-| `k2-cert-keystore` | `generate-author` ×3, `import-certificate` ×2 | hook `cleanKeystore`: `<sdk-data>/keystore` 아래 `author/{TestDev,Jane-Dev,TestDev-v2,test-fixture-author}.*`와 `distributor/test-fixture-author.*`만 제거 |
-| `k3-cert-profiles` | `create-profile`, `set-active-profile`, `remove-profile` | hook `resetProfileFixtures`: 실행 시 백업에서 `fixtures/profiles/*.xml` 복원, `create-profile`이 쓰는 스크래치 `${FIXTURE_TMP_DIR}/profiles/created-profiles.xml` 삭제 (SDK의 실제 `profiles.xml`은 절대 건드리지 않음) |
-| `p1-projects` | `create-project.native-happy/.webapp-happy/.dotnet-happy/.force` (`.force` 2회 — 두 번째가 실제 덮어쓰기), `build-project.compiler-flags` (파서가 `--cflags`를 거부 → `invalid_argument`), `build-project.happy/.clean/.release`, `project-delete.happy` | hook `resetProjectsDir`가 `${FIXTURE_PROJECTS_DIR}`를 비움; 빌드는 첫 TC가 만든 `MyNativeApp`을 대상으로 prepare 스크립트가 만든 `myProfile`로 서명 |
-| `s2-sdk-installers` (**opt-in**) | `sdk-install-custom-repo.force`, `tv-sdk-install.force`, `platform-install.happy`, `download-emulator-package.specific-version/.happy/.force`, `download-mobile-platform.happy/.iot-headed`, `update-package.dry-run/.happy/.force`, `install-rootstrap.happy`, `sdk-install.force` | `--with-installers`; 러너 env에 `USERPROFILE`/`HOME` = `<scratch>/home` (+ 그 아래 `APPDATA`/`LOCALAPPDATA`), `TIZEN_SDK_PATH` 없음, `TIZEN_SDK_INLINE_INSTALLER=1`, `TIZEN_TOOL_TIMEOUT=3600000`; 드라이버가 먼저 User `Path` / `TIZEN_SDK_PATH`를 스냅샷 |
-| `s3-dotnet-workload` (**opt-in**) | `dotnet-setup.force` | `--with-installers`; home 리디렉션 없음 (워크로드는 실제 dotnet 설치에 존재) |
+| Phase                             | TCs                                                                                                                                                                                                                                                                                 | 전제 / hook                                                                                                                                                                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `s1-sdk-idempotent`               | `sdk-install.happy/.specific-version/.custom-repo`, `sdk-install-custom-repo.happy/.specific-version`, `tv-sdk-install.happy`, `dotnet-setup.happy/.specific-version`                                                                                                               | 설치된 SDK: 모든 명령이 이미 설치됨 short-circuit을 탐(다운로드 없음); `--repo-url` TC는 먼저 네트워크로 `${TC_CUSTOM_REPO_URL}`을 검증                                                                                                                    |
+| `k1-cert-readonly`                | `list-profiles`, `list-distributors`, `inspect-certificate`                                                                                                                                                                                                                         | —                                                                                                                                                                                                                                                          |
+| `k2-cert-keystore`                | `generate-author` ×3, `import-certificate` ×2                                                                                                                                                                                                                                       | hook `cleanKeystore`: `<sdk-data>/keystore` 아래 `author/{TestDev,Jane-Dev,TestDev-v2,test-fixture-author}.*`와 `distributor/test-fixture-author.*`만 제거                                                                                                 |
+| `k3-cert-profiles`                | `create-profile`, `set-active-profile`, `remove-profile`                                                                                                                                                                                                                            | hook `resetProfileFixtures`: 실행 시 백업에서 `fixtures/profiles/*.xml` 복원, `create-profile`이 쓰는 스크래치 `${FIXTURE_TMP_DIR}/profiles/created-profiles.xml` 삭제 (SDK의 실제 `profiles.xml`은 절대 건드리지 않음)                                    |
+| `p1-projects`                     | `create-project.native-happy/.webapp-happy/.dotnet-happy/.force` (`.force` 2회 — 두 번째가 실제 덮어쓰기), `build-project.compiler-flags` (파서가 `--cflags`를 거부 → `invalid_argument`), `build-project.happy/.clean/.release`, `project-delete.happy`                            | hook `resetProjectsDir`가 `${FIXTURE_PROJECTS_DIR}`를 비움; 빌드는 첫 TC가 만든 `MyNativeApp`을 대상으로 prepare 스크립트가 만든 `myProfile`로 서명                                                                                                        |
+| `s2-sdk-installers` (**opt-in**)  | `sdk-install-custom-repo.force`, `tv-sdk-install.force`, `platform-install.happy`, `download-emulator-package.specific-version/.happy/.force`, `download-mobile-platform.happy/.iot-headed`, `update-package.dry-run/.happy/.force`, `install-rootstrap.happy`, `sdk-install.force` | `--with-installers`; 러너 env에 `USERPROFILE`/`HOME` = `<scratch>/home` (+ 그 아래 `APPDATA`/`LOCALAPPDATA`), `TIZEN_SDK_PATH` 없음, `TIZEN_SDK_INLINE_INSTALLER=1`, `TIZEN_TOOL_TIMEOUT=3600000`; 드라이버가 먼저 User `Path` / `TIZEN_SDK_PATH`를 스냅샷 |
+| `s3-dotnet-workload` (**opt-in**) | `dotnet-setup.force`                                                                                                                                                                                                                                                                | `--with-installers`; home 리디렉션 없음 (워크로드는 실제 dotnet 설치에 존재)                                                                                                                                                                               |
 
 드라이버는 **cwd = `tests/`**로 러너를 실행하고(인증서 TC가 `fixtures/...` 상대 경로를 사용), device 드라이버처럼
 단계마다 `fixtures.generated.env`를 확인하며, `fixtures/profiles`에 커밋되지 않은 변경이 있으면 시작을
@@ -414,15 +414,15 @@ installer를 `suggested_fix`로 반환해 에이전트가 분리 실행하도록
 (`samsung-login`, `generate-samsung-author/-distributor` — `[sdk, samsung-account]`)과 GBS 빌드
 (`build-project.arch` / `.gbs` — `[sdk, gbs]`). 둘 다 여기서는 실행할 수 없습니다:
 
-- *Samsung 온라인 CA* — `samsung-login`은 실제 OAuth 브라우저 로그인을 열고(또는 캐시된 토큰을 재사용),
+- _Samsung 온라인 CA_ — `samsung-login`은 실제 OAuth 브라우저 로그인을 열고(또는 캐시된 토큰을 재사용),
   두 `generate-samsung-*` 액션은 그 계정으로 실제 인증서를 발급합니다. 운영자 승인을 받아 수동으로 실행하세요:
   `certificate-manager --action samsung-login --profile-name myProfile`을 한 번(대화형), 그 다음 두 TC의 argv를
   그대로(`node runner.mjs --tc=generate-samsung --include-drafts`로는 충분하지 않음 — 러너에는 브라우저가 없음),
   봉투를 TC NOTE에 기록하고 승격합니다.
-- *GBS 빌드* — `gbs`, `~/GBS-ROOT`, `platform` 타입 프로젝트(`create-project --type platform --template
-  dali-demo --parent-path /tmp/tizen-apps --name MyPlatformApp01`)가 있는 Linux 호스트가 필요합니다;
+- _GBS 빌드_ — `gbs`, `~/GBS-ROOT`, `platform` 타입 프로젝트(`create-project --type platform --template
+dali-demo --parent-path /tmp/tizen-apps --name MyPlatformApp01`)가 있는 Linux 호스트가 필요합니다;
   `tizen-build-project.ps1`에는 GBS 경로가 없습니다. 거기서 `node runner.mjs --tc=build-project.arch
-  --status=draft` / `--tc=build-project.gbs`를 실행하고 승격하세요.
+--status=draft` / `--tc=build-project.gbs`를 실행하고 승격하세요.
 
 ### CI 게이트
 
@@ -440,13 +440,13 @@ requires:
   capabilities: [sdk] # or [net]
 ```
 
-| Capability | 의미                                                                     | 선언하는 TC                                                                                            |
-| ---------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `sdk`      | 설치된 Tizen SDK (템플릿, `sdk.info`, keystore, 기본 경로)                | `list-templates.*`, `sdk-init.happy`, `sdk-install.unavailable-version`, `certificate-manager.*.happy` |
-| `net`      | `download.tizen.org`로의 아웃바운드 접근                                  | `validate-repo-url.happy`, `--repo-url` 및 SDK installer TC                                            |
-| `net-device` | LAN으로 접근 가능한 Tizen 디바이스 (`sdb connect`)                      | `remote-device.connect`, `.connect-custom-port`                                                        |
-| `samsung-account` | 온라인 CA용 로그인된 Samsung 계정                                  | `certificate-manager.samsung-login`, `.generate-samsung-author`, `.generate-samsung-distributor`       |
-| `gbs`      | GBS 툴체인과 `~/GBS-ROOT`가 있는 Linux 호스트 (platform 빌드)             | `build-project.arch`, `build-project.gbs`                                                              |
+| Capability        | 의미                                                          | 선언하는 TC                                                                                            |
+| ----------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `sdk`             | 설치된 Tizen SDK (템플릿, `sdk.info`, keystore, 기본 경로)    | `list-templates.*`, `sdk-init.happy`, `sdk-install.unavailable-version`, `certificate-manager.*.happy` |
+| `net`             | `download.tizen.org`로의 아웃바운드 접근                      | `validate-repo-url.happy`, `--repo-url` 및 SDK installer TC                                            |
+| `net-device`      | LAN으로 접근 가능한 Tizen 디바이스 (`sdb connect`)            | `remote-device.connect`, `.connect-custom-port`                                                        |
+| `samsung-account` | 온라인 CA용 로그인된 Samsung 계정                             | `certificate-manager.samsung-login`, `.generate-samsung-author`, `.generate-samsung-distributor`       |
+| `gbs`             | GBS 툴체인과 `~/GBS-ROOT`가 있는 Linux 호스트 (platform 빌드) | `build-project.arch`, `build-project.gbs`                                                              |
 
 `--skip-requires`는 호스트에 대한 선언이며 탐지가 아닙니다 — 러너는 SDK가 실제로 없는지 확인하지 않습니다.
 대신 CI 스텝이 확인합니다: `~/.tizen.sdk.path.config`, `~/tizen-sdk`(임시 `HOME` 아래) 또는 PATH의 `sdb`가
@@ -465,12 +465,12 @@ requires:
 
 `tier`는 TC 실행에 무엇이 필요한지, `status`는 얼마나 검증되었는지를 말합니다.
 
-| Status        | 개수  | 의미                                                                  |
-| ------------- | ----- | --------------------------------------------------------------------- |
-| `draft`       | 10    | 작성됨, 실행된 적 없음 — 단언 미검증                                  |
-| `candidate`   | 0     | 실행되어 통과했지만 모든 레인이 검증되지는 않음                       |
-| `approved`    | 291   | 모든 레인이 실행되어 통과; 회귀는 릴리스 블로커                       |
-| `quarantined` | 0     | 불안정하거나 환경 문제로 깨진 것으로 알려짐; 기본 제외                |
+| Status        | 개수 | 의미                                                   |
+| ------------- | ---- | ------------------------------------------------------ |
+| `draft`       | 10   | 작성됨, 실행된 적 없음 — 단언 미검증                   |
+| `candidate`   | 0    | 실행되어 통과했지만 모든 레인이 검증되지는 않음        |
+| `approved`    | 291  | 모든 레인이 실행되어 통과; 회귀는 릴리스 블로커        |
+| `quarantined` | 0    | 불안정하거나 환경 문제로 깨진 것으로 알려짐; 기본 제외 |
 
 스키마 검증(`--dry-run`)은 승격의 근거가 될 수 없습니다 — YAML 형태만 확인합니다.
 
@@ -491,12 +491,12 @@ requires:
 
 ## 티어 분류
 
-| 티어      | 명령 수  | TCs     | 설명                        | CI 안전?      |
-| --------- | -------- | ------- | --------------------------- | ------------- |
-| safe      | 7        | 76      | 부작용 없음                 | ✅ 예         |
-| mutating  | 15       | 79      | 설치/수정/삭제              | ⚠️ 셋업 필요  |
-| device    | 15       | 146     | 에뮬레이터/디바이스 필요    | ❌ 수동       |
-| **합계**  | **37**   | **301** |                             |               |
+| 티어     | 명령 수 | TCs     | 설명                     | CI 안전?     |
+| -------- | ------- | ------- | ------------------------ | ------------ |
+| safe     | 7       | 76      | 부작용 없음              | ✅ 예        |
+| mutating | 16      | 79      | 설치/수정/삭제           | ⚠️ 셋업 필요 |
+| device   | 15      | 146     | 에뮬레이터/디바이스 필요 | ❌ 수동      |
+| **합계** | **38**  | **301** |                          |              |
 
 전체 분류는 `policy/tiers.yaml`을 참고하세요. CI는 모든 PR에서 `approved` safe TC를 실행하고("러너 옵션"의
 "CI 게이트" 참고), device 티어는 `scripts/run-device-tier.mjs`로 수동 실행하며("러너 옵션"의 "Device 티어"
