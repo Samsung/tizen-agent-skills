@@ -106,7 +106,7 @@ flowchart LR
     C["check<br/>tools · dali-env"] --> S["setup<br/>build tools + DALi3<br/>~/dali-workspace/dali-env"]
     S --> N["create<br/>DALi C++ app"]
     N --> R["run<br/>desktop window"]
-    R --> D["debug<br/>lldb: all three<br/>VS Code: macOS · Ubuntu"]
+    R --> D["debug<br/>lldb: all three<br/>VS Code: all three"]
 ```
 
 | Host | Build tools that `setup` installs | Status |

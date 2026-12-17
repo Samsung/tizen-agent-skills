@@ -54,7 +54,8 @@
   VS Code가 Rosetta로 돌면 마켓은 x64판을 줍니다) 디버깅을 시작합니다. 고정된 CodeLLDB VSIX는
   설치 전에 SHA-256을 확인합니다. Windows에서는 DALi DLL 폴더를 `Path`에 더해
   `build\Debug\<app>.exe`를 실행하고, 빌드 작업은 `cmd.exe`에서 돌리며 `build`처럼
-  생성된 `.vcxproj`에 `/vmg`가 없으면 실패합니다.
+  생성된 `.vcxproj`에 `/vmg`가 없으면 실패합니다. `build/`가 다른 CMake 생성기나 플랫폼으로
+  구성돼 있으면 `create`와 `vscode`가 경고합니다. 빌드 작업은 `build`처럼 그 캐시를 지우지 못합니다.
 - **프롬프트·CLI에서 DALi 디버깅 (`dali-desktop debug`).** Debug 빌드한 앱을 lldb로 실행해 중단점
   (`--break main.cpp:39` 또는 함수 이름), 크래시, `--timeout`(기본 60초) 중 먼저 오는 시점까지
   진행하고, `status`(`stopped`, `crashed`, `exited`, `timeout`), `stop_reason`, 스택(`frames`),

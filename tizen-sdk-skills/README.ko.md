@@ -106,7 +106,7 @@ flowchart LR
     C["check<br/>도구 · dali-env 확인"] --> S["setup<br/>빌드 도구 + DALi3<br/>~/dali-workspace/dali-env"]
     S --> N["create<br/>DALi C++ 앱"]
     N --> R["run<br/>데스크톱 창"]
-    R --> D["debug<br/>lldb: 세 호스트<br/>VS Code: macOS · Ubuntu"]
+    R --> D["debug<br/>lldb: 세 호스트<br/>VS Code: 세 호스트"]
 ```
 
 | 호스트 | `setup`이 설치하는 빌드 도구 | 상태 |
