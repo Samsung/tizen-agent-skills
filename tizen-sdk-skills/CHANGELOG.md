@@ -75,6 +75,8 @@ below use those release tags.
 
 ### Changed
 
+- **`dali-desktop check` no longer returns `verified`.** It was still `false` on Ubuntu and
+  Windows, which are verified now, and nothing read it.
 - **`README.md` is now the one-page summary.** The former quick guide (`quick-guide.md`,
   `quick-guide.ko.md`) became `README.md` / `README.ko.md`, and the full README moved to
   `README_FULL.md` / `README_FULL.ko.md`. Links to sections of the full README, such as
