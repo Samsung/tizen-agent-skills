@@ -81,8 +81,9 @@ below use those release tags.
   a desktop window (`tizen-dali-desktop` `create` → `run`) or an emulator/device (the
   Platform/GBS sample `dali-demo` through `tizen-create-project`). The rule is in the routing
   rules of `tizen-create-project`, the `tizen-dali-desktop` skill and agent (whose triggers now
-  include the Korean spelling 달리) and the guard prompt; `tizen-install-app` says a DALi
-  desktop app runs with `tizen-dali-desktop run`, not on a device.
+  include the Korean phrases 달리 앱 만들어줘 and 달리 앱 실행해줘) and the guard prompt; `tizen-install-app` says a DALi
+  desktop app runs with `tizen-dali-desktop run`, not on a device. `docs/SKILLS_REFERENCE(.en).md`
+  describes the question.
 - **`dali-desktop check` no longer returns `verified`.** It was still `false` on Ubuntu and
   Windows, which are verified now, and nothing read it.
 - **`README.md` is now the one-page summary.** The former quick guide (`quick-guide.md`,

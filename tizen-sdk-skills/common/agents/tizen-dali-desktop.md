@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, 맥에서 DALi, macOS/Ubuntu/Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb. Use this agent to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host and create, build, run and debug (lldb, breakpoint or crash → stack and variables) DALi C++ apps in a desktop window — no emulator or device. A DALi app request that names neither the desktop nor an emulator/device: ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, 맥에서 DALi, macOS/Ubuntu/Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb. Use this agent to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host and create, build, run and debug (lldb, breakpoint or crash → stack and variables) DALi C++ apps in a desktop window — no emulator or device. A DALi app request that names neither the desktop nor an emulator/device: ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 tools: Bash, Read, Glob, Grep
 model: sonnet
 maxTurns: 30

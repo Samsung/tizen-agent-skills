@@ -1592,7 +1592,7 @@ not found on device` 경고는 디바이스에 llvm-symbolizer가 없어 리포�
 
 **설명:** 개발자 PC에서 DALi3 라이브러리(dalihub `dali-core`, `dali-adaptor`, `dali-ui`, master)를 빌드하고, DALi C++ 앱을 만들고 빌드해 데스크톱 창으로 실행합니다. 에뮬레이터, 패키징, 서명이 필요 없습니다.
 
-**사용 예:** "맥에 DALi 환경 만들어줘", "DALi 앱 만들어줘", "이 DALi 앱 데스크톱에서 실행해줘". macOS(Apple Silicon), Ubuntu, Windows에서 검증했습니다.
+**사용 예:** "맥에 DALi 환경 만들어줘", "DALi 앱 만들어줘", "이 DALi 앱 데스크톱에서 실행해줘". "달리 앱 만들어줘"처럼 실행 위치를 말하지 않으면 데스크톱 창인지, 에뮬레이터·기기(`tizen-create-project`의 Platform 샘플 `dali-demo`)인지 먼저 묻습니다. macOS(Apple Silicon), Ubuntu, Windows에서 검증했습니다.
 
 **CLI Runner:**
 
