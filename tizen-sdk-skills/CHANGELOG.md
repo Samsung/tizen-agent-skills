@@ -27,8 +27,7 @@ below use those release tags.
   commit, date and subject of each cloned repository in `result.revisions`. `run` starts the app detached and succeeds only
   when DALi has started and the app is still alive two seconds later. On Apple Silicon every
   build tool runs with `arch -arm64`, also when Node runs under Rosetta. Verified on macOS
-  (Apple Silicon); the Ubuntu and Windows paths follow the dalihub READMEs and are not yet
-  verified. On Ubuntu, missing apt packages come back as `needs_action` with the
+  (Apple Silicon), Ubuntu and Windows. On Ubuntu, missing apt packages come back as `needs_action` with the
   `sudo apt-get install` line for the user; the runner never runs `sudo`. On Windows `setup`
   installs the missing build tools with `winget` — Visual Studio 2022 Build Tools with the C++
   workload, CMake, Ninja and Git — then runs the `dalihub/windows-dependencies` scripts. Only Visual Studio 2022 counts, as

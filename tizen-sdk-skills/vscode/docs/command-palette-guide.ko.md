@@ -303,8 +303,8 @@ AI 호스트(Claude Code, Cline, Codex CLI)용으로 확장이 설치하는 파�
 ## DALi 데스크톱 명령
 
 SDK, 에뮬레이터, 서명 없이 이 PC에서 DALi3 C++ 앱을 데스크톱 창으로 만들고 실행합니다.
-`tizen-sdk dali-desktop`을 실행합니다. macOS(Apple Silicon)에서 검증했고 Ubuntu와 Windows는 아직
-검증하지 않았습니다. 설치 내용, 걸리는 시간, 디버깅은 [DALi 데스크톱 개발 가이드](../../docs/dali-desktop/dali-desktop-guide.md)에
+`tizen-sdk dali-desktop`을 실행합니다. macOS(Apple Silicon), Ubuntu, Windows에서
+검증했습니다. 설치 내용, 걸리는 시간, 디버깅은 [DALi 데스크톱 개발 가이드](../../docs/dali-desktop/dali-desktop-guide.md)에
 자세히 있습니다.
 
 ### DALi Desktop: Check Environment

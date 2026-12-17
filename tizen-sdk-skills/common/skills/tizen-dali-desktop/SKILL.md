@@ -20,8 +20,8 @@ edit–run loop: no package, no signing, no emulator.
 | Host | Status |
 |---|---|
 | macOS (Apple Silicon) | **Verified** — Homebrew + vcpkg (`arm64-osx`) |
-| Ubuntu | Not yet verified — apt packages from `dalihub/dali-ci-env` |
-| Windows | Not yet verified — `winget` installs the missing build tools, then `dalihub/windows-dependencies` scripts |
+| Ubuntu | **Verified** — apt packages from `dalihub/dali-ci-env` |
+| Windows | **Verified** — `winget` installs the missing build tools, then `dalihub/windows-dependencies` scripts |
 
 Say which status applies when you report a result on Ubuntu or Windows.
 

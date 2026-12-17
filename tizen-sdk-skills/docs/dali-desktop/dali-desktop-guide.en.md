@@ -13,8 +13,8 @@ new app to a debugging session.
 |---|---|
 | macOS (Apple Silicon) | Verified |
 | macOS (Intel) | Same path (`x64-osx`), not verified |
-| Ubuntu | Follows the dalihub READMEs, not yet verified |
-| Windows | Follows the dalihub READMEs, not yet verified; no debugging support |
+| Ubuntu | **Verified** |
+| Windows | **Verified**; no debugging support |
 
 ## 1. Why develop on the desktop
 

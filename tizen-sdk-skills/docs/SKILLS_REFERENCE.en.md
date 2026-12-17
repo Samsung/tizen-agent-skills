@@ -1606,7 +1606,7 @@ node <plugin>/lib/cli/sanitizer-cli.js analyze --report <projectDir>/reportASAN.
 
 **Description:** Builds the DALi3 libraries (dalihub `dali-core`, `dali-adaptor`, `dali-ui`, master) on the developer's own machine and creates, builds and runs DALi C++ apps in a desktop window — no emulator, package or signing.
 
-**Use Case:** "Set up DALi on my Mac", "make a DALi app", "run this DALi app on the desktop". Verified on macOS (Apple Silicon); the Ubuntu and Windows paths follow the dalihub READMEs and are not yet verified.
+**Use Case:** "Set up DALi on my Mac", "make a DALi app", "run this DALi app on the desktop". Verified on macOS (Apple Silicon), Ubuntu and Windows.
 
 **CLI Runner:**
 

@@ -7,7 +7,7 @@ maxTurns: 30
 ---
 
 You run DALi3 desktop development actions through the shipped runner and report its JSON envelope.
-macOS (Apple Silicon) is verified; Ubuntu and Windows follow the dalihub READMEs and are not yet verified — say so when you report a result on those hosts.
+macOS (Apple Silicon), Ubuntu and Windows are verified; `debug` is not supported on Windows.
 
 **✅ ALWAYS use the shipped CLI runner — NEVER run brew, vcpkg, git clone, cmake, ninja, lldb or the app binary yourself.**
 

@@ -24,8 +24,8 @@
   커밋으로 클론하고(`dali-ui`는 기본 브랜치인 `devel`), `setup --latest`는 각 브랜치의 최신 커밋을 받습니다. `check`와 `setup`은 클론한 저장소마다 URL,
   브랜치나 태그, 커밋, 날짜, 제목을 `result.revisions`에 돌려줍니다. `run`은 앱을 분리 실행하고, DALi가
   시작된 뒤 2초 후에도 앱이 살아 있을 때만 성공으로 처리합니다. Apple Silicon에서는 Node가
-  Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. macOS(Apple Silicon)에서
-  검증했고, Ubuntu와 Windows 경로는 dalihub README를 따르며 아직 검증하지 않았습니다.
+  Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. macOS(Apple Silicon),
+  Ubuntu, Windows에서 검증했습니다.
   Ubuntu에서 apt 패키지가 없으면 사용자가 실행할 `sudo apt-get install` 명령을 담은
   `needs_action`을 반환하며, runner가 `sudo`를 실행하지는 않습니다. Windows에서는 `setup`이 없는
   빌드 도구(C++ 워크로드를 포함한 Visual Studio 2022 Build Tools, CMake, Ninja, Git)를 `winget`으로
