@@ -276,6 +276,27 @@ test("setup clones the pinned commits by default and the branch tips with --late
   );
 });
 
+test("dali-env is ready by the pkg-config file, on Windows by the CMake config", () => {
+  const env = path.join("ws", "dali-env");
+  assert.strictEqual(
+    dali.daliEnvMarker(env, "darwin"),
+    path.join(env, "lib", "pkgconfig", "dali3-ui-foundation.pc"),
+  );
+  assert.strictEqual(
+    dali.daliEnvMarker(env, "linux"),
+    dali.daliEnvMarker(env, "darwin"),
+  );
+  assert.strictEqual(
+    dali.daliEnvMarker(env, "win32"),
+    path.join(
+      env,
+      "share",
+      "dali3-ui-foundation",
+      "dali3-ui-foundation-config.cmake",
+    ),
+  );
+});
+
 test("Windows tools: winget installs them silently, Visual Studio with the C++ workload", () => {
   assert.deepStrictEqual(Object.keys(dali.WINGET_PACKAGES), [
     "git",

@@ -203,9 +203,23 @@ function workspacePaths(ws) {
   };
 }
 
+/**
+ * File that marks a finished dali-env: Windows builds install a CMake package
+ * config instead of the pkg-config file the macOS and Linux builds install.
+ */
+function daliEnvMarker(daliEnv, platform = process.platform) {
+  return platform === "win32"
+    ? path.join(
+        daliEnv,
+        "share",
+        "dali3-ui-foundation",
+        "dali3-ui-foundation-config.cmake",
+      )
+    : path.join(daliEnv, "lib", "pkgconfig", "dali3-ui-foundation.pc");
+}
+
 function daliEnvReady(daliEnv) {
-  const pc = path.join(daliEnv, "lib", "pkgconfig", "dali3-ui-foundation.pc");
-  return fs.existsSync(pc);
+  return fs.existsSync(daliEnvMarker(daliEnv));
 }
 
 /** Environment a DALi app needs at build and run time. */
@@ -879,7 +893,7 @@ async function setup({
     return formatError(
       COMMAND,
       "execution_error",
-      `The build finished but ${paths.daliEnv} has no dali3-ui-foundation.pc. Check the logs in ${paths.logs}.`,
+      `The build finished but ${daliEnvMarker(paths.daliEnv)} is missing. Check the logs in ${paths.logs}.`,
       null,
       env.startTime,
     );
@@ -1708,6 +1722,7 @@ module.exports = {
   nativePrefix,
   vcpkgTriplet,
   workspacePaths,
+  daliEnvMarker,
   daliEnvVars,
   setenvText,
   macosConfigureArgs,
