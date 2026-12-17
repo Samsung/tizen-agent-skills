@@ -25,7 +25,7 @@ edit–run loop: no package, no signing, no emulator.
 
 Say which status applies when you report a result on Ubuntu or Windows.
 
-**Windows host tools.** `setup` installs the missing ones with `winget`: Visual Studio 2022 Build Tools with the C++ workload, CMake, Ninja and Git (`check` lists them in `result.missing_tools`). Before running `setup`, tell the user to approve the Windows administrator prompts (UAC) that appear and that the Visual Studio download is several GB. Do not probe or install the tools yourself (no hand-written `vswhere`, `where` or `winget` lines, never wrapped in `powershell -Command "…"`, which expands `$null` and `$?` in the outer shell and fails to parse): run `check` or `setup`.
+**Windows host tools.** `setup` installs the missing ones with `winget`: Visual Studio 2022 Build Tools with the C++ workload, CMake, Ninja and Git (`check` lists them in `result.missing_tools`). Before running `setup`, tell the user that a Windows administrator prompt (UAC) may appear for Visual Studio, CMake or Git and must be approved, and that the Visual Studio download is several GB. Do not probe or install the tools yourself (no hand-written `vswhere`, `where` or `winget` lines, never wrapped in `powershell -Command "…"`, which expands `$null` and `$?` in the outer shell and fails to parse): run `check` or `setup`.
 
 ## Actions
 

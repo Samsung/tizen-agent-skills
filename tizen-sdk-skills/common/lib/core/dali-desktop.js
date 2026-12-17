@@ -441,7 +441,7 @@ function installWindowsTools(env, paths, ps) {
         env,
         `winget install ${WINGET_PACKAGES[tool].id}`,
         res,
-        "Approve the Windows administrator prompt when it appears, then re-run setup.",
+        "If a Windows administrator prompt appeared, approve it, then re-run setup.",
       );
     }
   }
