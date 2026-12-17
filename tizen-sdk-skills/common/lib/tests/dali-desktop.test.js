@@ -361,59 +361,32 @@ test("app build: Visual Studio generator and CMake packages on Windows, Ninja an
   assert.match(cm, /target_compile_options\(Hello PRIVATE \/vmg \/utf-8\)/);
 });
 
-test("Windows apps without /vmg are refused before building, unless presets may set it", () => {
-  const app = (cmake, extra = {}) => {
-    const dir = tmpDir();
-    fs.writeFileSync(path.join(dir, "CMakeLists.txt"), cmake);
-    for (const [name, text] of Object.entries(extra)) {
-      fs.writeFileSync(path.join(dir, name), text);
-    }
-    return dir;
+test("Windows apps without /vmg in the generated vcxproj are refused before building", () => {
+  const vcxproj = (options, sub = "") => {
+    const bld = tmpDir();
+    fs.mkdirSync(path.join(bld, sub), { recursive: true });
+    fs.writeFileSync(
+      path.join(bld, sub, "Hello.vcxproj"),
+      `<ClCompile>\n  <AdditionalOptions>%(AdditionalOptions) ${options}</AdditionalOptions>\n</ClCompile>\n<ProjectName>demo-vmg</ProjectName>\n`,
+    );
+    return bld;
   };
-  const old =
-    "add_executable(Hello src/main.cpp)\nfind_package(PkgConfig REQUIRED)\n";
   assert.strictEqual(
-    dali.windowsAppProblem(app(dali.cmakeListsTemplate("Hello"))),
+    dali.windowsAppProblem(vcxproj("/utf-8 /vmg"), "Hello"),
     undefined,
   );
+  // A target added with add_subdirectory(), and MSVC's dash form.
+  assert.strictEqual(
+    dali.windowsAppProblem(vcxproj("-vmg", "app"), "Hello"),
+    undefined,
+  );
+  // A name that merely contains "-vmg" does not count.
   assert.match(
-    dali.windowsAppProblem(app(old)),
-    /\/vmg[\s\S]*in CMakeLists\.txt/,
+    dali.windowsAppProblem(vcxproj("/utf-8"), "Hello"),
+    /Hello is not compiled with \/vmg[\s\S]*target_compile_options\(Hello PRIVATE \/vmg/,
   );
-  // MSVC also takes the dash form.
-  assert.strictEqual(
-    dali.windowsAppProblem(
-      app(`${old}target_compile_options(Hello PRIVATE -vmg)\n`),
-    ),
-    undefined,
-  );
-  // /vmg only in a comment does not count.
-  assert.match(
-    dali.windowsAppProblem(app(`# DALi is built with /vmg\n${old}`)),
-    /\/vmg/,
-  );
-  assert.strictEqual(
-    dali.windowsAppProblem(app(old, { "CMakePresets.json": "{}" })),
-    undefined,
-  );
-  for (const name of ["CL", "CXXFLAGS"]) {
-    const before = process.env[name];
-    process.env[name] = "/vmg /utf-8";
-    try {
-      assert.strictEqual(dali.windowsAppProblem(app(old)), undefined);
-    } finally {
-      if (before === undefined) delete process.env[name];
-      else process.env[name] = before;
-    }
-  }
-  const saved = process.env.CMAKE_TOOLCHAIN_FILE;
-  process.env.CMAKE_TOOLCHAIN_FILE = "toolchain.cmake";
-  try {
-    assert.strictEqual(dali.windowsAppProblem(app(old)), undefined);
-  } finally {
-    if (saved === undefined) delete process.env.CMAKE_TOOLCHAIN_FILE;
-    else process.env.CMAKE_TOOLCHAIN_FILE = saved;
-  }
+  // No vcxproj (another generator): nothing to check.
+  assert.strictEqual(dali.windowsAppProblem(tmpDir(), "Hello"), undefined);
 });
 
 test("winget: exit codes for installed, already installed and reboot required", () => {

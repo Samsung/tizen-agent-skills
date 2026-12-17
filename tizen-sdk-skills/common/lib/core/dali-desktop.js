@@ -1173,26 +1173,22 @@ function appBuildArgs(bld, host) {
 }
 
 /**
- * Why a Windows app would crash at run time, or undefined. DALi is built with
- * /vmg; an app without it passes member function pointers of another size to
- * DALi signals. Only CMakeLists.txt is read: with CMake presets or a toolchain
- * file the flag may live there, so the check is skipped.
+ * Why a configured Windows app would crash at run time, or undefined. DALi is
+ * built with /vmg; an app without it passes member function pointers of
+ * another size to DALi signals. The generated <target>.vcxproj holds the
+ * flags CMake resolved from every source (subdirectories, includes, presets,
+ * CXXFLAGS, the cache); MSBuild has no property for /vmg, so it stays in
+ * AdditionalOptions. Without a vcxproj nothing is checked.
  */
-function windowsAppProblem(projectDir) {
-  const presets = ["CMakePresets.json", "CMakeUserPresets.json"].some((p) =>
-    fs.existsSync(path.join(projectDir, p)),
-  );
-  if (presets || process.env.CMAKE_TOOLCHAIN_FILE) return undefined;
-  const vmg = /[/-]vmg\b/i;
-  if (vmg.test(process.env.CL || "") || vmg.test(process.env.CXXFLAGS || "")) {
-    return undefined;
-  }
-  const text = fs
-    .readFileSync(path.join(projectDir, "CMakeLists.txt"), "utf8")
-    .replace(/#.*$/gm, "");
-  return vmg.test(text)
+function windowsAppProblem(bld, target) {
+  const file = fs
+    .readdirSync(bld, { recursive: true })
+    .find((f) => path.basename(f) === `${target}.vcxproj`);
+  if (!file) return undefined;
+  const text = fs.readFileSync(path.join(bld, file), "utf8");
+  return /(^|[\s;>])[/-]vmg(?=[\s;<]|$)/im.test(text)
     ? undefined
-    : "CMakeLists.txt does not compile the app with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(<app> PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.";
+    : `${target} is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(${target} PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.`;
 }
 
 /** Generator recorded in an existing CMake cache, or null. */
@@ -1246,20 +1242,6 @@ function buildApp(env, projectDir, paths, host) {
       ),
     };
   }
-  if (host.platform === "win32") {
-    const problem = windowsAppProblem(projectDir);
-    if (problem) {
-      return {
-        failure: formatError(
-          COMMAND,
-          "invalid_parameters",
-          problem,
-          null,
-          env.startTime,
-        ),
-      };
-    }
-  }
   const bld = path.join(projectDir, "build");
   // A build folder configured with another generator (Ninja from an older
   // plugin) makes CMake refuse to configure: drop only its cache.
@@ -1281,6 +1263,21 @@ function buildApp(env, projectDir, paths, host) {
     ["-S", projectDir, "-B", bld, ...args],
     opts,
   );
+  const problem =
+    conf.ok && host.platform === "win32"
+      ? windowsAppProblem(bld, target)
+      : undefined;
+  if (problem) {
+    return {
+      failure: formatError(
+        COMMAND,
+        "invalid_parameters",
+        problem,
+        null,
+        env.startTime,
+      ),
+    };
+  }
   const res = conf.ok
     ? runStep("build", "cmake", appBuildArgs(bld, host), opts)
     : conf;
