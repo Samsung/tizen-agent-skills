@@ -1739,10 +1739,24 @@ function descendants(root) {
   return out;
 }
 
-function runLldb(args, { cwd, log, prefix, timeoutMs, env }) {
+/**
+ * The lldb to run: "lldb" when it is on PATH (always on macOS, where Xcode
+ * provides it), else on Windows the LLVM installer's default folder, which
+ * the installer leaves off PATH unless asked. null when there is none.
+ */
+function findLldb(host, programFiles = process.env.ProgramFiles) {
+  if (host.platform === "darwin" || which("lldb")) return "lldb";
+  if (host.platform === "win32" && programFiles) {
+    const exe = path.join(programFiles, "LLVM", "bin", "lldb.exe");
+    if (fs.existsSync(exe)) return exe;
+  }
+  return null;
+}
+
+function runLldb(args, { cwd, log, prefix, timeoutMs, env, lldb = "lldb" }) {
   return new Promise((resolve) => {
     const fd = fs.openSync(log, "w");
-    const [cmd, ...pre] = [...prefix, "lldb"];
+    const [cmd, ...pre] = [...prefix, lldb];
     const child = spawn(cmd, [...pre, ...args], {
       cwd,
       env,
@@ -1807,12 +1821,13 @@ async function debug({
   if (!/^[1-9][0-9]{0,2}$/.test(String(timeout))) {
     return invalid("--timeout must be 1-999 seconds.");
   }
-  if (host.platform !== "darwin" && !which("lldb")) {
+  const lldb = findLldb(host);
+  if (!lldb) {
     return formatError(
       COMMAND,
       "install_required",
       host.platform === "win32"
-        ? "lldb is not on PATH. Install LLVM (winget install --id LLVM.LLVM --exact), open a new terminal, then retry."
+        ? "lldb is not on PATH or in %ProgramFiles%\\LLVM\\bin. Install LLVM (winget install --id LLVM.LLVM --exact), then retry."
         : "lldb is not on PATH. Install it (Ubuntu: sudo apt-get install -y lldb), then retry.",
       null,
       env.startTime,
@@ -1832,6 +1847,7 @@ async function debug({
   };
   const res = await runLldb(lldbArgs(built.binary, runEnv, breaks, prints), {
     env: win ? daliEnvVars(paths, host) : undefined,
+    lldb,
     cwd: projectDir,
     log,
     prefix: nativePrefix(host),
@@ -1911,6 +1927,7 @@ module.exports = {
   portableEnv,
   codelldbInfo,
   runLldb,
+  findLldb,
   cmakeListsTemplate,
   appConfigureArgs,
   appBuildArgs,

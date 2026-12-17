@@ -59,7 +59,8 @@
   지역 변수(`variables`), `--print` 식의 값을 반환한 뒤 앱을 종료합니다. 중단점(`-o`)과
   크래시(`-k`)에 같은 보고 명령을 주고 stdin을 닫아 lldb가 프롬프트에서 기다리지 않으며, 시간
   초과 시에는 앱이 debugserver 아래 별도 프로세스 그룹에서 돌기 때문에 lldb 프로세스 트리 전체를
-  종료합니다. Windows에서는 LLVM의 lldb를 씁니다(없으면 오류가
+  종료합니다. Windows에서는 LLVM의 lldb를 `PATH`나 `%ProgramFiles%\LLVM\bin`(설치 프로그램이
+  `PATH`에 추가하지 않는 위치)에서 찾아 씁니다(없으면 오류가
   `winget install --id LLVM.LLVM --exact`를 알려 줍니다). 앱은 DALi와 vcpkg DLL 폴더가 들어간
   `Path`를 lldb에서 물려받고, 시간 초과 시 `taskkill /T`로 lldb 프로세스 트리를 종료합니다.
 - **DALi 데스크톱 개발 가이드** (`docs/dali-desktop/dali-desktop-guide.md`, 영문판 포함): 설치되는

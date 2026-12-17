@@ -265,7 +265,8 @@ Windows에서도 앱을 `/vmg`로 컴파일하므로 멤버 함수 콜백을 다
 
 `debug`는 앱을 Debug로 빌드하고 lldb 배치 모드로 실행합니다. 중단점이나 크래시에서 멈추면 멈춘
 이유, 스택, 지역 변수, `--print` 식의 값을 모아 JSON으로 돌려주고 앱을 종료합니다.
-Windows에서는 LLVM의 lldb가 필요합니다(`winget install --id LLVM.LLVM --exact` 후 새 터미널).
+Windows에서는 LLVM의 lldb가 필요합니다(`winget install --id LLVM.LLVM --exact`). 설치 프로그램은
+`PATH`에 추가하지 않으므로, runner는 `PATH`와 `%ProgramFiles%\LLVM\bin`에서 lldb를 찾습니다.
 
 ```bash
 tizen-sdk dali-desktop --action debug --project <앱 폴더> \

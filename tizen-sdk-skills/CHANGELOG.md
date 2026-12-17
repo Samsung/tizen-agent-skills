@@ -64,7 +64,8 @@ below use those release tags.
   stops the app. lldb gets the same report commands for a breakpoint (`-o`) and a crash (`-k`)
   with stdin closed, so it never waits at its prompt; on timeout the whole lldb process tree is
   stopped, as the app runs in its own process group under debugserver. On Windows it uses lldb from
-  LLVM (when lldb is missing the error gives `winget install --id LLVM.LLVM --exact`); the app
+  LLVM, found on `PATH` or in `%ProgramFiles%\LLVM\bin`, which the installer leaves off `PATH`
+  (when lldb is missing the error gives `winget install --id LLVM.LLVM --exact`); the app
   inherits the DALi and vcpkg DLL folders on `Path` from lldb, and on timeout `taskkill /T`
   stops the lldb process tree.
 - **DALi desktop development guide** (`docs/dali-desktop/dali-desktop-guide.en.md`, Korean
