@@ -336,10 +336,127 @@ function toolStatus(host) {
     tools["pkg-config"] = which("pkg-config");
     tools["dpkg-query"] = which("dpkg-query");
   } else if (host.platform === "win32") {
-    tools.vswhere = findVswhere();
+    tools["visual-studio-cpp"] = vsCppPath();
     tools.powershell = which("pwsh") || which("powershell");
   }
   return tools;
+}
+
+// winget packages setup installs on Windows when the tool is missing.
+const WINGET_PACKAGES = {
+  git: { id: "Git.Git" },
+  cmake: { id: "Kitware.CMake" },
+  ninja: { id: "Ninja-build.Ninja" },
+  "visual-studio-cpp": {
+    id: "Microsoft.VisualStudio.2022.BuildTools",
+    override:
+      "--quiet --wait --norestart --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended",
+  },
+};
+
+// winget exit codes for a package that is already installed (no applicable
+// upgrade / already installed): the tool is there, maybe only off PATH.
+const WINGET_ALREADY_INSTALLED = [0x8a15002b, 0x8a150061];
+
+function wingetInstallArgs(tool) {
+  const pkg = WINGET_PACKAGES[tool];
+  return [
+    "install",
+    "--id",
+    pkg.id,
+    "--exact",
+    "--source",
+    "winget",
+    "--accept-package-agreements",
+    "--accept-source-agreements",
+    "--disable-interactivity",
+    ...(pkg.override ? ["--override", pkg.override] : ["--silent"]),
+  ];
+}
+
+/** Install path of a Visual Studio with the x64 C++ tools, or null. */
+function vsCppPath() {
+  const vswhere = findVswhere();
+  if (!vswhere) return null;
+  const r = spawnSync(
+    vswhere,
+    [
+      "-latest",
+      "-products",
+      "*",
+      "-requires",
+      "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+      "-property",
+      "installationPath",
+    ],
+    { encoding: "utf8" },
+  );
+  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+}
+
+function windowsMissingTools() {
+  return Object.keys(WINGET_PACKAGES).filter((tool) =>
+    tool === "visual-studio-cpp" ? !vsCppPath() : !which(tool),
+  );
+}
+
+// winget updates the registry PATH, not this process: read it back so the
+// tools it just installed are found.
+function refreshWindowsPath(ps) {
+  const r = spawnSync(
+    ps,
+    [
+      "-NoProfile",
+      "-Command",
+      "[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')",
+    ],
+    { encoding: "utf8" },
+  );
+  if (r.status === 0 && r.stdout.trim()) process.env.Path = r.stdout.trim();
+}
+
+function installWindowsTools(env, paths, ps) {
+  const missing = windowsMissingTools();
+  if (!missing.length) return null;
+  const winget = which("winget");
+  if (!winget) {
+    return formatError(
+      COMMAND,
+      "install_required",
+      `winget (App Installer) is needed to install ${missing.join(", ")}. Install App Installer from the Microsoft Store, or install the tools yourself, then re-run setup.`,
+      null,
+      env.startTime,
+    );
+  }
+  const opts = { cwd: paths.workspace, logs: paths.logs };
+  for (const tool of missing) {
+    const res = runStep(
+      `winget-${tool}`,
+      winget,
+      wingetInstallArgs(tool),
+      opts,
+    );
+    if (!res.ok && !WINGET_ALREADY_INSTALLED.includes(res.status >>> 0)) {
+      return stepFailure(
+        env,
+        `winget install ${WINGET_PACKAGES[tool].id}`,
+        res,
+        "Approve the Windows administrator prompt when it appears, then re-run setup.",
+      );
+    }
+  }
+  refreshWindowsPath(ps);
+  const still = windowsMissingTools();
+  if (still.length) {
+    return formatError(
+      COMMAND,
+      "execution_error",
+      `Installed but still not found: ${still.join(", ")}. Open a new terminal and re-run setup.`,
+      null,
+      env.startTime,
+    );
+  }
+  return null;
 }
 
 function findVswhere() {
@@ -648,14 +765,29 @@ function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
 
 function setupWindows(env, paths, host, { skipDeps, jobs, latest }) {
   const ps = which("pwsh") || which("powershell");
-  if (!findVswhere() || !ps) {
+  if (!ps) {
     return formatError(
       COMMAND,
       "install_required",
-      "Visual Studio 2022 (Desktop development with C++), CMake, Ninja, Git and PowerShell are required. Install them, then re-run setup.",
+      "PowerShell is required. Install it, then re-run setup.",
       null,
       env.startTime,
     );
+  }
+  if (skipDeps) {
+    const missing = windowsMissingTools();
+    if (missing.length) {
+      return formatError(
+        COMMAND,
+        "install_required",
+        `Missing: ${missing.join(", ")}. Re-run setup without --skip-deps to install them with winget.`,
+        null,
+        env.startTime,
+      );
+    }
+  } else {
+    const fail = installWindowsTools(env, paths, ps);
+    if (fail) return fail;
   }
   const opts = { cwd: paths.workspace, logs: paths.logs };
   let fail = cloneRepos(paths, ["windows-dependencies", ...DALI_REPOS], latest);
@@ -712,7 +844,11 @@ async function setup({
       env.startTime,
     );
   }
-  if (!which("git") || (host.platform !== "darwin" && !which("cmake"))) {
+  // Windows setup installs git and cmake itself.
+  if (
+    host.platform !== "win32" &&
+    (!which("git") || (host.platform !== "darwin" && !which("cmake")))
+  ) {
     return formatError(
       COMMAND,
       "install_required",
@@ -1583,6 +1719,8 @@ module.exports = {
   DALI_PINS,
   cloneRepos,
   latestHint,
+  wingetInstallArgs,
+  WINGET_PACKAGES,
   APP_NAME_RE,
   BREW_PACKAGES,
   VCPKG_PACKAGES,

@@ -29,7 +29,9 @@ below use those release tags.
   build tool runs with `arch -arm64`, also when Node runs under Rosetta. Verified on macOS
   (Apple Silicon); the Ubuntu and Windows paths follow the dalihub READMEs and are not yet
   verified. On Ubuntu, missing apt packages come back as `needs_action` with the
-  `sudo apt-get install` line for the user; the runner never runs `sudo`.
+  `sudo apt-get install` line for the user; the runner never runs `sudo`. On Windows `setup`
+  installs the missing build tools with `winget` — Visual Studio 2022 Build Tools with the C++
+  workload, CMake, Ninja and Git — then runs the `dalihub/windows-dependencies` scripts.
 - **`tizen-sdk dali-desktop` and DALi entries in the VS Code Command Palette.** The CLI gains
   `dali-desktop --action check|setup|create|build|run`, and the extension adds **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App** and **Run App**. Create App asks for

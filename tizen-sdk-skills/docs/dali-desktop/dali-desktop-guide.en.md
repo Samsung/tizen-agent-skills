@@ -64,10 +64,15 @@ holding the `sudo apt-get install -y …` line for you to run. Run `setup` again
 
 ### Windows
 
-Visual Studio 2022 (Desktop development with C++), CMake, Ninja, Git and PowerShell must be there
-first. `setup` runs `install.ps1` of
-[dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies) and each repository's
-`build\windows\build.ps1`. Installing Visual Studio itself is not automated.
+| Item | Details |
+|---|---|
+| Build tools | Only the missing ones, with `winget`: Visual Studio 2022 Build Tools (C++ workload `Microsoft.VisualStudio.Workload.VCTools`), CMake (`Kitware.CMake`), Ninja (`Ninja-build.Ninja`), Git (`Git.Git`) |
+| Libraries | `install.ps1` of [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies) |
+| DALi build | `build\windows\build.ps1` of each repository |
+
+`winget` (App Installer) and PowerShell must be there first. Approve the Windows administrator
+prompts (UAC) during the install; Visual Studio Build Tools downloads several GB and takes the
+longest. Tools already installed are skipped.
 
 ### Disk use (macOS, measured)
 

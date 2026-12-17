@@ -27,7 +27,9 @@
   Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. macOS(Apple Silicon)에서
   검증했고, Ubuntu와 Windows 경로는 dalihub README를 따르며 아직 검증하지 않았습니다.
   Ubuntu에서 apt 패키지가 없으면 사용자가 실행할 `sudo apt-get install` 명령을 담은
-  `needs_action`을 반환하며, runner가 `sudo`를 실행하지는 않습니다.
+  `needs_action`을 반환하며, runner가 `sudo`를 실행하지는 않습니다. Windows에서는 `setup`이 없는
+  빌드 도구(C++ 워크로드를 포함한 Visual Studio 2022 Build Tools, CMake, Ninja, Git)를 `winget`으로
+  설치한 뒤 `dalihub/windows-dependencies` 스크립트를 실행합니다.
 - **`tizen-sdk dali-desktop`과 VS Code 커맨드 팔레트의 DALi 항목.** CLI에
   `dali-desktop --action check|setup|create|build|run`이 추가되고, 확장에 **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App**, **Run App**이 추가됩니다. Create

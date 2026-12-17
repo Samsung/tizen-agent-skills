@@ -33,7 +33,7 @@ tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|run|vscode|d
 | `--parent-path <dir>` | no | cwd | Folder to create the app in (create) |
 | `--project <dir>` | build, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
 | `--width <px>` / `--height <px>` | no | 480 / 800 | Window size (run, debug) |
-| `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check or `install.ps1`; rebuild DALi only (setup) |
+| `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check, or the winget installs and `install.ps1`; rebuild DALi only (setup) |
 | `--latest` | no | off | Clone the branch tips instead of the pinned commits verified to build together (setup; new clones only) |
 | `--break <spec>` | no | — | Breakpoints for debug: `<file>:<line>` or a function name, comma-separated |
 | `--print <expr>` | no | — | Expressions printed at the stop (debug), separated by `;` |
@@ -63,6 +63,10 @@ click in the app window before `--timeout`: tell them before running.
 On a failure envelope, return it and **STOP**. The full log path is in `errors[0].message` and the
 last log lines in `errors[0].details`. Do not run brew, vcpkg, cmake, lldb or the app binary
 yourself, delete the workspace or re-clone repositories.
+
+On Windows, `setup` installs missing build tools with `winget` — Visual Studio 2022 Build Tools
+with C++, CMake, Ninja, Git; tell the user to approve the administrator prompts. Do not probe
+`vswhere`, run `winget` yourself or wrap commands in `powershell -Command "…"`.
 
 ## Result reporting — the envelope MUST be shown to the user
 
