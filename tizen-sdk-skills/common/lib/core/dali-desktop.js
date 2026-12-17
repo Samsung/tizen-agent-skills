@@ -548,6 +548,9 @@ async function check({ workspace } = {}) {
   const env = new Envelope(COMMAND);
   const host = detectHost();
   const paths = workspacePaths(resolveWorkspace(workspace));
+  if (host.platform === "win32") {
+    refreshWindowsPath(which("pwsh") || which("powershell"));
+  }
   const tools = toolStatus(host);
   const ready = daliEnvReady(paths.daliEnv);
   const repos = Object.fromEntries(
@@ -848,6 +851,7 @@ function setupWindows(env, paths, host, { skipDeps, jobs, latest }) {
       env.startTime,
     );
   }
+  refreshWindowsPath(ps);
   if (skipDeps) {
     const missing = windowsMissingTools();
     if (missing.length) {
@@ -1179,10 +1183,14 @@ function windowsAppProblem(projectDir) {
     fs.existsSync(path.join(projectDir, p)),
   );
   if (presets || process.env.CMAKE_TOOLCHAIN_FILE) return undefined;
+  const vmg = /[/-]vmg\b/i;
+  if (vmg.test(process.env.CL || "") || vmg.test(process.env.CXXFLAGS || "")) {
+    return undefined;
+  }
   const text = fs
     .readFileSync(path.join(projectDir, "CMakeLists.txt"), "utf8")
     .replace(/#.*$/gm, "");
-  return /\/vmg\b/i.test(text)
+  return vmg.test(text)
     ? undefined
     : "CMakeLists.txt does not compile the app with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(<app> PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.";
 }

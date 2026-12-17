@@ -380,6 +380,13 @@ test("Windows apps without /vmg are refused before building, unless presets may 
     dali.windowsAppProblem(app(old)),
     /\/vmg[\s\S]*in CMakeLists\.txt/,
   );
+  // MSVC also takes the dash form.
+  assert.strictEqual(
+    dali.windowsAppProblem(
+      app(`${old}target_compile_options(Hello PRIVATE -vmg)\n`),
+    ),
+    undefined,
+  );
   // /vmg only in a comment does not count.
   assert.match(
     dali.windowsAppProblem(app(`# DALi is built with /vmg\n${old}`)),
@@ -389,6 +396,16 @@ test("Windows apps without /vmg are refused before building, unless presets may 
     dali.windowsAppProblem(app(old, { "CMakePresets.json": "{}" })),
     undefined,
   );
+  for (const name of ["CL", "CXXFLAGS"]) {
+    const before = process.env[name];
+    process.env[name] = "/vmg /utf-8";
+    try {
+      assert.strictEqual(dali.windowsAppProblem(app(old)), undefined);
+    } finally {
+      if (before === undefined) delete process.env[name];
+      else process.env[name] = before;
+    }
+  }
   const saved = process.env.CMAKE_TOOLCHAIN_FILE;
   process.env.CMAKE_TOOLCHAIN_FILE = "toolchain.cmake";
   try {

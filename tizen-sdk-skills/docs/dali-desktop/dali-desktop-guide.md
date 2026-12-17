@@ -373,7 +373,7 @@ macOS의 `/usr/bin/lldb`는 보안(SIP) 때문에 `DYLD_*` 변수가 지워진 �
 | 앱이 `Assert (gCurrentConfig && UICONFIG_NOT_APPLIED_MESSAGE)`로 종료 | 창을 만들기 전에 `UiConfig::New().Apply()`가 없음. `create`로 만든 템플릿에는 들어 있음 |
 | 빌드가 x86_64로 되거나 링크 오류 | Rosetta 셸에서 직접 빌드함. runner를 쓰거나 `arch -arm64`를 붙임 |
 | 호출 스택의 DALi 프레임에 소스 줄이 없음 | Debug 빌드 이전에 만든 `dali-env`. `setup --skip-deps`로 다시 빌드 |
-| Windows: 앱이 `InitSignal` 등 콜백에서 접근 위반(`0xC0000005`)으로 종료 | 앱이 DALi와 달리 `/vmg` 없이 컴파일됨. `add_executable()` 뒤에 `target_compile_options(<앱> PRIVATE /vmg /utf-8)`를 추가. runner는 `CMakeLists.txt`에 `/vmg`가 없는 Windows 앱을 빌드 전에 거절함(CMake 프리셋이 있거나 `CMAKE_TOOLCHAIN_FILE`이 설정되면 검사하지 않음) |
+| Windows: 앱이 `InitSignal` 등 콜백에서 접근 위반(`0xC0000005`)으로 종료 | 앱이 DALi와 달리 `/vmg` 없이 컴파일됨. `add_executable()` 뒤에 `target_compile_options(<앱> PRIVATE /vmg /utf-8)`를 추가. runner는 `CMakeLists.txt`에 `/vmg`가 없는 Windows 앱을 빌드 전에 거절함(`-vmg`도 인정하며, CMake 프리셋이 있거나 `CMAKE_TOOLCHAIN_FILE`이 설정되었거나 `CL`/`CXXFLAGS`에 `/vmg`가 있으면 검사하지 않음) |
 | Windows: `Does not match the generator used previously` | 이전 플러그인이 Ninja로 만든 `build` 폴더. runner가 생성기가 다르면 CMake 캐시만 지우고 다시 구성함 |
 | Windows: `setup`이 `Installed but still not found: visual-studio-cpp`를 보고 | Visual Studio 2022 Build Tools가 C++ 도구 없이 설치되어 있어 `winget`이 건너뜀. Visual Studio Installer에서 수정을 눌러 "C++를 사용한 데스크톱 개발"(Build Tools는 "C++ 빌드 도구")을 추가한 뒤 `setup`을 다시 실행. 메시지가 재시작을 요청하면 먼저 Windows를 재시작. 앱 빌드가 `Visual Studio 17 2022` 생성기를 쓰므로 Visual Studio 2022만 인정함 |
 | VS Code에서 디버깅이 시작되지 않음 (Apple Silicon) | CodeLLDB x64판이 설치됨. Debug App을 실행해 arm64판으로 교체 |
