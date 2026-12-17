@@ -276,6 +276,34 @@ test("setup clones the pinned commits by default and the branch tips with --late
   );
 });
 
+test("Windows tools: winget installs them silently, Visual Studio with the C++ workload", () => {
+  assert.deepStrictEqual(Object.keys(dali.WINGET_PACKAGES), [
+    "git",
+    "cmake",
+    "ninja",
+    "visual-studio-cpp",
+  ]);
+  for (const tool of Object.keys(dali.WINGET_PACKAGES)) {
+    const args = dali.wingetInstallArgs(tool);
+    assert.strictEqual(args[0], "install");
+    assert.ok(args.includes(dali.WINGET_PACKAGES[tool].id));
+    for (const flag of [
+      "--exact",
+      "--accept-package-agreements",
+      "--accept-source-agreements",
+      "--disable-interactivity",
+    ]) {
+      assert.ok(args.includes(flag), `${tool} ${flag}`);
+    }
+  }
+  assert.ok(dali.wingetInstallArgs("git").includes("--silent"));
+  const vs = dali.wingetInstallArgs("visual-studio-cpp");
+  const override = vs[vs.indexOf("--override") + 1];
+  assert.match(override, /--add Microsoft\.VisualStudio\.Workload\.VCTools/);
+  assert.match(override, /--wait/);
+  assert.match(override, /--quiet/);
+});
+
 test("--latest failure hint keeps the workspace and names the DALi folders", () => {
   const paths = dali.workspacePaths(tmpDir());
   const hint = dali.latestHint(paths);

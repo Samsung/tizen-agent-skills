@@ -65,10 +65,15 @@ C# NUI 앱은 다루지 않습니다.
 
 ### Windows
 
-Visual Studio 2022(C++ 데스크톱 개발), CMake, Ninja, Git, PowerShell이 먼저 있어야 합니다.
-`setup`은 [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies)의
-`install.ps1`과 각 저장소의 `build\windows\build.ps1`을 실행합니다. Visual Studio 설치 자체는
-자동화하지 않습니다.
+| 항목 | 내용 |
+|---|---|
+| 빌드 도구 | 없는 것만 `winget`으로 설치: Visual Studio 2022 Build Tools(C++ 워크로드 `Microsoft.VisualStudio.Workload.VCTools`), CMake(`Kitware.CMake`), Ninja(`Ninja-build.Ninja`), Git(`Git.Git`) |
+| 의존 라이브러리 | [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies)의 `install.ps1` |
+| DALi 빌드 | 각 저장소의 `build\windows\build.ps1` |
+
+`winget`(앱 설치 관리자)과 PowerShell은 미리 있어야 합니다. 설치 중에 Windows 관리자 권한 확인(UAC)
+창이 뜨면 승인해야 하고, Visual Studio Build Tools는 수 GB를 받으므로 가장 오래 걸립니다. 이미
+설치된 도구는 건너뜁니다.
 
 ### 디스크 사용량 (macOS, 측정값)
 
