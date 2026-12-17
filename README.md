@@ -64,7 +64,7 @@ To hear about new versions, choose **Watch → Custom → Releases** on this rep
 | Certificates (1) | `tizen-certificate-manager` (local and Samsung online-CA profiles) |
 | DALi desktop (1) | `tizen-dali-desktop` (build DALi3 and run DALi C++ apps in a desktop window — verified on macOS, Ubuntu and Windows) |
 
-Details, trigger phrases and the 37 `tizen-sdk` CLI commands are in the plugin's
+Details, trigger phrases and the 38 `tizen-sdk` CLI commands are in the plugin's
 [README](tizen-sdk-skills/README.md) and [Skills Reference](tizen-sdk-skills/docs/SKILLS_REFERENCE.en.md).
 
 ## Featured plugin: tizen-action-skills

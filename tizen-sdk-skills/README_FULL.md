@@ -303,7 +303,7 @@ instead. To update it, download the new `.vsix` from
 [GitHub Releases](https://github.com/Samsung/tizen-agent-skills/releases) and install it
 over the old one with `code --install-extension`.
 
-## Commands (37)
+## Commands (38)
 
 Every command below is exposed as a skill named `tizen-<command>` in the AI hosts
 (for example `tizen-build-project`) and as `tizen-sdk <command>` in the standalone CLI.

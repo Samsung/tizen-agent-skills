@@ -290,7 +290,7 @@ VS Code 확장은 세션 시작 확인을 설치하지 않으므로 릴리스 Wa
 [GitHub Releases](https://github.com/Samsung/tizen-agent-skills/releases)에서
 새 `.vsix`를 받아 `code --install-extension`으로 기존 설치 위에 설치하세요.
 
-## 명령어 (37개)
+## 명령어 (38개)
 
 아래 각 명령어는 AI 호스트에서는 `tizen-<명령어>` 이름의 스킬(예: `tizen-build-project`)로,
 독립 실행형 CLI에서는 `tizen-sdk <명령어>`로 노출됩니다. 정확한 대응 관계는

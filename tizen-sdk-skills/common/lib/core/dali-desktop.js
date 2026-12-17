@@ -15,9 +15,8 @@
  *   debug   — build, run under lldb --batch to a breakpoint, crash or timeout,
  *             and report the stop, stack and variables
  *
- * Verified on macOS (Apple Silicon). The Ubuntu and Windows paths follow the
- * dalihub READMEs (dali-ci-env packages, windows-dependencies scripts) and are
- * not yet verified.
+ * Verified on macOS (Apple Silicon), Ubuntu (dali-ci-env packages) and Windows
+ * (windows-dependencies scripts).
  */
 
 const fs = require("fs");
@@ -962,12 +961,7 @@ async function setup({
       env.startTime,
     );
   }
-  const warnings =
-    host.platform === "darwin"
-      ? []
-      : [
-          `${host.platform} setup follows the dalihub READMEs and is not yet verified by this plugin.`,
-        ];
+  const warnings = [];
   const revs = revisions(paths);
   return env.success(
     {

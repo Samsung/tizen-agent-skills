@@ -62,7 +62,7 @@
 | 인증서 (1) | `tizen-certificate-manager` (로컬 및 삼성 온라인 CA 프로파일) |
 | DALi 데스크톱 (1) | `tizen-dali-desktop` (DALi3를 빌드하고 DALi C++ 앱을 데스크톱 창으로 실행 — macOS, Ubuntu, Windows 검증) |
 
-상세 설명, 트리거 문구, `tizen-sdk` CLI 명령 37개는 플러그인의
+상세 설명, 트리거 문구, `tizen-sdk` CLI 명령 38개는 플러그인의
 [README](tizen-sdk-skills/README.ko.md)와 [스킬 레퍼런스](tizen-sdk-skills/docs/SKILLS_REFERENCE.md)에
 있습니다.
 

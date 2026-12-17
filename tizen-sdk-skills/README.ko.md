@@ -82,12 +82,12 @@ flowchart LR
     G --> S["screenshot<br/>에뮬레이터 화면 캡처 (PNG)"]
 ```
 
-| 도메인 | 명령 (37개) |
+| 도메인 | 명령 (38개) |
 |--------|-------------|
 | SDK | `sdk-init`, `sdk-install`, `sdk-install-custom-repo`, `validate-repo-url`, `tv-sdk-install`, `tv-sdk-install-from-zip`, `update-package`, `sdk-repo-info`, `download-emulator-package`, `platform-install`, `platform-list`, `download-mobile-platform`, `install-rootstrap`, `dotnet-setup`, `dali-desktop` |
 | Check | `check-node`, `check-disk-space` |
 | Project | `create-project`, `project-delete`, `list-templates`, `import-wgt`, `build-project` |
-| Device | `create-emulator`, `launch-emulator`, `emulator-manager`, `device-manager`, `install-app`, `sdb-helper`, `screenshot`, `file-transfer`, `remote-device` |
+| Device | `create-emulator`, `launch-emulator`, `emulator-manager`, `device-manager`, `install-app`, `sdb-helper`, `ecp`, `screenshot`, `file-transfer`, `remote-device` |
 | Debug | `gdb-debug`, `dotnet-debug`, `webapp-debug`, `dlog-analyzer` |
 | Test | `playwright-test` |
 | Certificate | `certificate-manager` |
