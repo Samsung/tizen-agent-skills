@@ -231,31 +231,46 @@ test("CodeLLDB: macOS gets a pinned VSIX with its SHA-256, Linux the marketplace
 });
 
 test("debug timeout stops lldb and every process below it", async () => {
-  if (process.platform === "win32") return;
-  // A stand-in for lldb whose child plays the app: both must be gone after the timeout.
-  const bin = tmpDir();
+  // A Node stand-in for lldb whose child plays the app: both must be gone after
+  // the timeout (taskkill /T on Windows, the process tree elsewhere).
+  const dir = tmpDir();
+  const script = path.join(dir, "fake-lldb.js");
   fs.writeFileSync(
-    path.join(bin, "lldb"),
-    '#!/bin/sh\nsleep 30 &\necho "child=$!"\nwait\n',
-    { mode: 0o755 },
+    script,
+    'const c = require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" });\n' +
+      'console.log("child=" + c.pid);\nsetTimeout(() => {}, 30000);\n',
   );
   const log = path.join(tmpDir(), "debug.log");
-  const savedPath = process.env.PATH;
-  process.env.PATH = bin + path.delimiter + savedPath;
-  let res;
-  try {
-    res = await dali.runLldb([], {
-      cwd: bin,
-      log,
-      prefix: [],
-      timeoutMs: 1000,
-    });
-  } finally {
-    process.env.PATH = savedPath;
-  }
+  const res = await dali.runLldb([script], {
+    cwd: dir,
+    log,
+    prefix: [],
+    timeoutMs: 1000,
+    lldb: process.execPath,
+  });
   assert.strictEqual(res.timedOut, true);
   const pid = Number(fs.readFileSync(log, "utf8").match(/child=(\d+)/)[1]);
   assert.ok(await stopped(pid), `process ${pid} is still running`);
+});
+
+test("debug finds lldb in the LLVM folder on Windows when it is not on PATH", () => {
+  const win = { platform: "win32", arch: "x64" };
+  const programFiles = tmpDir();
+  const exe = path.join(programFiles, "LLVM", "bin", "lldb.exe");
+  const savedPath = process.env.PATH;
+  process.env.PATH = "";
+  try {
+    assert.strictEqual(dali.findLldb(win, programFiles), null);
+    fs.mkdirSync(path.dirname(exe), { recursive: true });
+    fs.writeFileSync(exe, "");
+    assert.strictEqual(dali.findLldb(win, programFiles), exe);
+    assert.strictEqual(
+      dali.findLldb({ platform: "darwin", arch: "arm64" }),
+      "lldb",
+    );
+  } finally {
+    process.env.PATH = savedPath;
+  }
 });
 
 test("setup clones the pinned commits by default and the branch tips with --latest", () => {

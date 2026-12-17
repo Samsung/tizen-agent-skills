@@ -13,7 +13,7 @@ contribution; roles, approval rules and decision-making are in
   `tizen-cli/` and `tests/`. Running cli-lane test cases additionally needs
   tizen-cli with the built plugin installed.
 - To use the plugin rather than develop it, follow
-  [Quick Start](README.md#quick-start).
+  [Quick Start](README_FULL.md#quick-start).
 
 ## 2. Where changes go (Harness Separation)
 
@@ -32,7 +32,7 @@ contribution; roles, approval rules and decision-making are in
   copies into them.
 - Adding a harness = one `common/setup/hosts/<name>.{sh,ps1}`, one
   `HOST_DOT_DIRS` entry, and the rewrite script. See
-  [Harness Separation Principle](README.md#harness-separation-principle).
+  [Harness Separation Principle](README_FULL.md#harness-separation-principle).
 
 ## 3. Branch flow
 
@@ -83,7 +83,7 @@ Refs #NNN
 
 ## 6. Local checks
 
-Run the command block in [README → Development](README.md#development) before
+Run the command block in [README → Development](README_FULL.md#development) before
 every PR. In addition, for the test suite:
 
 ```bash
@@ -176,7 +176,7 @@ separate; see the repository-root `CONTRIBUTING.md`.
    builds `tizen-sdk-vX.Y.Z.zip`, `tizen-ai-extension-vX.Y.Z.vsix` and the
    source archives `tizen-sdk-skills-source-vX.Y.Z.zip` and
    `tizen-action-skills-source-v<version>.zip`, and attaches them to the GitHub
-   Release — see [Releases](README.md#releases).
+   Release — see [Releases](README_FULL.md#releases).
 4. Announce the release in an Issue titled `Release tizen-sdk-skills vX.Y.Z`
    linking the bump PR.
 

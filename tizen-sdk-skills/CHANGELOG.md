@@ -27,8 +27,7 @@ below use those release tags.
   commit, date and subject of each cloned repository in `result.revisions`. `run` starts the app detached and succeeds only
   when DALi has started and the app is still alive two seconds later. On Apple Silicon every
   build tool runs with `arch -arm64`, also when Node runs under Rosetta. Verified on macOS
-  (Apple Silicon); the Ubuntu and Windows paths follow the dalihub READMEs and are not yet
-  verified. On Ubuntu, missing apt packages come back as `needs_action` with the
+  (Apple Silicon), Ubuntu and Windows. On Ubuntu, missing apt packages come back as `needs_action` with the
   `sudo apt-get install` line for the user; the runner never runs `sudo`. On Windows `setup`
   installs the missing build tools with `winget` — Visual Studio 2022 Build Tools with the C++
   workload, CMake, Ninja and Git — then runs the `dalihub/windows-dependencies` scripts. Only Visual Studio 2022 counts, as
@@ -64,11 +63,24 @@ below use those release tags.
   `stop_reason`, the stack (`frames`), local `variables` and the `--print` expressions, then
   stops the app. lldb gets the same report commands for a breakpoint (`-o`) and a crash (`-k`)
   with stdin closed, so it never waits at its prompt; on timeout the whole lldb process tree is
-  stopped, as the app runs in its own process group under debugserver.
+  stopped, as the app runs in its own process group under debugserver. On Windows it uses lldb from
+  LLVM, found on `PATH` or in `%ProgramFiles%\LLVM\bin`, which the installer leaves off `PATH`
+  (when lldb is missing the error gives `winget install --id LLVM.LLVM --exact`); the app
+  inherits the DALi and vcpkg DLL folders on `Path` from lldb, and on timeout `taskkill /T`
+  stops the lldb process tree.
 - **DALi desktop development guide** (`docs/dali-desktop/dali-desktop-guide.en.md`, Korean
   mirror): what is installed, disk use and measured times, the benefits,
   creating and running an app, and debugging scenes in VS Code and from a prompt or the CLI. The
   VS Code Command Palette guide gains a DALi desktop section.
+
+### Changed
+
+- **`README.md` is now the one-page summary.** The former quick guide (`quick-guide.md`,
+  `quick-guide.ko.md`) became `README.md` / `README.ko.md`, and the full README moved to
+  `README_FULL.md` / `README_FULL.ko.md`. Links to sections of the full README, such as
+  `README.md#quick-start` or `#development`, now point at `README_FULL.md`; `quick-guide.md`
+  no longer exists. `docs/DEVELOPMENT_ENVIRONMENTS.md` compares the six app development
+  environments (DotNET, Web, Native, TV, GBS, DALi desktop).
 
 ## [1.13.0] — 2026-12-14
 

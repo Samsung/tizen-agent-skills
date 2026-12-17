@@ -16,8 +16,8 @@ metadata:
 
 ## When to use
 Building DALi3 on the developer's own machine and creating, running or debugging a DALi C++ app
-in a desktop window. Verified on macOS (Apple Silicon); Ubuntu and Windows are not yet verified —
-say so when reporting a result on those hosts. A desktop binary does not run on Tizen.
+in a desktop window. Verified on macOS (Apple Silicon), Ubuntu and Windows (the VS Code files are for macOS and Ubuntu).
+A desktop binary does not run on Tizen.
 
 ## Command
 

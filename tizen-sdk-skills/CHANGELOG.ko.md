@@ -24,8 +24,8 @@
   커밋으로 클론하고(`dali-ui`는 기본 브랜치인 `devel`), `setup --latest`는 각 브랜치의 최신 커밋을 받습니다. `check`와 `setup`은 클론한 저장소마다 URL,
   브랜치나 태그, 커밋, 날짜, 제목을 `result.revisions`에 돌려줍니다. `run`은 앱을 분리 실행하고, DALi가
   시작된 뒤 2초 후에도 앱이 살아 있을 때만 성공으로 처리합니다. Apple Silicon에서는 Node가
-  Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. macOS(Apple Silicon)에서
-  검증했고, Ubuntu와 Windows 경로는 dalihub README를 따르며 아직 검증하지 않았습니다.
+  Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. macOS(Apple Silicon),
+  Ubuntu, Windows에서 검증했습니다.
   Ubuntu에서 apt 패키지가 없으면 사용자가 실행할 `sudo apt-get install` 명령을 담은
   `needs_action`을 반환하며, runner가 `sudo`를 실행하지는 않습니다. Windows에서는 `setup`이 없는
   빌드 도구(C++ 워크로드를 포함한 Visual Studio 2022 Build Tools, CMake, Ninja, Git)를 `winget`으로
@@ -59,11 +59,23 @@
   지역 변수(`variables`), `--print` 식의 값을 반환한 뒤 앱을 종료합니다. 중단점(`-o`)과
   크래시(`-k`)에 같은 보고 명령을 주고 stdin을 닫아 lldb가 프롬프트에서 기다리지 않으며, 시간
   초과 시에는 앱이 debugserver 아래 별도 프로세스 그룹에서 돌기 때문에 lldb 프로세스 트리 전체를
-  종료합니다.
+  종료합니다. Windows에서는 LLVM의 lldb를 `PATH`나 `%ProgramFiles%\LLVM\bin`(설치 프로그램이
+  `PATH`에 추가하지 않는 위치)에서 찾아 씁니다(없으면 오류가
+  `winget install --id LLVM.LLVM --exact`를 알려 줍니다). 앱은 DALi와 vcpkg DLL 폴더가 들어간
+  `Path`를 lldb에서 물려받고, 시간 초과 시 `taskkill /T`로 lldb 프로세스 트리를 종료합니다.
 - **DALi 데스크톱 개발 가이드** (`docs/dali-desktop/dali-desktop-guide.md`, 영문판 포함): 설치되는
   것, 디스크 사용량과 소요 시간, 장점, 앱 생성·실행, VS Code와
   프롬프트·CLI 디버깅 장면을 담았습니다. VS Code 커맨드 팔레트 가이드에 DALi 데스크톱 절을
   추가했습니다.
+
+### 변경
+
+- **`README.md`가 한 장 요약이 되었습니다.** 기존 빠른 가이드(`quick-guide.md`,
+  `quick-guide.ko.md`)가 `README.md` / `README.ko.md`가 되고, 전체 README는
+  `README_FULL.md` / `README_FULL.ko.md`로 옮겼습니다. `README.md#quick-start`, `#development`처럼
+  전체 README의 절을 가리키던 링크는 이제 `README_FULL.md`를 가리키며, `quick-guide.md`는 더 이상
+  없습니다. `docs/DEVELOPMENT_ENVIRONMENTS.md`에서 앱 개발 환경 6개(DotNET, Web, Native, TV, GBS,
+  DALi 데스크톱)를 비교합니다.
 
 ## [1.13.0] — 2026-12-14
 

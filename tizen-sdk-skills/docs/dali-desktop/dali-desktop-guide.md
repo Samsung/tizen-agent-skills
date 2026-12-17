@@ -13,8 +13,8 @@ DALi C++ 앱을 **데스크톱 창에서 바로 만들고, 실행하고, 디버�
 |---|---|
 | macOS (Apple Silicon) | 검증됨 |
 | macOS (Intel) | 같은 경로(`x64-osx`)를 쓰지만 검증하지 않음 |
-| Ubuntu | dalihub README를 따르며 아직 검증하지 않음 |
-| Windows | dalihub README를 따르며 아직 검증하지 않음, 디버깅 미지원 |
+| Ubuntu | **검증됨** |
+| Windows | **검증됨** (디버깅은 `debug`의 lldb, VS Code 설정 파일은 미지원) |
 
 ## 1. 왜 데스크톱에서 개발하나
 
@@ -51,7 +51,7 @@ C# NUI 앱은 다루지 않습니다.
 |---|---|
 | Homebrew 패키지 | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — 이미 있는 것은 건너뜀. `dali-adaptor`의 macOS 빌드가 EFL(ecore)을 씁니다. |
 | vcpkg | `~/dali-workspace/vcpkg`에 클론·부트스트랩. Apple Silicon은 `arm64-osx`, Intel은 `x64-osx` |
-| vcpkg 패키지 (19개) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
+| vcpkg 패키지 (21개) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
 | DALi 소스 | `dali-core`, `dali-adaptor`, `dali-ui`를 dalihub에서 받음. 기본은 runner에 고정된, 함께 빌드되는 것을 확인한 커밋만 받고(`--depth 1`), `--latest`를 주면 각 브랜치의 최신 커밋을 받음 |
 | DALi 빌드 결과 | CMake + Ninja, `CMAKE_BUILD_TYPE=Debug`로 빌드해 `~/dali-workspace/dali-env`에 설치 |
 | `setenv` | 터미널에서 직접 빌드할 때 쓰는 환경 변수 파일 (`source ~/dali-workspace/setenv`) |
@@ -265,6 +265,8 @@ Windows에서도 앱을 `/vmg`로 컴파일하므로 멤버 함수 콜백을 다
 
 `debug`는 앱을 Debug로 빌드하고 lldb 배치 모드로 실행합니다. 중단점이나 크래시에서 멈추면 멈춘
 이유, 스택, 지역 변수, `--print` 식의 값을 모아 JSON으로 돌려주고 앱을 종료합니다.
+Windows에서는 LLVM의 lldb가 필요합니다(`winget install --id LLVM.LLVM --exact`). 설치 프로그램은
+`PATH`에 추가하지 않으므로, runner는 `PATH`와 `%ProgramFiles%\LLVM\bin`에서 lldb를 찾습니다.
 
 ```bash
 tizen-sdk dali-desktop --action debug --project <앱 폴더> \

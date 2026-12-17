@@ -11,7 +11,7 @@
 - 사전 요구사항: Node.js 22 이상, 저장소 루트에서는 `pnpm`, `tizen-cli/`와
   `tests/`에서는 `npm`. cli 레인 테스트 케이스를 실행하려면 빌드된 플러그인이
   설치된 tizen-cli가 추가로 필요합니다.
-- 개발이 아니라 사용이 목적이라면 [빠른 시작](README.ko.md#빠른-시작)을
+- 개발이 아니라 사용이 목적이라면 [빠른 시작](README_FULL.ko.md#빠른-시작)을
   따르세요.
 
 ## 2. 변경은 어디에 (하네스 분리)
@@ -30,7 +30,7 @@
   않습니다.
 - 하네스 추가 = `common/setup/hosts/<name>.{sh,ps1}` 하나, `HOST_DOT_DIRS` 항목
   하나, 그리고 rewrite 스크립트 실행.
-  [하네스 분리 원칙](README.ko.md#하네스-분리-원칙)을 참고하세요.
+  [하네스 분리 원칙](README_FULL.ko.md#하네스-분리-원칙)을 참고하세요.
 
 ## 3. 브랜치 흐름
 
@@ -76,7 +76,7 @@ Refs #NNN
 
 ## 6. 로컬 검사
 
-PR을 열기 전에 항상 [README → 개발](README.ko.md#개발)의 명령 블록을 실행합니다.
+PR을 열기 전에 항상 [README → 개발](README_FULL.ko.md#개발)의 명령 블록을 실행합니다.
 테스트 스위트에 대해서는 추가로:
 
 ```bash
@@ -148,7 +148,7 @@ TC 추가: [tests/README.md → Adding a New TC](tests/README.md#adding-a-new-tc
    `release.yml`이 `tizen-sdk-vX.Y.Z.zip`, `tizen-ai-extension-vX.Y.Z.vsix`와
    소스 아카이브 `tizen-sdk-skills-source-vX.Y.Z.zip`,
    `tizen-action-skills-source-v<version>.zip`을 빌드해 GitHub Release에
-   첨부합니다 — [릴리즈](README.ko.md#릴리즈)를
+   첨부합니다 — [릴리즈](README_FULL.ko.md#릴리즈)를
    참고하세요.
 4. 버전 범프 PR을 링크한 `Release tizen-sdk-skills vX.Y.Z` 제목의 Issue로
    릴리즈를 공지합니다.

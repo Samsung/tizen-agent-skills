@@ -15,9 +15,8 @@
  *   debug   — build, run under lldb --batch to a breakpoint, crash or timeout,
  *             and report the stop, stack and variables
  *
- * Verified on macOS (Apple Silicon). The Ubuntu and Windows paths follow the
- * dalihub READMEs (dali-ci-env packages, windows-dependencies scripts) and are
- * not yet verified.
+ * Verified on macOS (Apple Silicon), Ubuntu (dali-ci-env packages) and Windows
+ * (windows-dependencies scripts).
  */
 
 const fs = require("fs");
@@ -962,12 +961,7 @@ async function setup({
       env.startTime,
     );
   }
-  const warnings =
-    host.platform === "darwin"
-      ? []
-      : [
-          `${host.platform} setup follows the dalihub READMEs and is not yet verified by this plugin.`,
-        ];
+  const warnings = [];
   const revs = revisions(paths);
   return env.success(
     {
@@ -1745,18 +1739,37 @@ function descendants(root) {
   return out;
 }
 
-function runLldb(args, { cwd, log, prefix, timeoutMs }) {
+/**
+ * The lldb to run: "lldb" when it is on PATH (always on macOS, where Xcode
+ * provides it), else on Windows the LLVM installer's default folder, which
+ * the installer leaves off PATH unless asked. null when there is none.
+ */
+function findLldb(host, programFiles = process.env.ProgramFiles) {
+  if (host.platform === "darwin" || which("lldb")) return "lldb";
+  if (host.platform === "win32" && programFiles) {
+    const exe = path.join(programFiles, "LLVM", "bin", "lldb.exe");
+    if (fs.existsSync(exe)) return exe;
+  }
+  return null;
+}
+
+function runLldb(args, { cwd, log, prefix, timeoutMs, env, lldb = "lldb" }) {
   return new Promise((resolve) => {
     const fd = fs.openSync(log, "w");
-    const [cmd, ...pre] = [...prefix, "lldb"];
+    const [cmd, ...pre] = [...prefix, lldb];
     const child = spawn(cmd, [...pre, ...args], {
       cwd,
+      env,
       stdio: ["ignore", fd, fd],
     });
     fs.closeSync(fd);
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
+      if (process.platform === "win32") {
+        spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"]);
+        return;
+      }
       // The app runs under debugserver in its own process group, so stop
       // lldb's whole process tree, the app first.
       for (const pid of [...descendants(child.pid).reverse(), child.pid]) {
@@ -1793,9 +1806,6 @@ async function debug({
   const projectDir = path.resolve(project || process.cwd());
   const invalid = (message) =>
     formatError(COMMAND, "invalid_parameters", message, null, env.startTime);
-  if (host.platform === "win32") {
-    return invalid("debug is not supported on Windows yet.");
-  }
   const { breaks, error: breakError } = parseBreaks(breakAt);
   if (breakError) return invalid(breakError);
   const { prints, error: printError } = parsePrints(print);
@@ -1811,11 +1821,14 @@ async function debug({
   if (!/^[1-9][0-9]{0,2}$/.test(String(timeout))) {
     return invalid("--timeout must be 1-999 seconds.");
   }
-  if (host.platform !== "darwin" && !which("lldb")) {
+  const lldb = findLldb(host);
+  if (!lldb) {
     return formatError(
       COMMAND,
       "install_required",
-      "lldb is not on PATH. Install it (Ubuntu: sudo apt-get install -y lldb), then retry.",
+      host.platform === "win32"
+        ? "lldb is not on PATH or in %ProgramFiles%\\LLVM\\bin. Install LLVM (winget install --id LLVM.LLVM --exact), then retry."
+        : "lldb is not on PATH. Install it (Ubuntu: sudo apt-get install -y lldb), then retry.",
       null,
       env.startTime,
     );
@@ -1824,12 +1837,17 @@ async function debug({
   if (built.failure) return built.failure;
 
   const log = path.join(projectDir, "build", "debug.log");
+  // On Windows the app inherits Path (DALi and vcpkg DLLs) and the DALi
+  // variables from lldb, so lldb gets only the window size.
+  const win = host.platform === "win32";
   const runEnv = {
-    ...daliOnlyEnv(paths, host),
+    ...(win ? {} : daliOnlyEnv(paths, host)),
     DALI_WINDOW_WIDTH: String(width || 480),
     DALI_WINDOW_HEIGHT: String(height || 800),
   };
   const res = await runLldb(lldbArgs(built.binary, runEnv, breaks, prints), {
+    env: win ? daliEnvVars(paths, host) : undefined,
+    lldb,
     cwd: projectDir,
     log,
     prefix: nativePrefix(host),
@@ -1909,6 +1927,7 @@ module.exports = {
   portableEnv,
   codelldbInfo,
   runLldb,
+  findLldb,
   cmakeListsTemplate,
   appConfigureArgs,
   appBuildArgs,

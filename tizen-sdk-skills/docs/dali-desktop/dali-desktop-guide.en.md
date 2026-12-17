@@ -13,8 +13,8 @@ new app to a debugging session.
 |---|---|
 | macOS (Apple Silicon) | Verified |
 | macOS (Intel) | Same path (`x64-osx`), not verified |
-| Ubuntu | Follows the dalihub READMEs, not yet verified |
-| Windows | Follows the dalihub READMEs, not yet verified; no debugging support |
+| Ubuntu | **Verified** |
+| Windows | **Verified** (debugging with lldb through `debug`; no VS Code files) |
 
 ## 1. Why develop on the desktop
 
@@ -51,7 +51,7 @@ Homebrew packages on macOS go outside it.
 |---|---|
 | Homebrew packages | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — the ones already installed are skipped. The macOS build of `dali-adaptor` uses EFL (ecore). |
 | vcpkg | Cloned and bootstrapped in `~/dali-workspace/vcpkg`; triplet `arm64-osx` on Apple Silicon, `x64-osx` on Intel |
-| vcpkg packages (19) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
+| vcpkg packages (21) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
 | DALi sources | `dali-core`, `dali-adaptor`, `dali-ui` from dalihub. By default only the commits pinned in the runner, verified to build together (`--depth 1`); `--latest` takes each branch tip |
 | DALi build | CMake + Ninja with `CMAKE_BUILD_TYPE=Debug`, installed into `~/dali-workspace/dali-env` |
 | `setenv` | Environment file for building by hand in a terminal (`source ~/dali-workspace/setenv`) |
@@ -265,7 +265,8 @@ already exist are left unchanged. From the CLI: `tizen-sdk dali-desktop --action
 
 `debug` builds the app in Debug and runs it under lldb in batch mode. At a breakpoint or a crash it
 collects the stop reason, the stack, the local variables and the `--print` values, returns them as
-JSON and stops the app.
+JSON and stops the app. On Windows it needs lldb from LLVM (`winget install --id LLVM.LLVM --exact`);
+the runner finds it on `PATH` or in `%ProgramFiles%\LLVM\bin`, which the installer leaves off `PATH`.
 
 ```bash
 tizen-sdk dali-desktop --action debug --project <app dir> \

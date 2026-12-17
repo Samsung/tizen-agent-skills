@@ -20,7 +20,7 @@ When a rule is ambiguous, use evidence in this order:
    [`tizen-sdk-skills/CONTRIBUTING.md`](../../../tizen-sdk-skills/CONTRIBUTING.md)
 2. [`tizen-sdk-skills/GOVERNANCE.md`](../../../tizen-sdk-skills/GOVERNANCE.md)
    section 2.2 (code review) and the README's
-   [Harness Separation Principle](../../../tizen-sdk-skills/README.md#harness-separation-principle)
+   [Harness Separation Principle](../../../tizen-sdk-skills/README_FULL.md#harness-separation-principle)
 3. Neighbouring code and documents in the area the pull request touches
 
 ## Workflow
