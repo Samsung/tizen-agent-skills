@@ -57,8 +57,10 @@ below use those release tags.
   Silicon (only the arm64 build can debug the arm64 app, and the marketplace gives the x64
   build when VS Code runs under Rosetta), then starts debugging. The pinned CodeLLDB VSIX is
   checked against its SHA-256 before it is installed. On Windows the launch runs
-  `build\Debug\<app>.exe` with the DALi DLL folders added to `Path`, and the build task runs in
-  `cmd.exe` and fails, like `build`, when the generated `.vcxproj` has no `/vmg`. `create` and
+  `build\Debug\<app>.exe` with the DALi DLL folders added to `Path`. The build task runs in
+  Windows PowerShell and first adds the registry `Path`, as `build` does, so it finds the CMake
+  that `setup` installed after VS Code started; like `build`, it fails when the generated
+  `.vcxproj` has no `/vmg`. `create` and
   `vscode` warn when `build/` was configured with another CMake generator or platform, which the
   task cannot clear the way `build` does.
 - **DALi debugging from a prompt or the CLI (`dali-desktop debug`).** Runs the Debug-built app

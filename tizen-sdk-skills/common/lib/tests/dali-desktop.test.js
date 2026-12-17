@@ -199,46 +199,70 @@ test("VS Code files: Windows runs build/Debug/<app>.exe with the DLL folders on 
   assert.strictEqual(dirs.at(-1), "${env:Path}");
   assert.ok(!("LD_LIBRARY_PATH" in launch.env));
   const task = files["tasks.json"].tasks[0];
-  const steps = task.command.split(" && ");
   assert.strictEqual(
-    steps[0],
-    'cmake -S . -B build -G "Visual Studio 17 2022" -A x64',
+    task.command,
+    dali.windowsBuildTask(
+      "HelloDali",
+      'cmake -S . -B build -G "Visual Studio 17 2022" -A x64',
+      "cmake --build build --config Debug",
+    ),
   );
-  // The /vmg check of build/run/debug also gates F5, between configure and
-  // build.
-  assert.strictEqual(steps[1], dali.windowsVmgCheck("HelloDali"));
-  assert.strictEqual(steps[2], "cmake --build build --config Debug");
-  assert.strictEqual(task.options.shell.executable, "cmd.exe");
+  assert.strictEqual(task.options.shell.executable, "powershell.exe");
+  assert.deepStrictEqual(task.options.shell.args, ["-NoProfile", "-Command"]);
   assert.ok(!("Path" in task.options.env));
   assert.deepStrictEqual(task.problemMatcher, ["$msCompile"]);
 });
 
-test("VS Code files: the Windows build task fails without /vmg in the vcxproj", () => {
-  const check = dali.windowsVmgCheck("HelloDali");
-  // Case-sensitive literal search of every generated HelloDali.vcxproj.
+test("VS Code files: the Windows build task reads the registry Path and checks /vmg", () => {
+  const steps = dali
+    .windowsBuildTask("HelloDali", "CONFIGURE", "BUILD")
+    .split("; ");
+  // A VS Code started before setup installed CMake (per user, through
+  // winget) finds it, as the runner does with refreshWindowsPath.
+  assert.strictEqual(
+    steps[0],
+    "$env:Path = $env:Path + ';' + [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')",
+  );
+  // PowerShell 5 has no "&&": every native step checks its exit code.
+  assert.strictEqual(steps[1], "CONFIGURE");
+  assert.strictEqual(steps[2], "if ($LASTEXITCODE) { exit $LASTEXITCODE }");
+  const check = steps.slice(3, -2).join("; ");
   assert.match(
     check,
-    /^\(findstr \/s \/m \/l \/c:"\/vmg" \/c:"-vmg" build\\HelloDali\.vcxproj >nul \|\| \(echo /,
+    /^if \(-not \(Get-ChildItem build -Recurse -Filter 'HelloDali\.vcxproj' \| Select-String -CaseSensitive -Quiet -Pattern '/,
   );
-  assert.ok(!/ \/i /.test(check), "MSVC options are case-sensitive");
-  assert.ok(check.endsWith(" 1>&2 & exit 1))"));
-  // The message is the one build/run/debug give, with its parentheses
-  // escaped so they do not close cmd's group.
-  const msg = check.slice(
-    check.indexOf("(echo ") + 6,
-    check.lastIndexOf(" 1>&2"),
+  assert.ok(check.endsWith("); exit 1 }"));
+  // The message is the one build/run/debug give.
+  assert.ok(
+    check.includes(
+      "[Console]::Error.WriteLine('HelloDali is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(HelloDali PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.')",
+    ),
   );
-  assert.ok(!/(^|[^^])[()]/.test(msg), "every parenthesis is escaped");
-  assert.match(
-    msg.replace(/\^([()])/g, "$1"),
-    /target_compile_options\(HelloDali PRIVATE \/vmg \/utf-8\)/,
+  assert.deepStrictEqual(steps.slice(-2), ["BUILD", "exit $LASTEXITCODE"]);
+  // The pattern is the one windowsAppProblem uses, so both accept the same
+  // options.
+  const pattern = check.match(/-Pattern '([^']*)'/)[1];
+  const re = new RegExp(pattern);
+  for (const ok of [
+    "/vmg",
+    "%(AdditionalOptions) /utf-8 /vmg",
+    "<A>-vmg</A>",
+  ]) {
+    assert.ok(re.test(ok), ok);
+  }
+  for (const bad of ["/VMG", "/vmgx", "/utf-8"]) {
+    assert.ok(!re.test(bad), bad);
+  }
+  // Single quotes in the target name cannot end the PowerShell string.
+  assert.ok(
+    dali.windowsBuildTask("it's", "C", "B").includes("'it''s.vcxproj'"),
   );
   const mac = dali.vscodeFileContents(
     "HelloDali",
     dali.workspacePaths("/ws"),
     ARM_MAC,
   );
-  assert.ok(!mac["tasks.json"].tasks[0].command.includes("findstr"));
+  assert.ok(!mac["tasks.json"].tasks[0].command.includes("Select-String"));
 });
 
 test("VS Code files: paths under home become ${userHome}", () => {

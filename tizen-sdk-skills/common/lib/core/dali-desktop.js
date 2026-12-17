@@ -1192,27 +1192,47 @@ function windowsAppProblem(bld, target) {
   );
   if (!group) return undefined;
   const compile = group[1].match(/<ClCompile>([\s\S]*?)<\/ClCompile>/);
-  return compile && /(^|[\s;>])[/-]vmg(?=[\s;<]|$)/m.test(compile[1])
+  return compile && new RegExp(VMG_OPTION, "m").test(compile[1])
     ? undefined
     : noVmgMessage(target);
 }
+
+/** /vmg or -vmg as one MSVC option among others (case-sensitive like MSVC). */
+const VMG_OPTION = String.raw`(^|[\s;>])[/-]vmg(?=[\s;<]|$)`;
 
 function noVmgMessage(target) {
   return `${target} is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(${target} PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.`;
 }
 
+/** A PowerShell single-quoted string literal. */
+function psQuote(text) {
+  return `'${text.replace(/'/g, "''")}'`;
+}
+
 /**
- * The cmd.exe step of the VS Code build task that stands in for
- * windowsAppProblem, which the task cannot call: it fails the build when no
- * generated <target>.vcxproj passes /vmg, so F5 does not start an app that
- * crashes in its first member function callback. findstr is case-sensitive
- * like MSVC; ^ keeps the parentheses of the message out of cmd's grouping.
- * Unlike windowsAppProblem, which reads only the Debug|x64 group, it searches
- * the whole file, so /vmg set for another configuration only also passes.
+ * The Windows VS Code build task, a PowerShell command line:
+ * - Path gets the registry Path appended first, as refreshWindowsPath does
+ *   for the runner: winget installs CMake per user and only updates the
+ *   registry, so a VS Code started before setup would not find cmake.
+ * - Windows PowerShell 5 has no "&&": each native step checks $LASTEXITCODE.
+ * - Between configure and build it stands in for windowsAppProblem, which
+ *   the task cannot call: it fails when no generated <target>.vcxproj passes
+ *   /vmg, so F5 does not start an app that crashes in its first member
+ *   function callback. Unlike windowsAppProblem, which reads only the
+ *   Debug|x64 group, it searches the whole file, so /vmg set for another
+ *   configuration only also passes.
  */
-function windowsVmgCheck(target) {
-  const msg = noVmgMessage(target).replace(/[()]/g, "^$&");
-  return `(findstr /s /m /l /c:"/vmg" /c:"-vmg" build\\${target}.vcxproj >nul || (echo ${msg} 1>&2 & exit 1))`;
+function windowsBuildTask(target, configure, build) {
+  const registryPath = ["Machine", "User"]
+    .map((scope) => `[Environment]::GetEnvironmentVariable('Path','${scope}')`)
+    .join(" + ';' + ");
+  const vmgFound = `Get-ChildItem build -Recurse -Filter ${psQuote(`${target}.vcxproj`)} | Select-String -CaseSensitive -Quiet -Pattern ${psQuote(VMG_OPTION)}`;
+  return [
+    `$env:Path = $env:Path + ';' + ${registryPath}`,
+    `${configure}; if ($LASTEXITCODE) { exit $LASTEXITCODE }`,
+    `if (-not (${vmgFound})) { [Console]::Error.WriteLine(${psQuote(noVmgMessage(target))}); exit 1 }`,
+    `${build}; exit $LASTEXITCODE`,
+  ].join("; ");
 }
 
 /**
@@ -1375,6 +1395,14 @@ function vscodeFileContents(target, paths, host) {
   const quote = (a) => (a.includes(" ") ? `"${a}"` : a);
   const cmake = (args) =>
     [prefix, "cmake", ...args.map(quote)].filter(Boolean).join(" ");
+  const configure = cmake([
+    "-S",
+    ".",
+    "-B",
+    "build",
+    ...appConfigureArgs(host),
+  ]);
+  const build = cmake(appBuildArgs("build", host));
   const daliEnv = portableEnv(daliOnlyEnv(paths, host));
   // The app finds its DLLs on Path; VS Code expands ${env:Path} to the rest.
   const runEnv = win
@@ -1413,17 +1441,19 @@ function vscodeFileContents(target, paths, host) {
         {
           label: BUILD_TASK,
           type: "shell",
-          command: [
-            cmake(["-S", ".", "-B", "build", ...appConfigureArgs(host)]),
-            ...(win ? [windowsVmgCheck(target)] : []),
-            cmake(appBuildArgs("build", host)),
-          ].join(" && "),
+          command: win
+            ? windowsBuildTask(target, configure, build)
+            : `${configure} && ${build}`,
           options: {
             cwd: "${workspaceFolder}",
             env: daliEnv,
-            // PowerShell 5 has no "&&".
             ...(win
-              ? { shell: { executable: "cmd.exe", args: ["/d", "/c"] } }
+              ? {
+                  shell: {
+                    executable: "powershell.exe",
+                    args: ["-NoProfile", "-Command"],
+                  },
+                }
               : {}),
           },
           group: { kind: "build", isDefault: true },
@@ -1973,7 +2003,7 @@ module.exports = {
   appBuildArgs,
   binaryPath,
   windowsAppProblem,
-  windowsVmgCheck,
+  windowsBuildTask,
   staleCache,
   DALI_PINS,
   cloneRepos,

@@ -142,7 +142,8 @@ with the CodeLLDB extension: open the app folder, then F5 ("DALi: Debug") or the
 Code runs under Rosetta. A `dali-env` built before debug builds keeps no debug info until
 `setup --skip-deps` is run again. On Windows the launch runs `build\Debug\<app>.exe`
 with the DALi DLL folders on `Path`, CodeLLDB comes from the marketplace, and the
-"DALi: Build" task runs in `cmd.exe`; like `build`, it fails when the app is not compiled with `/vmg`.
+"DALi: Build" task runs in Windows PowerShell; like `build`, it adds the registry `Path` first (so a
+VS Code started before `setup` installed CMake still finds it) and fails when the app is not compiled with `/vmg`.
 
 **IMPORTANT:** On a failure envelope, return it and STOP. The full log path is in
 `errors[0].message`; do not delete the workspace or re-clone repositories.
