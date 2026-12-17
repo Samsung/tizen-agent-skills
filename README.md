@@ -25,7 +25,7 @@ Tizen platform will be added over time.
 <!-- plugins:start -->
 | Plugin | What it does | Hosts | Version | Install & docs |
 |---|---|---|---|---|
-| [`tizen-sdk-skills/`](tizen-sdk-skills/) | Automates the Tizen SDK end to end: SDK install, project creation, build, emulator and device management, app install, remote debugging (GDB / netcoredbg / CDP), certificates, dlog analysis, Playwright testing. 35 skills, 29 agents, a standalone `tizen-sdk` CLI and the Tizen AI Extension for VS Code. | Claude Code, Cline, Codex CLI, Gemini CLI, VS Code, standalone CLI | 1.13.0 | [Quick Start](tizen-sdk-skills/README.md#quick-start) · [README](tizen-sdk-skills/README.md) · [한국어](tizen-sdk-skills/README.ko.md) · [Skills reference](tizen-sdk-skills/docs/SKILLS_REFERENCE.en.md) |
+| [`tizen-sdk-skills/`](tizen-sdk-skills/) | Automates the Tizen SDK end to end: SDK install, project creation, build, emulator and device management, app install, remote debugging (GDB / netcoredbg / CDP), certificates, dlog analysis, Playwright testing. 35 skills, 29 agents, a standalone `tizen-sdk` CLI and the Tizen AI Extension for VS Code. | Claude Code, Cline, Codex CLI, Gemini CLI, VS Code, standalone CLI | 1.13.0 | [Quick Start](tizen-sdk-skills/README_FULL.md#quick-start) · [README](tizen-sdk-skills/README.md) · [한국어](tizen-sdk-skills/README.ko.md) · [Skills reference](tizen-sdk-skills/docs/SKILLS_REFERENCE.en.md) |
 | [`tizen-action-skills/`](tizen-action-skills/) | Builds Tizen Action Framework providers: picks a default Action category or authors custom `.action`/`.entity` schemas, generates `actionc`/TIDL stubs for C#, C++, JavaScript or Flutter-Tizen/Dart, registers provider metadata and verifies with `action-tool`. 1 skill. | Claude Code | 1.0.0 | [README](tizen-action-skills/README.md) · [한국어](tizen-action-skills/README.ko.md) |
 <!-- plugins:end -->
 
@@ -45,12 +45,12 @@ Prerequisites: **Node.js 22+** and **Git**.
 3. Restart your AI coding assistant and describe what you want in natural language.
 
 For `tizen-sdk-skills` start with the
-[tizen-sdk-skills Quick Start](tizen-sdk-skills/README.md#quick-start); the first request to
+[tizen-sdk-skills Quick Start](tizen-sdk-skills/README_FULL.md#quick-start); the first request to
 make is "Install the Tizen SDK".
 
 To hear about new versions, choose **Watch → Custom → Releases** on this repository. To update,
 `git pull` and re-run the plugin's setup script (see
-[Updating to a new release](tizen-sdk-skills/README.md#updating-to-a-new-release)).
+[Updating to a new release](tizen-sdk-skills/README_FULL.md#updating-to-a-new-release)).
 
 ## Featured plugin: tizen-sdk-skills
 

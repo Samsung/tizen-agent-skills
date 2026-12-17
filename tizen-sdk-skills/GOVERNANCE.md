@@ -20,8 +20,8 @@ The repository is developed in the open on GitHub
 (`Samsung/tizen-agent-skills`, directory `tizen-sdk-skills/`) and is
 licensed under Apache License 2.0 (see 2.1.4). Architecture and layout are
 documented in the README — see
-[Repository Structure](README.md#repository-structure) and
-[Harness Separation Principle](README.md#harness-separation-principle); this
+[Repository Structure](README_FULL.md#repository-structure) and
+[Harness Separation Principle](README_FULL.md#harness-separation-principle); this
 document does not repeat them.
 
 ### 1.1.1 Steering body
@@ -65,11 +65,11 @@ Notes:
 
 ### 1.1.3 How to build, use and get involved
 
-- **Use** — install the plugin for your host: [Quick Start](README.md#quick-start)
+- **Use** — install the plugin for your host: [Quick Start](README_FULL.md#quick-start)
   and the per-host guide
   [HARNESS_SETUP.en.md](docs/deployment/HARNESS_SETUP.en.md).
 - **Build and test** — run the command block in
-  [Development](README.md#development).
+  [Development](README_FULL.md#development).
 - **Get involved** — read [CONTRIBUTING.md](CONTRIBUTING.md) for branch flow,
   commit style, test tiers and the documentation pair rule, then open an Issue
   or a pull request.

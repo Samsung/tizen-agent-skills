@@ -18,8 +18,8 @@ CLI)와 tizen-cli 플러그인 호스트를 위한 Tizen SDK 자동화 플러그
 
 이 저장소는 GitHub(`Samsung/tizen-agent-skills`의 `tizen-sdk-skills/` 디렉터리)에서
 공개 개발되며 Apache License 2.0으로 배포됩니다(2.1.4 참고). 아키텍처와 디렉터리 구조는 README의
-[저장소 구조](README.ko.md#저장소-구조)와
-[하네스 분리 원칙](README.ko.md#하네스-분리-원칙)에 정리되어 있으며, 이
+[저장소 구조](README_FULL.ko.md#저장소-구조)와
+[하네스 분리 원칙](README_FULL.ko.md#하네스-분리-원칙)에 정리되어 있으며, 이
 문서에서는 반복하지 않습니다.
 
 ### 1.1.1 운영 주체(Steering body)
@@ -63,10 +63,10 @@ Reviewer 열에는 추가 오너를 표시합니다.
 
 ### 1.1.3 빌드·사용·참여 방법
 
-- **사용** — 호스트별 플러그인 설치는 [빠른 시작](README.ko.md#빠른-시작)과
+- **사용** — 호스트별 플러그인 설치는 [빠른 시작](README_FULL.ko.md#빠른-시작)과
   호스트별 가이드 [HARNESS_SETUP.md](docs/deployment/HARNESS_SETUP.md)를
   참고합니다.
-- **빌드 및 테스트** — [개발](README.ko.md#개발)의 명령 블록을 실행합니다.
+- **빌드 및 테스트** — [개발](README_FULL.ko.md#개발)의 명령 블록을 실행합니다.
 - **참여** — 브랜치 흐름, 커밋 규칙, 테스트 티어, 문서 쌍 규칙은
   [CONTRIBUTING.ko.md](CONTRIBUTING.ko.md)를 읽은 뒤 Issue 또는 PR을 여십시오.
 - **소통** — 이 저장소의 GitHub Issue와 PR 리뷰 스레드가 유일한 공식

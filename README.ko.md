@@ -24,7 +24,7 @@
 <!-- plugins:start -->
 | 플러그인 | 하는 일 | 지원 호스트 | 버전 | 설치 및 문서 |
 |---|---|---|---|---|
-| [`tizen-sdk-skills/`](tizen-sdk-skills/) | 타이젠 SDK를 처음부터 끝까지 자동화: SDK 설치, 프로젝트 생성, 빌드, 에뮬레이터·디바이스 관리, 앱 설치, 원격 디버깅(GDB / netcoredbg / CDP), 인증서, dlog 분석, Playwright 테스트. 스킬 35개, 에이전트 29개, 독립 실행 `tizen-sdk` CLI, VS Code용 Tizen AI Extension 포함. | Claude Code, Cline, Codex CLI, Gemini CLI, VS Code, 독립 실행 CLI | 1.13.0 | [빠른 시작](tizen-sdk-skills/README.ko.md#빠른-시작) · [README](tizen-sdk-skills/README.ko.md) · [English](tizen-sdk-skills/README.md) · [스킬 레퍼런스](tizen-sdk-skills/docs/SKILLS_REFERENCE.md) |
+| [`tizen-sdk-skills/`](tizen-sdk-skills/) | 타이젠 SDK를 처음부터 끝까지 자동화: SDK 설치, 프로젝트 생성, 빌드, 에뮬레이터·디바이스 관리, 앱 설치, 원격 디버깅(GDB / netcoredbg / CDP), 인증서, dlog 분석, Playwright 테스트. 스킬 35개, 에이전트 29개, 독립 실행 `tizen-sdk` CLI, VS Code용 Tizen AI Extension 포함. | Claude Code, Cline, Codex CLI, Gemini CLI, VS Code, 독립 실행 CLI | 1.13.0 | [빠른 시작](tizen-sdk-skills/README_FULL.ko.md#빠른-시작) · [README](tizen-sdk-skills/README.ko.md) · [English](tizen-sdk-skills/README.md) · [스킬 레퍼런스](tizen-sdk-skills/docs/SKILLS_REFERENCE.md) |
 | [`tizen-action-skills/`](tizen-action-skills/) | Tizen Action Framework provider 개발: 기본 Action 카테고리 선택 또는 custom `.action`/`.entity` 작성, C#·C++·JavaScript·Flutter-Tizen/Dart용 `actionc`/TIDL stub 생성, provider metadata 등록, `action-tool` 검증. 스킬 1개. | Claude Code | 1.0.0 | [README](tizen-action-skills/README.ko.md) · [English](tizen-action-skills/README.md) |
 <!-- plugins:end -->
 
@@ -43,12 +43,12 @@
    호스트에 스킬·에이전트·훅을 설치합니다.
 3. AI 코딩 어시스턴트를 재시작하고 원하는 작업을 자연어로 요청합니다.
 
-`tizen-sdk-skills`는 [tizen-sdk-skills 빠른 시작](tizen-sdk-skills/README.ko.md#빠른-시작)부터
+`tizen-sdk-skills`는 [tizen-sdk-skills 빠른 시작](tizen-sdk-skills/README_FULL.ko.md#빠른-시작)부터
 보세요. 첫 요청은 "타이젠 SDK 설치해줘"입니다.
 
 새 버전 알림은 이 저장소에서 **Watch → Custom → Releases**를 선택하면 받을 수 있습니다.
 업데이트는 `git pull` 후 플러그인의 setup 스크립트를 다시 실행하면 됩니다
-([새 버전으로 업데이트](tizen-sdk-skills/README.ko.md#새-버전으로-업데이트) 참고).
+([새 버전으로 업데이트](tizen-sdk-skills/README_FULL.ko.md#새-버전으로-업데이트) 참고).
 
 ## 대표 플러그인: tizen-sdk-skills
 
