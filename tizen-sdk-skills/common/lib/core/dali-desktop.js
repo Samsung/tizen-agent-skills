@@ -456,6 +456,7 @@ function mergePath(current, registry) {
 // winget updates the registry PATH, not this process: read it back so the
 // tools it just installed are found.
 function refreshWindowsPath(ps) {
+  if (!ps) return;
   const r = spawnSync(
     ps,
     [
@@ -508,10 +509,9 @@ function installWindowsTools(env, paths, ps) {
     let hint = "Open a new terminal and re-run setup.";
     if (Object.values(results).includes("reboot")) {
       hint = "Restart Windows to finish the install, then re-run setup.";
-    } else if (
-      still.includes("visual-studio-cpp") &&
-      results["visual-studio-cpp"] === "already"
-    ) {
+    } else if (still.includes("visual-studio-cpp")) {
+      // winget skips (or only upgrades) an installed Build Tools, so the
+      // C++ workload is never added: setup cannot fix this by itself.
       hint =
         'Visual Studio 2022 is installed without the C++ tools: open Visual Studio Installer, choose Modify, add "Desktop development with C++" (Build Tools: "C++ build tools"), then re-run setup.';
     }
@@ -1211,6 +1211,11 @@ function buildApp(env, projectDir, paths, host) {
         env.startTime,
       ),
     };
+  }
+  // Tools setup just installed are on the registry PATH, not yet on this
+  // terminal's.
+  if (host.platform === "win32") {
+    refreshWindowsPath(which("pwsh") || which("powershell"));
   }
   const target = appTargetName(projectDir);
   if (!target) {

@@ -197,6 +197,20 @@ tizen-sdk dali-desktop --action run --project ~/dali-apps/HelloDali
 결과에는 `pid`, 로그(`build/run.log`), 종료 명령(`stop_command`)이 들어 있습니다. 앱은 계속 실행되므로
 수정 후 다시 `run`하기 전에 종료하세요.
 
+### 4.4 앱 코드 작성: DALi3 API 차이
+
+DALi2 샘플 코드는 DALi3에서 컴파일되지 않는 경우가 많습니다. 기준은
+`<workspace>/dali-env/include/dali3`의 헤더입니다.
+
+| DALi2 방식 | DALi3 |
+|---|---|
+| `Color`를 타입으로 사용 | `Color`는 `Vector4` 상수의 네임스페이스(`Color::WHITE`)이므로 색상 값은 `Vector4`로 씀 |
+| `view.SetPosition()`, `view.SetSize()` | 레이아웃이 위치와 크기를 관리하므로 `View`에서 삭제됨. 크기는 `SetRequestedWidth`/`SetRequestedHeight`, 위치는 `LayoutMode::STANDALONE`과 함께 `SetRequestedX`/`SetRequestedY` |
+| `animation.SetLooping(true)` | `SetLoopCount(Animation::INFINITE_LOOP)`와 `SetLoopingMode(Animation::LoopingMode::RESTART)`(또는 `AUTO_REVERSE`) |
+| `void`를 반환하는 `Timer::TickSignal` 콜백 | 시그널이 `bool()`이므로 계속하려면 `true`, 멈추려면 `false`를 반환 |
+
+Windows에서도 앱을 `/vmg`로 컴파일하므로 멤버 함수 콜백을 다른 호스트와 똑같이 쓸 수 있습니다.
+
 ## 5. 디버깅
 
 앱과 DALi 라이브러리가 모두 Debug로 빌드되어 있어서, 디버거로 앱 코드와 DALi 내부 소스를 함께 볼

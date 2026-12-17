@@ -197,6 +197,20 @@ square green. `run` waits for DALi's start-up log and succeeds only when the app
 seconds later. The result carries the `pid`, the log (`build/run.log`) and `stop_command`. The app
 keeps running, so stop it before the next `run`.
 
+### 4.4 Writing app code: DALi3 API differences
+
+Code from DALi2 samples often does not compile against DALi3. The headers in
+`<workspace>/dali-env/include/dali3` are the reference.
+
+| DALi2 habit | DALi3 |
+|---|---|
+| `Color` as a type | `Color` is a namespace of `Vector4` constants (`Color::WHITE`); use `Vector4` for a color value |
+| `view.SetPosition()`, `view.SetSize()` | Deleted on `View`, as the layout owns geometry. Size: `SetRequestedWidth`/`SetRequestedHeight`. Position: `SetRequestedX`/`SetRequestedY` with `LayoutMode::STANDALONE` |
+| `animation.SetLooping(true)` | `SetLoopCount(Animation::INFINITE_LOOP)` and `SetLoopingMode(Animation::LoopingMode::RESTART)` (or `AUTO_REVERSE`) |
+| `Timer::TickSignal` callback returning `void` | The signal is `bool()`: return `true` to keep ticking, `false` to stop |
+
+On Windows the app is compiled with `/vmg`, so member function callbacks work as on other hosts.
+
 ## 5. Debugging
 
 The app and the DALi libraries are Debug builds, so the debugger shows your code and DALi's sources

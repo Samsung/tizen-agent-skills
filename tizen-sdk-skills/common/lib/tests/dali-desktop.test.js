@@ -453,6 +453,7 @@ test("Windows tool install: winget runs for each missing tool, then PATH is re-r
     calls.some((c) => c.includes("Microsoft.VisualStudio.2022.BuildTools")),
   );
   assert.match(ok.errors[0].message, /still not found: .*visual-studio-cpp/);
+  assert.match(ok.errors[0].message, /Visual Studio Installer/);
   assert.match(failed.errors[0].message, /winget install/);
 });
 

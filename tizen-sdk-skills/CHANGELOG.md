@@ -33,7 +33,9 @@ below use those release tags.
   installs the missing build tools with `winget` — Visual Studio 2022 Build Tools with the C++
   workload, CMake, Ninja and Git — then runs the `dalihub/windows-dependencies` scripts. Only Visual Studio 2022 counts, as
   the app build uses its generator; an install that needs a restart, or a Build Tools without
-  the C++ tools, ends with what to do next. A
+  the C++ tools, ends with what to do next; `build` and `run` read the new PATH from the
+  registry, so a fresh install needs no new terminal. The skill and guide list the DALi3 API
+  differences from DALi2 samples (`Color`, `View` geometry, animation looping, `Timer`). A
   Windows `dali-env` counts as ready by its CMake package config
   (`share/dali3-ui-foundation/dali3-ui-foundation-config.cmake`), as it has no pkg-config file.
   On Windows, apps link the `dali-env` headers and libraries directly instead of through

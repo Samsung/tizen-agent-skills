@@ -156,6 +156,19 @@ answer must:
 Full guide for users (what is installed, measured times, debugging scenes):
 [docs/dali-desktop/dali-desktop-guide.en.md](../../../docs/dali-desktop/dali-desktop-guide.en.md).
 
+## Writing app code (DALi3 API)
+
+DALi3 differs from DALi2 samples; check `<workspace>/dali-env/include/dali3` before using an API:
+
+- `Color` is a namespace of `Vector4` constants (`Color::WHITE`), not a type: use `Vector4`.
+- `View::SetPosition`/`SetSize` are deleted (the layout owns geometry): use
+  `SetRequestedWidth`/`SetRequestedHeight`, and `SetRequestedX`/`SetRequestedY` with
+  `LayoutMode::STANDALONE`.
+- No `Animation::SetLooping`: use `SetLoopCount(Animation::INFINITE_LOOP)` and `SetLoopingMode`.
+- `Timer::TickSignal()` takes a `bool()` callback: return `true` to keep ticking.
+- On Windows the app is built with `/vmg`, so member function callbacks work: do not rewrite them
+  as free functions.
+
 ## Not covered
 
 - Tizen packages and emulator/device runs — `tizen-create-project`, `tizen-build-project`,
