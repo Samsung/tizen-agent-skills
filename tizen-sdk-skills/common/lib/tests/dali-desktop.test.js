@@ -380,6 +380,11 @@ test("Windows apps without /vmg are refused before building, unless presets may 
     dali.windowsAppProblem(app(old)),
     /\/vmg[\s\S]*in CMakeLists\.txt/,
   );
+  // /vmg only in a comment does not count.
+  assert.match(
+    dali.windowsAppProblem(app(`# DALi is built with /vmg\n${old}`)),
+    /\/vmg/,
+  );
   assert.strictEqual(
     dali.windowsAppProblem(app(old, { "CMakePresets.json": "{}" })),
     undefined,
@@ -455,6 +460,27 @@ test("Windows tool install: winget runs for each missing tool, then PATH is re-r
   assert.match(ok.errors[0].message, /still not found: .*visual-studio-cpp/);
   assert.match(ok.errors[0].message, /Visual Studio Installer/);
   assert.match(failed.errors[0].message, /winget install/);
+});
+
+test("Windows app env: DALi folders go into the existing Path key, not a second PATH", () => {
+  const saved = { PATH: process.env.PATH, Path: process.env.Path };
+  delete process.env.PATH;
+  process.env.Path = "C:\\Windows";
+  let vars;
+  try {
+    vars = dali.daliEnvVars(dali.workspacePaths(tmpDir()), {
+      platform: "win32",
+    });
+  } finally {
+    process.env.PATH = saved.PATH;
+    if (saved.Path === undefined) delete process.env.Path;
+    else process.env.Path = saved.Path;
+  }
+  assert.deepStrictEqual(
+    Object.keys(vars).filter((k) => k.toUpperCase() === "PATH"),
+    ["Path"],
+  );
+  assert.ok(vars.Path.endsWith("C:\\Windows"));
 });
 
 test("a build folder from another CMake generator is detected by its cache", () => {

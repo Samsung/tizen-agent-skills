@@ -258,7 +258,14 @@ function daliEnvVars(paths, host, extra = {}) {
         ),
       );
     }
-    env.PATH = [...bins, env.PATH].filter(Boolean).join(sep);
+    // Windows keeps the variable as "Path"; a second "PATH" key would make
+    // the child see only one of them.
+    const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH");
+    const current = key ? env[key] : undefined;
+    for (const k of Object.keys(env)) {
+      if (k.toUpperCase() === "PATH") delete env[k];
+    }
+    env[key || "Path"] = [...bins, current].filter(Boolean).join(sep);
   }
   env.PKG_CONFIG_PATH = [...pc, env.PKG_CONFIG_PATH].filter(Boolean).join(sep);
   env.CMAKE_PREFIX_PATH = paths.daliEnv;
@@ -1172,7 +1179,9 @@ function windowsAppProblem(projectDir) {
     fs.existsSync(path.join(projectDir, p)),
   );
   if (presets || process.env.CMAKE_TOOLCHAIN_FILE) return undefined;
-  const text = fs.readFileSync(path.join(projectDir, "CMakeLists.txt"), "utf8");
+  const text = fs
+    .readFileSync(path.join(projectDir, "CMakeLists.txt"), "utf8")
+    .replace(/#.*$/gm, "");
   return /\/vmg\b/i.test(text)
     ? undefined
     : "CMakeLists.txt does not compile the app with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(<app> PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.";
