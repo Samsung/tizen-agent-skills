@@ -44,7 +44,7 @@ below use those release tags.
   DALi is: without it the app crashed in `Application::InitSignal` when DALi called the app's
   member function. `build` and `run` refuse a Windows app whose generated `.vcxproj` has no `/vmg` after
   configuring and before compiling, and a
-  `build` folder configured with another CMake generator has its cache cleared before configuring.
+  `build` folder configured with another CMake generator or platform has its cache cleared before configuring.
 - **`tizen-sdk dali-desktop` and DALi entries in the VS Code Command Palette.** The CLI gains
   `dali-desktop --action check|setup|create|build|run`, and the extension adds **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App** and **Run App**. Create App asks for

@@ -1186,20 +1186,42 @@ function windowsAppProblem(bld, target) {
     .find((f) => path.basename(f) === `${target}.vcxproj`);
   if (!file) return undefined;
   const text = fs.readFileSync(path.join(bld, file), "utf8");
-  return /(^|[\s;>])[/-]vmg(?=[\s;<]|$)/im.test(text)
+  // Only the configuration the runner builds counts; MSVC options are
+  // case-sensitive.
+  const group = text.match(
+    new RegExp(
+      `<ItemDefinitionGroup Condition="'\\$\\(Configuration\\)\\|\\$\\(Platform\\)'=='${BUILD_TYPE}\\|x64'">([\\s\\S]*?)</ItemDefinitionGroup>`,
+    ),
+  );
+  if (!group) return undefined;
+  const compile = group[1].match(/<ClCompile>([\s\S]*?)<\/ClCompile>/);
+  return compile && /(^|[\s;>])[/-]vmg(?=[\s;<]|$)/m.test(compile[1])
     ? undefined
     : `${target} is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(${target} PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.`;
 }
 
-/** Generator recorded in an existing CMake cache, or null. */
-function cachedGenerator(bld) {
+/**
+ * Whether an existing CMake cache was made with another generator or
+ * platform (-A) than configureArgs, which makes CMake refuse to configure.
+ */
+function staleCache(bld, configureArgs) {
+  let text;
   try {
-    const text = fs.readFileSync(path.join(bld, "CMakeCache.txt"), "utf8");
-    const m = text.match(/^CMAKE_GENERATOR:INTERNAL=(.*)$/m);
-    return m ? m[1].trim() : null;
+    text = fs.readFileSync(path.join(bld, "CMakeCache.txt"), "utf8");
   } catch {
-    return null;
+    return false;
   }
+  const cached = (name) =>
+    (text.match(new RegExp(`^${name}:INTERNAL=(.*)$`, "m")) || [])[1]?.trim() ||
+    "";
+  const arg = (flag) => {
+    const i = configureArgs.indexOf(flag);
+    return i < 0 ? "" : configureArgs[i + 1];
+  };
+  return (
+    cached("CMAKE_GENERATOR") !== arg("-G") ||
+    cached("CMAKE_GENERATOR_PLATFORM") !== arg("-A")
+  );
 }
 
 function buildApp(env, projectDir, paths, host) {
@@ -1244,10 +1266,9 @@ function buildApp(env, projectDir, paths, host) {
   }
   const bld = path.join(projectDir, "build");
   // A build folder configured with another generator (Ninja from an older
-  // plugin) makes CMake refuse to configure: drop only its cache.
+  // plugin) or platform makes CMake refuse to configure: drop only its cache.
   const args = appConfigureArgs(host);
-  const cached = cachedGenerator(bld);
-  if (cached && cached !== args[args.indexOf("-G") + 1]) {
+  if (staleCache(bld, args)) {
     fs.rmSync(path.join(bld, "CMakeCache.txt"), { force: true });
     fs.rmSync(path.join(bld, "CMakeFiles"), { recursive: true, force: true });
   }
@@ -1893,7 +1914,7 @@ module.exports = {
   appBuildArgs,
   binaryPath,
   windowsAppProblem,
-  cachedGenerator,
+  staleCache,
   DALI_PINS,
   cloneRepos,
   latestHint,

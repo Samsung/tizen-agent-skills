@@ -367,7 +367,15 @@ test("Windows apps without /vmg in the generated vcxproj are refused before buil
     fs.mkdirSync(path.join(bld, sub), { recursive: true });
     fs.writeFileSync(
       path.join(bld, sub, "Hello.vcxproj"),
-      `<ClCompile>\n  <AdditionalOptions>%(AdditionalOptions) ${options}</AdditionalOptions>\n</ClCompile>\n<ProjectName>demo-vmg</ProjectName>\n`,
+      [
+        "<ProjectName>demo-vmg</ProjectName>",
+        `<ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">`,
+        `<ClCompile><AdditionalOptions>%(AdditionalOptions) ${options}</AdditionalOptions></ClCompile>`,
+        "</ItemDefinitionGroup>",
+        `<ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">`,
+        "<ClCompile><AdditionalOptions>%(AdditionalOptions) /vmg</AdditionalOptions></ClCompile>",
+        "</ItemDefinitionGroup>",
+      ].join("\n"),
     );
     return bld;
   };
@@ -385,6 +393,10 @@ test("Windows apps without /vmg in the generated vcxproj are refused before buil
     dali.windowsAppProblem(vcxproj("/utf-8"), "Hello"),
     /Hello is not compiled with \/vmg[\s\S]*target_compile_options\(Hello PRIVATE \/vmg/,
   );
+  // Only Debug is built: /vmg in Release alone does not count, and MSVC
+  // options are case-sensitive.
+  assert.match(dali.windowsAppProblem(vcxproj("/utf-8"), "Hello"), /\/vmg/);
+  assert.match(dali.windowsAppProblem(vcxproj("/VMG"), "Hello"), /\/vmg/);
   // No vcxproj (another generator): nothing to check.
   assert.strictEqual(dali.windowsAppProblem(tmpDir(), "Hello"), undefined);
 });
@@ -473,14 +485,22 @@ test("Windows app env: DALi folders go into the existing Path key, not a second 
   assert.ok(vars.Path.endsWith("C:\\Windows"));
 });
 
-test("a build folder from another CMake generator is detected by its cache", () => {
+test("a build folder from another CMake generator or platform is detected by its cache", () => {
   const bld = tmpDir();
-  assert.strictEqual(dali.cachedGenerator(bld), null);
-  fs.writeFileSync(
-    path.join(bld, "CMakeCache.txt"),
-    "CMAKE_BUILD_TYPE:STRING=Debug\nCMAKE_GENERATOR:INTERNAL=Ninja\n",
-  );
-  assert.strictEqual(dali.cachedGenerator(bld), "Ninja");
+  const vs = ["-G", "Visual Studio 17 2022", "-A", "x64"];
+  assert.strictEqual(dali.staleCache(bld, vs), false);
+  const cache = (gen, platform) =>
+    fs.writeFileSync(
+      path.join(bld, "CMakeCache.txt"),
+      `CMAKE_GENERATOR:INTERNAL=${gen}\nCMAKE_GENERATOR_PLATFORM:INTERNAL=${platform}\n`,
+    );
+  cache("Ninja", "");
+  assert.strictEqual(dali.staleCache(bld, vs), true);
+  assert.strictEqual(dali.staleCache(bld, ["-G", "Ninja"]), false);
+  cache("Visual Studio 17 2022", "Win32");
+  assert.strictEqual(dali.staleCache(bld, vs), true);
+  cache("Visual Studio 17 2022", "x64");
+  assert.strictEqual(dali.staleCache(bld, vs), false);
 });
 
 test("Windows tools: winget installs them silently, Visual Studio with the C++ workload", () => {
