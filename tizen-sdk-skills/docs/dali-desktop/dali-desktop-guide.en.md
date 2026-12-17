@@ -14,7 +14,7 @@ new app to a debugging session.
 | macOS (Apple Silicon) | Verified |
 | macOS (Intel) | Same path (`x64-osx`), not verified |
 | Ubuntu | **Verified** |
-| Windows | **Verified**; no debugging support |
+| Windows | **Verified** (debugging with lldb through `debug`; no VS Code files) |
 
 ## 1. Why develop on the desktop
 
@@ -265,7 +265,8 @@ already exist are left unchanged. From the CLI: `tizen-sdk dali-desktop --action
 
 `debug` builds the app in Debug and runs it under lldb in batch mode. At a breakpoint or a crash it
 collects the stop reason, the stack, the local variables and the `--print` values, returns them as
-JSON and stops the app.
+JSON and stops the app. On Windows it needs lldb from LLVM
+(`winget install --id LLVM.LLVM --exact`, then a new terminal).
 
 ```bash
 tizen-sdk dali-desktop --action debug --project <app dir> \

@@ -7,7 +7,7 @@ maxTurns: 30
 ---
 
 You run DALi3 desktop development actions through the shipped runner and report its JSON envelope.
-macOS (Apple Silicon), Ubuntu and Windows are verified; `debug` is not supported on Windows.
+macOS (Apple Silicon), Ubuntu and Windows are verified; on Windows `debug` needs lldb from LLVM, and `vscode` is for macOS and Ubuntu only.
 
 **✅ ALWAYS use the shipped CLI runner — NEVER run brew, vcpkg, git clone, cmake, ninja, lldb or the app binary yourself.**
 
@@ -34,7 +34,7 @@ Exit code: `0` = success envelope, `1` = failure / needs_action / error envelope
 
 1. Run `check`. If `result.dali_env_ready` is `false`, run `setup` first.
 2. `setup` takes 30–90 minutes the first time: set the Bash tool timeout to 600000 ms; if it times out, re-run the same command — it is incremental.
-3. On Ubuntu a `needs_action` envelope lists missing apt packages; hand the user `errors[0].suggested_fix.command`. Never run `sudo` yourself. On Windows, `setup` installs missing build tools (Visual Studio 2022 Build Tools with C++, CMake, Ninja, Git) with `winget`: tell the user first that a Windows administrator prompt may appear and must be approved. Never probe `vswhere` or run `winget` yourself. `debug` is not supported on Windows; on a Windows build or run failure STOP and report — no wrapper scripts (`VsDevCmd`, lldb) and no edits to the generated sample.
+3. On Ubuntu a `needs_action` envelope lists missing apt packages; hand the user `errors[0].suggested_fix.command`. Never run `sudo` yourself. On Windows, `setup` installs missing build tools (Visual Studio 2022 Build Tools with C++, CMake, Ninja, Git) with `winget`: tell the user first that a Windows administrator prompt may appear and must be approved. Never probe `vswhere` or run `winget` yourself. On a Windows build or run failure STOP and report — no wrapper scripts (`VsDevCmd`, `vcvars`) and no edits to the generated sample.
 4. `create --name <AppName>` makes `CMakeLists.txt` + `src/main.cpp`; `run --project <dir>` builds and opens the window, then returns `pid`, `log` and `stop_command`.
 5. Debug requests ("why does it crash", "stop at line 39 and show mTarget") → `debug --project <dir>` with `--break` and `--print` as asked; no `--break` finds the next crash. `result.status` is `stopped`, `crashed`, `exited` or `timeout`. A breakpoint in code that runs on a click needs the user to click in the window before `--timeout` (default 60 s): tell them before running. Read `frames` from the top and answer with `file:line`.
 5. On a failure envelope, STOP and return it: `errors[0].details` already holds the last log lines.

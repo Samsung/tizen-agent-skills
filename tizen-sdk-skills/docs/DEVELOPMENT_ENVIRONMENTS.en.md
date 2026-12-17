@@ -27,7 +27,7 @@ machine instead of on an emulator.
 | Native app | Toolchain, rootstrap, template apps | .tpk | Emulator, device | GDB |
 | TV app | TV SDK, TV web app templates | .wgt | TV emulator, TV | RWI/CDP |
 | GBS (Platform) | GBS environment and the packages the app needs | .rpm | Emulator, device | — |
-| **DALi desktop (new)** | Latest DALi sources built on the host, required libraries, DALi app template | Desktop executable | A desktop window on your machine | lldb, VS Code (macOS, Ubuntu) |
+| **DALi desktop (new)** | Latest DALi sources built on the host, required libraries, DALi app template | Desktop executable | A desktop window on your machine | lldb, VS Code (VS Code on macOS, Ubuntu) |
 
 ## The environments
 
@@ -84,7 +84,7 @@ One `setup` prepares the build tools, the DALi sources and the built DALi librar
 2. `setup`: install the build tools, fetch the DALi sources and build DALi3 (once)
 3. `create`: create a DALi C++ app from the template
 4. `run`: build the app and open it in a desktop window
-5. `debug`: stop at breakpoints with lldb, or write VS Code (CodeLLDB) files (macOS, Ubuntu)
+5. `debug`: stop at breakpoints with lldb, or write VS Code (CodeLLDB) files (VS Code files on macOS, Ubuntu)
 
 ### Benefits
 
@@ -103,13 +103,13 @@ Times were measured on an Apple Silicon Mac. The first `setup` takes about 35–
 
 ### Supported hosts and limits
 
-All three hosts are verified; only Windows has no debugging yet.
+All three hosts are verified, and lldb debugging works on all of them. The VS Code files are not written on Windows yet.
 
 | Host | Status | Debugging |
 | --- | --- | --- |
 | macOS (Apple Silicon) | Verified | lldb, VS Code |
 | Ubuntu | Verified | lldb, VS Code |
-| Windows | Verified | Not supported |
+| Windows | Verified | lldb (install LLVM) |
 
 - A desktop build does not run on Tizen. Packages for a device or emulator come from the Native
   app flow (`create-project` → `build-project` → `install-app`).

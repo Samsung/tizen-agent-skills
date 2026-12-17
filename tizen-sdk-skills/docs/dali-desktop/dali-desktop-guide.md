@@ -14,7 +14,7 @@ DALi C++ 앱을 **데스크톱 창에서 바로 만들고, 실행하고, 디버�
 | macOS (Apple Silicon) | 검증됨 |
 | macOS (Intel) | 같은 경로(`x64-osx`)를 쓰지만 검증하지 않음 |
 | Ubuntu | **검증됨** |
-| Windows | **검증됨**, 디버깅 미지원 |
+| Windows | **검증됨** (디버깅은 `debug`의 lldb, VS Code 설정 파일은 미지원) |
 
 ## 1. 왜 데스크톱에서 개발하나
 
@@ -265,6 +265,7 @@ Windows에서도 앱을 `/vmg`로 컴파일하므로 멤버 함수 콜백을 다
 
 `debug`는 앱을 Debug로 빌드하고 lldb 배치 모드로 실행합니다. 중단점이나 크래시에서 멈추면 멈춘
 이유, 스택, 지역 변수, `--print` 식의 값을 모아 JSON으로 돌려주고 앱을 종료합니다.
+Windows에서는 LLVM의 lldb가 필요합니다(`winget install --id LLVM.LLVM --exact` 후 새 터미널).
 
 ```bash
 tizen-sdk dali-desktop --action debug --project <앱 폴더> \

@@ -16,7 +16,7 @@ metadata:
 
 ## When to use
 Building DALi3 on the developer's own machine and creating, running or debugging a DALi C++ app
-in a desktop window. Verified on macOS (Apple Silicon), Ubuntu and Windows (`debug` is not supported on Windows).
+in a desktop window. Verified on macOS (Apple Silicon), Ubuntu and Windows (the VS Code files are for macOS and Ubuntu).
 A desktop binary does not run on Tizen.
 
 ## Command
