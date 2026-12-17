@@ -14,7 +14,7 @@ DALi C++ 앱을 **데스크톱 창에서 바로 만들고, 실행하고, 디버�
 | macOS (Apple Silicon) | 검증됨 |
 | macOS (Intel) | 같은 경로(`x64-osx`)를 쓰지만 검증하지 않음 |
 | Ubuntu | **검증됨** |
-| Windows | **검증됨** (디버깅은 `debug`의 lldb, VS Code 설정 파일은 미지원) |
+| Windows | **검증됨** (`debug`의 lldb는 LLVM 설치 필요) |
 
 ## 1. 왜 데스크톱에서 개발하나
 

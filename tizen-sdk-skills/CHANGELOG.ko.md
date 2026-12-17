@@ -52,7 +52,12 @@
   커밋해 공유할 수 있습니다. **Tizen AI: DALi Desktop: Debug App**은 이 파일을 쓰고,
   CodeLLDB가 없거나 Apple Silicon에서 x64판이면 설치한 뒤(arm64 앱은 arm64판만 디버깅할 수 있고,
   VS Code가 Rosetta로 돌면 마켓은 x64판을 줍니다) 디버깅을 시작합니다. 고정된 CodeLLDB VSIX는
-  설치 전에 SHA-256을 확인합니다.
+  설치 전에 SHA-256을 확인합니다. Windows에서는 DALi DLL 폴더를 `Path`에 더해
+  `build\Debug\<app>.exe`를 실행합니다. 빌드 작업은 Windows PowerShell에서 돌며, `build`처럼
+  먼저 레지스트리의 `Path`를 더해 VS Code를 켠 뒤 `setup`이 설치한 CMake도 찾습니다. 또 `build`처럼
+  생성된 `.vcxproj`에 `/vmg`가 없으면 실패합니다. `build/`가 다른 CMake 생성기나 플랫폼으로
+  구성돼 있으면 `create`와 `vscode`가 경고합니다. `build`는 그 캐시를 지우고 다시 구성하지만 빌드
+  작업은 그러지 못합니다.
 - **프롬프트·CLI에서 DALi 디버깅 (`dali-desktop debug`).** Debug 빌드한 앱을 lldb로 실행해 중단점
   (`--break main.cpp:39` 또는 함수 이름), 크래시, `--timeout`(기본 60초) 중 먼저 오는 시점까지
   진행하고, `status`(`stopped`, `crashed`, `exited`, `timeout`), `stop_reason`, 스택(`frames`),

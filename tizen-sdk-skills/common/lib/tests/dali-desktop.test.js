@@ -151,9 +151,7 @@ test("create writes CMakeLists.txt and src/main.cpp", async () => {
   const cmake = fs.readFileSync(path.join(dir, "CMakeLists.txt"), "utf8");
   assert.ok(/add_executable\(HelloDali src\/main\.cpp\)/.test(cmake));
   assert.ok(cmake.includes("dali3-ui-foundation dali3-adaptor"));
-  if (process.platform !== "win32") {
-    assert.ok(fs.existsSync(path.join(dir, ".vscode", "launch.json")));
-  }
+  assert.ok(fs.existsSync(path.join(dir, ".vscode", "launch.json")));
   const main = fs.readFileSync(path.join(dir, "src", "main.cpp"), "utf8");
   // dali-ui asserts at window creation without an applied UiConfig.
   assert.ok(main.includes("config.Apply();"));
@@ -180,6 +178,93 @@ test("VS Code files: CodeLLDB launch with the DALi env and a Debug build task", 
     linux["tasks.json"].tasks[0].command.startsWith("cmake -S . -B build"),
   );
   assert.ok("LD_LIBRARY_PATH" in linux["launch.json"].configurations[0].env);
+});
+
+test("VS Code files: Windows runs build/Debug/<app>.exe with the DLL folders on Path", () => {
+  const files = dali.vscodeFileContents(
+    "HelloDali",
+    dali.workspacePaths("/ws"),
+    {
+      platform: "win32",
+      arch: "x64",
+    },
+  );
+  const launch = files["launch.json"].configurations[0];
+  assert.strictEqual(
+    launch.program,
+    "${workspaceFolder}/build/Debug/HelloDali.exe",
+  );
+  const dirs = launch.env.Path.split(";");
+  assert.strictEqual(dirs[0], path.join("/ws", "dali-env", "bin"));
+  assert.strictEqual(dirs.at(-1), "${env:Path}");
+  assert.ok(!("LD_LIBRARY_PATH" in launch.env));
+  const task = files["tasks.json"].tasks[0];
+  assert.strictEqual(
+    task.command,
+    dali.windowsBuildTask(
+      "HelloDali",
+      "cmake -S . -B build -G 'Visual Studio 17 2022' -A x64",
+      "cmake --build build --config Debug",
+    ),
+  );
+  // powershell.exe -Command drops double quotes from its command line.
+  assert.ok(!task.command.includes('"'), task.command);
+  assert.strictEqual(task.options.shell.executable, "powershell.exe");
+  assert.deepStrictEqual(task.options.shell.args, ["-NoProfile", "-Command"]);
+  assert.ok(!("Path" in task.options.env));
+  assert.deepStrictEqual(task.problemMatcher, ["$msCompile"]);
+});
+
+test("VS Code files: the Windows build task reads the registry Path and checks /vmg", () => {
+  const steps = dali
+    .windowsBuildTask("HelloDali", "CONFIGURE", "BUILD")
+    .split("; ");
+  // A VS Code started before setup installed CMake (per user, through
+  // winget) finds it, as the runner does with refreshWindowsPath.
+  assert.strictEqual(
+    steps[0],
+    "$env:Path = $env:Path + ';' + [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')",
+  );
+  // PowerShell 5 has no "&&": every native step checks its exit code.
+  assert.strictEqual(steps[1], "CONFIGURE");
+  assert.strictEqual(steps[2], "if ($LASTEXITCODE) { exit $LASTEXITCODE }");
+  const check = steps.slice(3, -2).join("; ");
+  assert.match(
+    check,
+    /^if \(-not \(Get-ChildItem build -Recurse -Filter 'HelloDali\.vcxproj' \| Select-String -CaseSensitive -Quiet -Pattern '/,
+  );
+  assert.ok(check.endsWith("); exit 1 }"));
+  // The message is the one build/run/debug give.
+  assert.ok(
+    check.includes(
+      "[Console]::Error.WriteLine('HelloDali is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(HelloDali PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.')",
+    ),
+  );
+  assert.deepStrictEqual(steps.slice(-2), ["BUILD", "exit $LASTEXITCODE"]);
+  // The pattern is the one windowsAppProblem uses, so both accept the same
+  // options.
+  const pattern = check.match(/-Pattern '([^']*)'/)[1];
+  const re = new RegExp(pattern);
+  for (const ok of [
+    "/vmg",
+    "%(AdditionalOptions) /utf-8 /vmg",
+    "<A>-vmg</A>",
+  ]) {
+    assert.ok(re.test(ok), ok);
+  }
+  for (const bad of ["/VMG", "/vmgx", "/utf-8"]) {
+    assert.ok(!re.test(bad), bad);
+  }
+  // Single quotes in the target name cannot end the PowerShell string.
+  assert.ok(
+    dali.windowsBuildTask("it's", "C", "B").includes("'it''s.vcxproj'"),
+  );
+  const mac = dali.vscodeFileContents(
+    "HelloDali",
+    dali.workspacePaths("/ws"),
+    ARM_MAC,
+  );
+  assert.ok(!mac["tasks.json"].tasks[0].command.includes("Select-String"));
 });
 
 test("VS Code files: paths under home become ${userHome}", () => {
@@ -594,6 +679,25 @@ test("CLI: vscode writes the missing .vscode files and never overwrites", async 
     "{}\n",
   );
   assert.strictEqual(json.result.codelldb.extension, "vadimcn.vscode-lldb");
+});
+
+test("vscode warns when build/ was configured with another generator", async () => {
+  const parent = tmpDir();
+  await dali.create({ name: "StaleApp", parentPath: parent });
+  const dir = path.join(parent, "StaleApp");
+  const quiet = await dali.vscode({ project: dir });
+  assert.ok(!quiet.warnings.some((w) => w.includes("CMake generator")));
+  // An older plugin configured build/ with a generator the task does not use.
+  fs.mkdirSync(path.join(dir, "build"));
+  fs.writeFileSync(
+    path.join(dir, "build", "CMakeCache.txt"),
+    "CMAKE_GENERATOR:INTERNAL=Unix Makefiles\n",
+  );
+  const stale = await dali.vscode({ project: dir });
+  assert.strictEqual(stale.status, "success");
+  const warning = stale.warnings.find((w) => w.includes("CMake generator"));
+  assert.match(warning, /"DALi: Build" task would fail/);
+  assert.match(warning, /build\/CMakeCache\.txt/);
 });
 
 test("debug: breakpoint and print specs are validated", () => {

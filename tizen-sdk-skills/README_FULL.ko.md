@@ -252,7 +252,7 @@ The app closes right after it starts — find out why
 `tizen-dali-desktop`은 DALi3 라이브러리(dalihub `dali-core`, `dali-adaptor`, `dali-ui`)를 내
 PC에서 빌드하고, DALi C++ 앱을 만들어 데스크톱 창으로 빌드·실행합니다. Tizen SDK, 에뮬레이터,
 서명이 필요 없어 수정·빌드·실행이 몇 초 만에 끝납니다. macOS(Apple Silicon), Ubuntu, Windows에서
-검증했고, lldb 디버깅은 세 호스트 모두에서 됩니다. VS Code 디버깅 설정은 macOS와 Ubuntu용입니다.
+검증했고, lldb와 VS Code 디버깅은 세 호스트 모두에서 됩니다.
 
 ```
 맥에 DALi 개발 환경 만들어줘

@@ -221,6 +221,23 @@ function daliEnvReady(daliEnv) {
   return fs.existsSync(daliEnvMarker(daliEnv));
 }
 
+/** The folders holding the DLLs a Windows DALi app loads. */
+function windowsDllDirs(paths) {
+  return [
+    path.join(paths.daliEnv, "bin"),
+    ...["release", "debug"].map((cfg) =>
+      path.join(
+        paths.windowsSdk,
+        "vcpkg",
+        "installed",
+        "x64-windows",
+        cfg,
+        "bin",
+      ),
+    ),
+  ];
+}
+
 /** Environment a DALi app needs at build and run time. */
 function daliEnvVars(paths, host, extra = {}) {
   const env = { ...process.env };
@@ -244,19 +261,7 @@ function daliEnvVars(paths, host, extra = {}) {
   } else if (host.platform === "linux") {
     env.LD_LIBRARY_PATH = [lib, env.LD_LIBRARY_PATH].filter(Boolean).join(sep);
   } else if (host.platform === "win32") {
-    const bins = [path.join(paths.daliEnv, "bin")];
-    for (const cfg of ["release", "debug"]) {
-      bins.push(
-        path.join(
-          paths.windowsSdk,
-          "vcpkg",
-          "installed",
-          "x64-windows",
-          cfg,
-          "bin",
-        ),
-      );
-    }
+    const bins = windowsDllDirs(paths);
     // Windows keeps the variable as "Path"; a second "PATH" key would make
     // the child see only one of them.
     const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH");
@@ -279,8 +284,10 @@ function daliOnlyEnv(paths, host) {
     "PKG_CONFIG_PATH",
     "CMAKE_PREFIX_PATH",
     "DALI_DATA_READ_ONLY_DIR",
-    host.platform === "darwin" ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH",
-    ...(host.platform === "darwin" ? ["FONTCONFIG_FILE"] : []),
+    ...({
+      darwin: ["DYLD_LIBRARY_PATH", "FONTCONFIG_FILE"],
+      linux: ["LD_LIBRARY_PATH"],
+    }[host.platform] || []),
   ];
   return Object.fromEntries(keys.map((k) => [k, vars[k]]));
 }
@@ -1111,13 +1118,10 @@ async function create({ name, parentPath, workspace } = {}) {
   fs.writeFileSync(path.join(dir, "src", "main.cpp"), MAIN_CPP);
   const files = ["CMakeLists.txt", "src/main.cpp"];
   const warnings = [];
-  const host = detectHost();
-  if (host.platform !== "win32") {
-    const paths = workspacePaths(resolveWorkspace(workspace));
-    const vs = writeVscodeFiles(dir, name, paths, host);
-    files.push(...vs.written);
-    warnings.push(...vs.warnings);
-  }
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const vs = writeVscodeFiles(dir, name, paths, detectHost());
+  files.push(...vs.written);
+  warnings.push(...vs.warnings);
   return env.success(
     { project_path: dir, files, status: "created" },
     { warnings },
@@ -1188,9 +1192,47 @@ function windowsAppProblem(bld, target) {
   );
   if (!group) return undefined;
   const compile = group[1].match(/<ClCompile>([\s\S]*?)<\/ClCompile>/);
-  return compile && /(^|[\s;>])[/-]vmg(?=[\s;<]|$)/m.test(compile[1])
+  return compile && new RegExp(VMG_OPTION, "m").test(compile[1])
     ? undefined
-    : `${target} is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(${target} PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.`;
+    : noVmgMessage(target);
+}
+
+/** /vmg or -vmg as one MSVC option among others (case-sensitive like MSVC). */
+const VMG_OPTION = String.raw`(^|[\s;>])[/-]vmg(?=[\s;<]|$)`;
+
+function noVmgMessage(target) {
+  return `${target} is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(${target} PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.`;
+}
+
+/** A PowerShell single-quoted string literal. */
+function psQuote(text) {
+  return `'${text.replace(/'/g, "''")}'`;
+}
+
+/**
+ * The Windows VS Code build task, a PowerShell command line:
+ * - Path gets the registry Path appended first, as refreshWindowsPath does
+ *   for the runner: winget installs CMake per user and only updates the
+ *   registry, so a VS Code started before setup would not find cmake.
+ * - Windows PowerShell 5 has no "&&": each native step checks $LASTEXITCODE.
+ * - Between configure and build it stands in for windowsAppProblem, which
+ *   the task cannot call: it fails when no generated <target>.vcxproj passes
+ *   /vmg, so F5 does not start an app that crashes in its first member
+ *   function callback. Unlike windowsAppProblem, which reads only the
+ *   Debug|x64 group, it searches the whole file, so /vmg set for another
+ *   configuration only also passes.
+ */
+function windowsBuildTask(target, configure, build) {
+  const registryPath = ["Machine", "User"]
+    .map((scope) => `[Environment]::GetEnvironmentVariable('Path','${scope}')`)
+    .join(" + ';' + ");
+  const vmgFound = `Get-ChildItem build -Recurse -Filter ${psQuote(`${target}.vcxproj`)} | Select-String -CaseSensitive -Quiet -Pattern ${psQuote(VMG_OPTION)}`;
+  return [
+    `$env:Path = $env:Path + ';' + ${registryPath}`,
+    `${configure}; if ($LASTEXITCODE) { exit $LASTEXITCODE }`,
+    `if (-not (${vmgFound})) { [Console]::Error.WriteLine(${psQuote(noVmgMessage(target))}); exit 1 }`,
+    `${build}; exit $LASTEXITCODE`,
+  ].join("; ");
 }
 
 /**
@@ -1348,8 +1390,33 @@ function portableEnv(vars, home = os.homedir()) {
 }
 
 function vscodeFileContents(target, paths, host) {
+  const win = host.platform === "win32";
   const prefix = nativePrefix(host).join(" ");
-  const cmake = (args) => [prefix, "cmake", args].filter(Boolean).join(" ");
+  // powershell.exe -Command drops the double quotes of the command line VS
+  // Code hands it ("Visual Studio 17 2022" would reach cmake as four
+  // arguments); single quotes survive.
+  const quote = (a) => (!a.includes(" ") ? a : win ? psQuote(a) : `"${a}"`);
+  const cmake = (args) =>
+    [prefix, "cmake", ...args.map(quote)].filter(Boolean).join(" ");
+  const configure = cmake([
+    "-S",
+    ".",
+    "-B",
+    "build",
+    ...appConfigureArgs(host),
+  ]);
+  const build = cmake(appBuildArgs("build", host));
+  const daliEnv = portableEnv(daliOnlyEnv(paths, host));
+  // The app finds its DLLs on Path; VS Code expands ${env:Path} to the rest.
+  const runEnv = win
+    ? {
+        ...daliEnv,
+        Path: [
+          portableEnv({ Path: windowsDllDirs(paths).join(";") }).Path,
+          "${env:Path}",
+        ].join(";"),
+      }
+    : daliEnv;
   return {
     "launch.json": {
       version: "0.2.0",
@@ -1358,10 +1425,12 @@ function vscodeFileContents(target, paths, host) {
           name: LAUNCH_NAME,
           type: "lldb",
           request: "launch",
-          program: "${workspaceFolder}/build/" + target,
+          program: win
+            ? `\${workspaceFolder}/build/${BUILD_TYPE}/${target}.exe`
+            : "${workspaceFolder}/build/" + target,
           cwd: "${workspaceFolder}",
           env: {
-            ...portableEnv(daliOnlyEnv(paths, host)),
+            ...runEnv,
             DALI_WINDOW_WIDTH: "480",
             DALI_WINDOW_HEIGHT: "800",
           },
@@ -1375,16 +1444,23 @@ function vscodeFileContents(target, paths, host) {
         {
           label: BUILD_TASK,
           type: "shell",
-          command: [
-            cmake(`-S . -B build ${appConfigureArgs(host).join(" ")}`),
-            cmake("--build build"),
-          ].join(" && "),
+          command: win
+            ? windowsBuildTask(target, configure, build)
+            : `${configure} && ${build}`,
           options: {
             cwd: "${workspaceFolder}",
-            env: portableEnv(daliOnlyEnv(paths, host)),
+            env: daliEnv,
+            ...(win
+              ? {
+                  shell: {
+                    executable: "powershell.exe",
+                    args: ["-NoProfile", "-Command"],
+                  },
+                }
+              : {}),
           },
           group: { kind: "build", isDefault: true },
-          problemMatcher: ["$gcc"],
+          problemMatcher: [win ? "$msCompile" : "$gcc"],
         },
       ],
     },
@@ -1412,6 +1488,13 @@ function writeVscodeFiles(projectDir, target, paths, host) {
   if (skipped.length) {
     warnings.push(
       `${skipped.join(", ")} already exist and were left unchanged; the "${LAUNCH_NAME}" launch configuration needs to be in launch.json.`,
+    );
+  }
+  // build drops a cache made with another generator (Ninja from an older
+  // plugin) or platform; the "DALi: Build" task cannot, and CMake refuses it.
+  if (staleCache(path.join(projectDir, "build"), appConfigureArgs(host))) {
+    warnings.push(
+      `build/ was configured with another CMake generator or platform, so the "${BUILD_TASK}" task would fail. Run the build action once, or delete build/CMakeCache.txt and build/CMakeFiles, before debugging in VS Code.`,
     );
   }
   return { written, skipped, warnings };
@@ -1442,15 +1525,6 @@ async function vscode({ project, workspace } = {}) {
   const host = detectHost();
   const paths = workspacePaths(resolveWorkspace(workspace));
   const projectDir = path.resolve(project || process.cwd());
-  if (host.platform === "win32") {
-    return formatError(
-      COMMAND,
-      "invalid_parameters",
-      "VS Code debugging files are not generated on Windows yet.",
-      null,
-      env.startTime,
-    );
-  }
   if (!fs.existsSync(path.join(projectDir, "CMakeLists.txt"))) {
     return formatError(
       COMMAND,
@@ -1932,6 +2006,7 @@ module.exports = {
   appBuildArgs,
   binaryPath,
   windowsAppProblem,
+  windowsBuildTask,
   staleCache,
   DALI_PINS,
   cloneRepos,

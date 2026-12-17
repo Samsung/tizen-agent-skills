@@ -406,7 +406,7 @@ export const SDK_SPECS: CommandSpec[] = [
   {
     name: "dali-desktop",
     description:
-      "DALi3 desktop development without an emulator: check the host, set up (build dalihub dali-core, dali-adaptor and dali-ui into <workspace>/dali-env; 30-90 min the first time, incremental after), create a DALi C++ app, build it, run it in a desktop window, debug it with lldb (stop at a breakpoint or crash and return the stack and variables), or write the VS Code debugging files (CodeLLDB). Everything is built with debug info. Verified on macOS (Apple Silicon), Ubuntu and Windows; the VS Code files are for macOS and Ubuntu.",
+      "DALi3 desktop development without an emulator: check the host, set up (build dalihub dali-core, dali-adaptor and dali-ui into <workspace>/dali-env; 30-90 min the first time, incremental after), create a DALi C++ app, build it, run it in a desktop window, debug it with lldb (stop at a breakpoint or crash and return the stack and variables), or write the VS Code debugging files (CodeLLDB). Everything is built with debug info. Verified on macOS (Apple Silicon), Ubuntu and Windows.",
     requiresSdk: false,
     options: [
       {

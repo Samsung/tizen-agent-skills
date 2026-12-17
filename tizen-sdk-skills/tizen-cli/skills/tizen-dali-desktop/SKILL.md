@@ -16,7 +16,7 @@ metadata:
 
 ## When to use
 Building DALi3 on the developer's own machine and creating, running or debugging a DALi C++ app
-in a desktop window. Verified on macOS (Apple Silicon), Ubuntu and Windows (the VS Code files are for macOS and Ubuntu).
+in a desktop window. Verified on macOS (Apple Silicon), Ubuntu and Windows.
 A desktop binary does not run on Tizen. When a DALi (달리) app request does not say where the app runs, ask before `create`: a desktop window (this) or a Tizen app on an emulator/device (`tizen-create-project`, Platform type).
 
 ## Command
@@ -53,7 +53,7 @@ click in the app window before `--timeout`: tell them before running.
   `url`, `branch` (`null` on a checked-out tag), `tag`, `commit`, `date` and `subject`; report them. On Ubuntu, missing apt packages come back as
   `needs_action` with the `sudo apt-get install` line in `suggested_fix.command` for the user —
   never run sudo yourself.
-- `create`: `project_path`, `files` (with `.vscode/launch.json`/`tasks.json` except on Windows).
+- `create`: `project_path`, `files` (with `.vscode/launch.json`/`tasks.json`).
 - `run`: `pid`, `log`, `window`, `stop_command`; the app keeps running.
 - `vscode`: `written`, `skipped`, `launch_configuration`, `codelldb` (extension, pinned VSIX and its SHA-256).
 - `debug`: `status` `stopped`, `crashed`, `exited` or `timeout`; `stop_reason`, `frames`,
