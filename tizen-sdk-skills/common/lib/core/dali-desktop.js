@@ -560,7 +560,6 @@ async function check({ workspace } = {}) {
   return env.success({
     message: sources ? `Sources: ${sources}` : "DALi sources not cloned yet.",
     host,
-    verified: host.platform === "darwin",
     workspace: paths.workspace,
     dali_env: paths.daliEnv,
     dali_env_ready: ready,

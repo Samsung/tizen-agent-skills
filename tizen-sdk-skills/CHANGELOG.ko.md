@@ -77,6 +77,8 @@
   묻습니다. 이 규칙은 `tizen-create-project`의 라우팅 규칙, `tizen-dali-desktop` 스킬과
   에이전트(트리거에 한글 표기 "달리" 추가), 가드 프롬프트에 들어 있고, `tizen-install-app`은
   DALi 데스크톱 앱을 기기가 아니라 `tizen-dali-desktop run`으로 실행한다고 안내합니다.
+- **`dali-desktop check`가 더 이상 `verified`를 돌려주지 않습니다.** 검증을 마친 Ubuntu와
+  Windows에서도 `false`였고, 이 값을 읽는 곳이 없었습니다.
 - **`README.md`가 한 장 요약이 되었습니다.** 기존 빠른 가이드(`quick-guide.md`,
   `quick-guide.ko.md`)가 `README.md` / `README.ko.md`가 되고, 전체 README는
   `README_FULL.md` / `README_FULL.ko.md`로 옮겼습니다. `README.md#quick-start`, `#development`처럼
