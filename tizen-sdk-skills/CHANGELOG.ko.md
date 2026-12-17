@@ -65,6 +65,15 @@
   프롬프트·CLI 디버깅 장면을 담았습니다. VS Code 커맨드 팔레트 가이드에 DALi 데스크톱 절을
   추가했습니다.
 
+### 변경
+
+- **`README.md`가 한 장 요약이 되었습니다.** 기존 빠른 가이드(`quick-guide.md`,
+  `quick-guide.ko.md`)가 `README.md` / `README.ko.md`가 되고, 전체 README는
+  `README_FULL.md` / `README_FULL.ko.md`로 옮겼습니다. `README.md#quick-start`, `#development`처럼
+  전체 README의 절을 가리키던 링크는 이제 `README_FULL.md`를 가리키며, `quick-guide.md`는 더 이상
+  없습니다. `docs/DEVELOPMENT_ENVIRONMENTS.md`에서 앱 개발 환경 6개(DotNET, Web, Native, TV, GBS,
+  DALi 데스크톱)를 비교합니다.
+
 ## [1.13.0] — 2026-12-14
 
 ### 추가

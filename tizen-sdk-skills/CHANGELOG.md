@@ -69,6 +69,15 @@ below use those release tags.
   creating and running an app, and debugging scenes in VS Code and from a prompt or the CLI. The
   VS Code Command Palette guide gains a DALi desktop section.
 
+### Changed
+
+- **`README.md` is now the one-page summary.** The former quick guide (`quick-guide.md`,
+  `quick-guide.ko.md`) became `README.md` / `README.ko.md`, and the full README moved to
+  `README_FULL.md` / `README_FULL.ko.md`. Links to sections of the full README, such as
+  `README.md#quick-start` or `#development`, now point at `README_FULL.md`; `quick-guide.md`
+  no longer exists. `docs/DEVELOPMENT_ENVIRONMENTS.md` compares the six app development
+  environments (DotNET, Web, Native, TV, GBS, DALi desktop).
+
 ## [1.13.0] — 2026-12-14
 
 ### Added
