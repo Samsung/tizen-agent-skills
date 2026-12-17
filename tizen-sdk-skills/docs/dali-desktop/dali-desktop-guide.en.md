@@ -176,7 +176,7 @@ The name starts with a letter and holds letters, digits, `-` and `_` (64 charact
 
 ```text
 HelloDali/
-├── CMakeLists.txt        links dali3-ui-foundation and dali3-adaptor through pkg-config
+├── CMakeLists.txt        links dali3-ui-foundation and dali3-adaptor through pkg-config (Windows: the dali-env headers and libraries directly)
 ├── src/main.cpp          dali-ui sample: a blue View and a red button in a yellow Layout
 └── .vscode/
     ├── launch.json       "DALi: Debug" (CodeLLDB)

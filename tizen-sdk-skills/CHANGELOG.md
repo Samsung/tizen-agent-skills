@@ -34,6 +34,9 @@ below use those release tags.
   workload, CMake, Ninja and Git — then runs the `dalihub/windows-dependencies` scripts. A
   Windows `dali-env` counts as ready by its CMake package config
   (`share/dali3-ui-foundation/dali3-ui-foundation-config.cmake`), as it has no pkg-config file.
+  On Windows, apps link the `dali-env` headers and libraries directly instead of through
+  pkg-config and build with the Visual Studio generator, which finds MSVC outside a developer
+  prompt; the executable is `build\Debug\<app>.exe`.
 - **`tizen-sdk dali-desktop` and DALi entries in the VS Code Command Palette.** The CLI gains
   `dali-desktop --action check|setup|create|build|run`, and the extension adds **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App** and **Run App**. Create App asks for

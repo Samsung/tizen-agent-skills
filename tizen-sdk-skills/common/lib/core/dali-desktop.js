@@ -932,12 +932,30 @@ project(${name} CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(DALI REQUIRED IMPORTED_TARGET dali3-ui-foundation dali3-adaptor)
-
 add_executable(${name} src/main.cpp)
-target_link_libraries(${name} PRIVATE PkgConfig::DALI)
-set_target_properties(${name} PROPERTIES BUILD_RPATH "\${DALI_LIBRARY_DIRS}")
+
+if(WIN32)
+  # Windows DALi builds install no pkg-config files, and their CMake package
+  # configs do not load third-party targets: link dali-env directly. The
+  # runner puts dali-env on CMAKE_PREFIX_PATH.
+  find_path(DALI_INCLUDE_DIR dali-ui-foundation/dali-ui-foundation.h PATH_SUFFIXES include/dali3)
+  if(NOT DALI_INCLUDE_DIR)
+    message(FATAL_ERROR "DALi headers not found: run dali-desktop setup first.")
+  endif()
+  target_include_directories(${name} PRIVATE \${DALI_INCLUDE_DIR} \${DALI_INCLUDE_DIR}/dali)
+  foreach(lib dali3-ui-foundation dali3-adaptor dali3-core)
+    find_library(DALI_LIB_\${lib} \${lib})
+    if(NOT DALI_LIB_\${lib})
+      message(FATAL_ERROR "\${lib} not found: run dali-desktop setup first.")
+    endif()
+    target_link_libraries(${name} PRIVATE \${DALI_LIB_\${lib}})
+  endforeach()
+else()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(DALI REQUIRED IMPORTED_TARGET dali3-ui-foundation dali3-adaptor)
+  target_link_libraries(${name} PRIVATE PkgConfig::DALI)
+  set_target_properties(${name} PROPERTIES BUILD_RPATH "\${DALI_LIBRARY_DIRS}")
+endif()
 `;
 }
 
@@ -1054,21 +1072,35 @@ function appTargetName(projectDir) {
 }
 
 function binaryPath(projectDir, target, host) {
-  return path.join(
-    projectDir,
-    "build",
-    host.platform === "win32" ? `${target}.exe` : target,
-  );
+  // The Visual Studio generator puts each configuration in its own folder.
+  return host.platform === "win32"
+    ? path.join(projectDir, "build", BUILD_TYPE, `${target}.exe`)
+    : path.join(projectDir, "build", target);
 }
 
+// Ninja on Windows needs a Visual Studio developer prompt to find MSVC; the
+// Visual Studio generator finds it from any terminal.
 function appConfigureArgs(host) {
+  if (host.platform === "win32") {
+    return ["-G", "Visual Studio 17 2022", "-A", "x64"];
+  }
   return [
+    "-G",
+    "Ninja",
     `-DCMAKE_BUILD_TYPE=${BUILD_TYPE}`,
     ...(host.platform === "darwin"
       ? [
           `-DCMAKE_OSX_ARCHITECTURES=${host.arch === "arm64" ? "arm64" : "x86_64"}`,
         ]
       : []),
+  ];
+}
+
+function appBuildArgs(bld, host) {
+  return [
+    "--build",
+    bld,
+    ...(host.platform === "win32" ? ["--config", BUILD_TYPE] : []),
   ];
 }
 
@@ -1117,11 +1149,11 @@ function buildApp(env, projectDir, paths, host) {
   const conf = runStep(
     "build",
     "cmake",
-    ["-S", projectDir, "-B", bld, "-G", "Ninja", ...appConfigureArgs(host)],
+    ["-S", projectDir, "-B", bld, ...appConfigureArgs(host)],
     opts,
   );
   const res = conf.ok
-    ? runStep("build", "cmake", ["--build", bld], opts)
+    ? runStep("build", "cmake", appBuildArgs(bld, host), opts)
     : conf;
   if (!res.ok) {
     return {
@@ -1204,7 +1236,7 @@ function vscodeFileContents(target, paths, host) {
           label: BUILD_TASK,
           type: "shell",
           command: [
-            cmake(`-S . -B build -G Ninja ${appConfigureArgs(host).join(" ")}`),
+            cmake(`-S . -B build ${appConfigureArgs(host).join(" ")}`),
             cmake("--build build"),
           ].join(" && "),
           options: {
@@ -1731,6 +1763,9 @@ module.exports = {
   codelldbInfo,
   runLldb,
   cmakeListsTemplate,
+  appConfigureArgs,
+  appBuildArgs,
+  binaryPath,
   DALI_PINS,
   cloneRepos,
   latestHint,

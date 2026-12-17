@@ -176,7 +176,7 @@ tizen-sdk dali-desktop --action create --name HelloDali --parent-path ~/dali-app
 
 ```text
 HelloDali/
-├── CMakeLists.txt        pkg-config로 dali3-ui-foundation, dali3-adaptor 연결
+├── CMakeLists.txt        pkg-config로 dali3-ui-foundation, dali3-adaptor 연결 (Windows는 dali-env의 헤더·라이브러리 직접 연결)
 ├── src/main.cpp          dali-ui 예제: 노란 Layout 안에 파란 View와 빨간 버튼
 └── .vscode/
     ├── launch.json       "DALi: Debug" (CodeLLDB)

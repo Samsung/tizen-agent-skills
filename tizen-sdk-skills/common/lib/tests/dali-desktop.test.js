@@ -297,6 +297,45 @@ test("dali-env is ready by the pkg-config file, on Windows by the CMake config",
   );
 });
 
+test("app build: Visual Studio generator and CMake packages on Windows, Ninja and pkg-config elsewhere", () => {
+  const win = { platform: "win32", arch: "x64" };
+  const mac = { platform: "darwin", arch: "arm64" };
+  assert.deepStrictEqual(dali.appConfigureArgs(win), [
+    "-G",
+    "Visual Studio 17 2022",
+    "-A",
+    "x64",
+  ]);
+  assert.deepStrictEqual(dali.appConfigureArgs(mac).slice(0, 2), [
+    "-G",
+    "Ninja",
+  ]);
+  assert.deepStrictEqual(dali.appBuildArgs("b", win), [
+    "--build",
+    "b",
+    "--config",
+    "Debug",
+  ]);
+  assert.deepStrictEqual(dali.appBuildArgs("b", mac), ["--build", "b"]);
+  assert.strictEqual(
+    dali.binaryPath("app", "Hello", win),
+    path.join("app", "build", "Debug", "Hello.exe"),
+  );
+  assert.strictEqual(
+    dali.binaryPath("app", "Hello", mac),
+    path.join("app", "build", "Hello"),
+  );
+  const cm = dali.cmakeListsTemplate("Hello");
+  assert.match(
+    cm,
+    /if\(WIN32\)[\s\S]*find_path\(DALI_INCLUDE_DIR[\s\S]*else\(\)[\s\S]*pkg_check_modules/,
+  );
+  assert.match(
+    cm,
+    /foreach\(lib dali3-ui-foundation dali3-adaptor dali3-core\)/,
+  );
+});
+
 test("Windows tools: winget installs them silently, Visual Studio with the C++ workload", () => {
   assert.deepStrictEqual(Object.keys(dali.WINGET_PACKAGES), [
     "git",
