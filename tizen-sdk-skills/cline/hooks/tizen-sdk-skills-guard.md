@@ -23,7 +23,9 @@ Tizen 관련 작업 시 반드시 준수하세요. (macOS/Linux에서는 훅이 
    `find`/`ls` 로 뒤지지 마세요.
 2. **Tizen 프로젝트 파일 손 생성 금지** — `config.xml` / `tizen-manifest.xml`을 새로
    작성하지 마세요. 손으로 만든 스캐폴드는 빌드/패키징이 안 됩니다. 프로젝트 생성은 항상
-   `tizen-create-project` 스킬(실제 `tz new` 템플릿). **기존** 파일 편집은 허용.
+   `tizen-create-project` 스킬(실제 `tz new` 템플릿). **기존** 파일 편집은 허용. 실행 위치를
+   말하지 않은 DALi(달리) 앱 요청은 먼저 물어보세요 — 데스크톱 창(`tizen-dali-desktop`)인지,
+   에뮬레이터·기기(`tizen-create-project`, Platform 유형)인지.
 3. **`tz install` 플래그** — `-e <serial>`(디바이스)과 `-p <절대경로 패키지>`만 받습니다.
    `-s`/`-d`/`-b`/`-w`는 없습니다. 설치는 install-app 러너(`project-manager-cli.js`)를 쓰세요.
 4. **`tz build`/`pack`은 `-w <프로젝트 디렉토리>`** — `-p` 아님. 빌드 기본은 **항상

@@ -3,7 +3,7 @@ name: tizen-create-project
 description: Create Tizen project or app, tizen create project, RPK resource project, 타이젠 프로젝트 생성, 타이젠 앱 생성, 타이젠 리소스 패키지 생성, 타이젠 앱 만들어줘, 웹앱 만들어줘, 웹앱 생성, 네이티브 앱 만들어줘, 닷넷 앱 만들어줘, Tizen 프로젝트 만들기, 앱 생성, 새 앱, 프로젝트 시작, make a tizen app, create webapp, import wgt, import WGT as a project, WGT 가져오기, wgt 임포트, wgt to project, 프로젝트 삭제, 프로젝트 삭제해줘, 타이젠 프로젝트 삭제, 프로젝트 지워줘, 프로젝트 폴더 삭제, 프로젝트 정리, delete project, delete tizen project, remove project, clean up projects. Owns the project-directory lifecycle through tizen-cli on the SDK host — create-project (Native, DotNET, WebApp, standalone RPK, TV, Platform) from real SDK templates, import-wgt, project-delete. NEVER hand-write config.xml / tizen-manifest.xml, unzip a .wgt, or rm -rf / Remove-Item a project yourself — ALWAYS use these commands. Full routing rules are in the body.
 metadata:
   author: Samsung Electronics
-  last-updated: "2026-09-22"
+  last-updated: "2026-12-17"
   keywords:
     - Tizen project
     - create tizen project
@@ -29,6 +29,7 @@ These rules were moved out of the frontmatter description (hosts truncate it at 
 - Listing/browsing APP project templates is THIS command set (`tizen-cli tizen-sdk list-templates`) — NEVER locate or run SDK tools directly for that.
 - IMPORTING an existing `.wgt` archive as a Web project is THIS command set (`import-wgt`) — NEVER unzip the archive or hand-write `config.xml` yourself; `tz import-wgt` does both on the SDK host.
 - DELETING a Tizen project directory is THIS command set (`project-delete`) — NEVER `rm -rf` / `Remove-Item` / `del` a project yourself, and never delegate that to a shell command; the delete runs on the SDK host and refuses any path without a Tizen project marker.
+- A DALi (달리) app request that does not say where the app runs — "달리 앱 만들어줘", "DALi 앱 만들어서 실행해줘" — needs a clarifying question BEFORE `list-templates` or `create`: run it in a desktop window on this PC (`tizen-dali-desktop`: `create` → `run`, no SDK or emulator), or build a Tizen app for an emulator/device (Platform/GBS sample `dali-demo`, `create-project --type platform`, an `.rpm` launched with `tizen-install-app --run`). Desktop, PC, 창, macOS/Ubuntu/Windows or dali-env → `tizen-dali-desktop`; tpk, rpm, GBS, emulator or device → this command set.
 - EMULATOR VM templates (screen sizes/resolutions) belong to `tizen-create-emulator`; if the user says just "템플릿" with no qualifier, ask whether they mean app project templates or emulator templates.
 - NEVER hand-write Tizen project files (`config.xml`, `tizen-manifest.xml`) — ALWAYS scaffold from real SDK templates through this command set.
 

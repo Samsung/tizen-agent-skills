@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, DALi 디버깅, debug DALi app, lldb. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, run and debug DALi C++ apps in a desktop window — no emulator or device. For a Tizen package or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead.
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, run and debug DALi C++ apps in a desktop window — no emulator or device. For a Tizen package or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 metadata:
   author: Samsung Electronics
   last-updated: "2026-12-17"
@@ -17,7 +17,7 @@ metadata:
 ## When to use
 Building DALi3 on the developer's own machine and creating, running or debugging a DALi C++ app
 in a desktop window. Verified on macOS (Apple Silicon), Ubuntu and Windows (the VS Code files are for macOS and Ubuntu).
-A desktop binary does not run on Tizen.
+A desktop binary does not run on Tizen. When a DALi (달리) app request does not say where the app runs, ask before `create`: a desktop window (this) or a Tizen app on an emulator/device (`tizen-create-project`, Platform type).
 
 ## Command
 

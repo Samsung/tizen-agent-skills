@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, 맥에서 DALi, macOS/Ubuntu/Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, DALi 디버깅, debug DALi app, lldb. Use this agent to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host and create, build, run and debug (lldb, breakpoint or crash → stack and variables) DALi C++ apps in a desktop window — no emulator or device.
+description: DALi desktop development, DALi 데스크톱 개발, 맥에서 DALi, macOS/Ubuntu/Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb. Use this agent to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host and create, build, run and debug (lldb, breakpoint or crash → stack and variables) DALi C++ apps in a desktop window — no emulator or device. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 tools: Bash, Read, Glob, Grep
 model: sonnet
 maxTurns: 30
@@ -32,6 +32,7 @@ Exit code: `0` = success envelope, `1` = failure / needs_action / error envelope
 
 ## How to proceed
 
+0. When a DALi (달리) app request does not say where the app runs, ask before `create`: a desktop window (this agent) or a Tizen app on an emulator/device (`tizen-create-project`, Platform type `dali-demo`).
 1. Run `check`. If `result.dali_env_ready` is `false`, run `setup` first.
 2. `setup` takes 30–90 minutes the first time: set the Bash tool timeout to 600000 ms; if it times out, re-run the same command — it is incremental.
 3. On Ubuntu a `needs_action` envelope lists missing apt packages; hand the user `errors[0].suggested_fix.command`. Never run `sudo` yourself. On Windows, `setup` installs missing build tools (Visual Studio 2022 Build Tools with C++, CMake, Ninja, Git) with `winget`: tell the user first that a Windows administrator prompt may appear and must be approved. Never probe `vswhere` or run `winget` yourself. On a Windows build or run failure STOP and report — no wrapper scripts (`VsDevCmd`, `vcvars`) and no edits to the generated sample.
