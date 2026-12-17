@@ -199,13 +199,46 @@ test("VS Code files: Windows runs build/Debug/<app>.exe with the DLL folders on 
   assert.strictEqual(dirs.at(-1), "${env:Path}");
   assert.ok(!("LD_LIBRARY_PATH" in launch.env));
   const task = files["tasks.json"].tasks[0];
+  const steps = task.command.split(" && ");
   assert.strictEqual(
-    task.command,
-    'cmake -S . -B build -G "Visual Studio 17 2022" -A x64 && cmake --build build --config Debug',
+    steps[0],
+    'cmake -S . -B build -G "Visual Studio 17 2022" -A x64',
   );
+  // The /vmg check of build/run/debug also gates F5, between configure and
+  // build.
+  assert.strictEqual(steps[1], dali.windowsVmgCheck("HelloDali"));
+  assert.strictEqual(steps[2], "cmake --build build --config Debug");
   assert.strictEqual(task.options.shell.executable, "cmd.exe");
   assert.ok(!("Path" in task.options.env));
   assert.deepStrictEqual(task.problemMatcher, ["$msCompile"]);
+});
+
+test("VS Code files: the Windows build task fails without /vmg in the vcxproj", () => {
+  const check = dali.windowsVmgCheck("HelloDali");
+  // Case-sensitive literal search of every generated HelloDali.vcxproj.
+  assert.match(
+    check,
+    /^\(findstr \/s \/m \/l \/c:"\/vmg" \/c:"-vmg" build\\HelloDali\.vcxproj >nul \|\| \(echo /,
+  );
+  assert.ok(!/ \/i /.test(check), "MSVC options are case-sensitive");
+  assert.ok(check.endsWith(" 1>&2 & exit 1))"));
+  // The message is the one build/run/debug give, with its parentheses
+  // escaped so they do not close cmd's group.
+  const msg = check.slice(
+    check.indexOf("(echo ") + 6,
+    check.lastIndexOf(" 1>&2"),
+  );
+  assert.ok(!/(^|[^^])[()]/.test(msg), "every parenthesis is escaped");
+  assert.match(
+    msg.replace(/\^([()])/g, "$1"),
+    /target_compile_options\(HelloDali PRIVATE \/vmg \/utf-8\)/,
+  );
+  const mac = dali.vscodeFileContents(
+    "HelloDali",
+    dali.workspacePaths("/ws"),
+    ARM_MAC,
+  );
+  assert.ok(!mac["tasks.json"].tasks[0].command.includes("findstr"));
 });
 
 test("VS Code files: paths under home become ${userHome}", () => {

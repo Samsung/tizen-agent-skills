@@ -1194,7 +1194,23 @@ function windowsAppProblem(bld, target) {
   const compile = group[1].match(/<ClCompile>([\s\S]*?)<\/ClCompile>/);
   return compile && /(^|[\s;>])[/-]vmg(?=[\s;<]|$)/m.test(compile[1])
     ? undefined
-    : `${target} is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(${target} PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.`;
+    : noVmgMessage(target);
+}
+
+function noVmgMessage(target) {
+  return `${target} is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(${target} PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.`;
+}
+
+/**
+ * The cmd.exe step of the VS Code build task that stands in for
+ * windowsAppProblem, which the task cannot call: it fails the build when no
+ * generated <target>.vcxproj passes /vmg, so F5 does not start an app that
+ * crashes in its first member function callback. findstr is case-sensitive
+ * like MSVC; ^ keeps the parentheses of the message out of cmd's grouping.
+ */
+function windowsVmgCheck(target) {
+  const msg = noVmgMessage(target).replace(/[()]/g, "^$&");
+  return `(findstr /s /m /l /c:"/vmg" /c:"-vmg" build\\${target}.vcxproj >nul || (echo ${msg} 1>&2 & exit 1))`;
 }
 
 /**
@@ -1397,6 +1413,7 @@ function vscodeFileContents(target, paths, host) {
           type: "shell",
           command: [
             cmake(["-S", ".", "-B", "build", ...appConfigureArgs(host)]),
+            ...(win ? [windowsVmgCheck(target)] : []),
             cmake(appBuildArgs("build", host)),
           ].join(" && "),
           options: {
@@ -1947,6 +1964,7 @@ module.exports = {
   appBuildArgs,
   binaryPath,
   windowsAppProblem,
+  windowsVmgCheck,
   staleCache,
   DALI_PINS,
   cloneRepos,
