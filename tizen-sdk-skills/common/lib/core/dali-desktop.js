@@ -371,10 +371,20 @@ const WINGET_PACKAGES = {
 // winget exit codes for a package that is already installed (no applicable
 // upgrade / already installed): the tool is there, maybe only off PATH.
 const WINGET_ALREADY_INSTALLED = [0x8a15002b, 0x8a150061];
+// Installed, but Windows must restart to finish (the installer's 3010, or
+// winget's reboot-required-to-finish code).
+const WINGET_REBOOT_REQUIRED = [3010, 0x8a150109];
 
-/** Whether a winget exit status means the package is installed. */
-function wingetInstalled(status) {
-  return status === 0 || WINGET_ALREADY_INSTALLED.includes(status >>> 0);
+/**
+ * What a winget exit status means: "installed", "already" (was installed
+ * before), "reboot" (installed, restart pending) or "failed".
+ */
+function wingetResult(status) {
+  if (status === 0) return "installed";
+  const code = status >>> 0;
+  if (WINGET_ALREADY_INSTALLED.includes(code)) return "already";
+  if (WINGET_REBOOT_REQUIRED.includes(code)) return "reboot";
+  return "failed";
 }
 
 function wingetInstallArgs(tool) {
@@ -401,6 +411,9 @@ function vsCppPath() {
     vswhere,
     [
       "-latest",
+      "-version",
+      // The app build uses the "Visual Studio 17 2022" generator.
+      "[17.0,18.0)",
       "-products",
       "*",
       "-requires",
@@ -419,6 +432,27 @@ function windowsMissingTools() {
   );
 }
 
+/**
+ * PATH with the registry entries added after the current ones, keeping
+ * entries only this session has (VS Code, nvm) and dropping duplicates.
+ */
+function mergePath(current, registry) {
+  const seen = new Set();
+  return [current, registry]
+    .join(";")
+    .split(";")
+    .filter((p) => {
+      const key = p
+        .trim()
+        .replace(/[\\/]+$/, "")
+        .toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(";");
+}
+
 // winget updates the registry PATH, not this process: read it back so the
 // tools it just installed are found.
 function refreshWindowsPath(ps) {
@@ -431,7 +465,9 @@ function refreshWindowsPath(ps) {
     ],
     { encoding: "utf8" },
   );
-  if (r.status === 0 && r.stdout.trim()) process.env.Path = r.stdout.trim();
+  if (r.status === 0 && r.stdout.trim()) {
+    process.env.Path = mergePath(process.env.Path || "", r.stdout.trim());
+  }
 }
 
 function installWindowsTools(env, paths, ps) {
@@ -448,6 +484,7 @@ function installWindowsTools(env, paths, ps) {
     );
   }
   const opts = { cwd: paths.workspace, logs: paths.logs };
+  const results = {};
   for (const tool of missing) {
     const res = runStep(
       `winget-${tool}`,
@@ -455,7 +492,8 @@ function installWindowsTools(env, paths, ps) {
       wingetInstallArgs(tool),
       opts,
     );
-    if (!wingetInstalled(res.status)) {
+    results[tool] = wingetResult(res.status);
+    if (results[tool] === "failed") {
       return stepFailure(
         env,
         `winget install ${WINGET_PACKAGES[tool].id}`,
@@ -467,10 +505,20 @@ function installWindowsTools(env, paths, ps) {
   refreshWindowsPath(ps);
   const still = windowsMissingTools();
   if (still.length) {
+    let hint = "Open a new terminal and re-run setup.";
+    if (Object.values(results).includes("reboot")) {
+      hint = "Restart Windows to finish the install, then re-run setup.";
+    } else if (
+      still.includes("visual-studio-cpp") &&
+      results["visual-studio-cpp"] === "already"
+    ) {
+      hint =
+        'Visual Studio 2022 is installed without the C++ tools: open Visual Studio Installer, choose Modify, add "Desktop development with C++" (Build Tools: "C++ build tools"), then re-run setup.';
+    }
     return formatError(
       COMMAND,
       "execution_error",
-      `Installed but still not found: ${still.join(", ")}. Open a new terminal and re-run setup.`,
+      `Installed but still not found: ${still.join(", ")}. ${hint}`,
       null,
       env.startTime,
     );
@@ -1831,7 +1879,8 @@ module.exports = {
   cloneRepos,
   latestHint,
   wingetInstallArgs,
-  wingetInstalled,
+  wingetResult,
+  mergePath,
   installWindowsTools,
   WINGET_PACKAGES,
   APP_NAME_RE,

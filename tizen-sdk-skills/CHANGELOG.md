@@ -31,7 +31,9 @@ below use those release tags.
   verified. On Ubuntu, missing apt packages come back as `needs_action` with the
   `sudo apt-get install` line for the user; the runner never runs `sudo`. On Windows `setup`
   installs the missing build tools with `winget` — Visual Studio 2022 Build Tools with the C++
-  workload, CMake, Ninja and Git — then runs the `dalihub/windows-dependencies` scripts. A
+  workload, CMake, Ninja and Git — then runs the `dalihub/windows-dependencies` scripts. Only Visual Studio 2022 counts, as
+  the app build uses its generator; an install that needs a restart, or a Build Tools without
+  the C++ tools, ends with what to do next. A
   Windows `dali-env` counts as ready by its CMake package config
   (`share/dali3-ui-foundation/dali3-ui-foundation-config.cmake`), as it has no pkg-config file.
   On Windows, apps link the `dali-env` headers and libraries directly instead of through

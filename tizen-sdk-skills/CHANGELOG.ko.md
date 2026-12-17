@@ -29,7 +29,9 @@
   Ubuntu에서 apt 패키지가 없으면 사용자가 실행할 `sudo apt-get install` 명령을 담은
   `needs_action`을 반환하며, runner가 `sudo`를 실행하지는 않습니다. Windows에서는 `setup`이 없는
   빌드 도구(C++ 워크로드를 포함한 Visual Studio 2022 Build Tools, CMake, Ninja, Git)를 `winget`으로
-  설치한 뒤 `dalihub/windows-dependencies` 스크립트를 실행합니다. Windows의 `dali-env`는 pkg-config
+  설치한 뒤 `dalihub/windows-dependencies` 스크립트를 실행합니다. 앱 빌드가 Visual Studio 2022
+  생성기를 쓰므로 Visual Studio 2022만 인정하며, 재시작이 필요한 설치나 C++ 도구가 없는 Build Tools는
+  다음에 할 일을 알려 줍니다. Windows의 `dali-env`는 pkg-config
   파일이 없으므로 CMake 패키지 설정 파일(`share/dali3-ui-foundation/dali3-ui-foundation-config.cmake`)로
   준비 여부를 판단합니다. Windows 앱은 pkg-config 대신 `dali-env`의 헤더와 라이브러리를 직접
   연결하고, 개발자 프롬프트 밖에서도 MSVC를 찾는 Visual Studio 생성기로 빌드합니다. 실행 파일은

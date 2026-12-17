@@ -394,14 +394,26 @@ test("Windows apps without /vmg are refused before building, unless presets may 
   }
 });
 
-test("winget: success and the already-installed codes count as installed", () => {
-  assert.ok(dali.wingetInstalled(0));
-  assert.ok(dali.wingetInstalled(0x8a15002b));
+test("winget: exit codes for installed, already installed and reboot required", () => {
+  assert.strictEqual(dali.wingetResult(0), "installed");
+  assert.strictEqual(dali.wingetResult(0x8a15002b), "already");
   // The same codes as a signed 32-bit status.
-  assert.ok(dali.wingetInstalled(0x8a15002b | 0));
-  assert.ok(dali.wingetInstalled(0x8a150061 | 0));
-  assert.ok(!dali.wingetInstalled(1));
-  assert.ok(!dali.wingetInstalled(-1));
+  assert.strictEqual(dali.wingetResult(0x8a15002b | 0), "already");
+  assert.strictEqual(dali.wingetResult(0x8a150061 | 0), "already");
+  assert.strictEqual(dali.wingetResult(3010), "reboot");
+  assert.strictEqual(dali.wingetResult(0x8a150109 | 0), "reboot");
+  assert.strictEqual(dali.wingetResult(1), "failed");
+  assert.strictEqual(dali.wingetResult(-1), "failed");
+});
+
+test("Windows PATH refresh keeps session-only entries and drops duplicates", () => {
+  assert.strictEqual(
+    dali.mergePath(
+      "C:\\Code\\bin;C:\\Windows;",
+      "C:\\windows\\;C:\\Program Files\\CMake\\bin",
+    ),
+    "C:\\Code\\bin;C:\\Windows;C:\\Program Files\\CMake\\bin",
+  );
 });
 
 test("Windows tool install: winget runs for each missing tool, then PATH is re-read", () => {
