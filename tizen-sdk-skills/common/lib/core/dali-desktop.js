@@ -1108,6 +1108,28 @@ function appBuildArgs(bld, host) {
   ];
 }
 
+/**
+ * Why a Windows app CMakeLists.txt would crash at run time, or undefined.
+ * DALi is built with /vmg; an app without it passes member function pointers
+ * of another size to DALi signals.
+ */
+function windowsAppProblem(cmakeText) {
+  return /\/vmg\b/i.test(cmakeText)
+    ? undefined
+    : "CMakeLists.txt does not compile the app with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(<app> PRIVATE /vmg /utf-8) after add_executable().";
+}
+
+/** Generator recorded in an existing CMake cache, or null. */
+function cachedGenerator(bld) {
+  try {
+    const text = fs.readFileSync(path.join(bld, "CMakeCache.txt"), "utf8");
+    const m = text.match(/^CMAKE_GENERATOR:INTERNAL=(.*)$/m);
+    return m ? m[1].trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 function buildApp(env, projectDir, paths, host) {
   if (!fs.existsSync(path.join(projectDir, "CMakeLists.txt"))) {
     return {
@@ -1143,7 +1165,31 @@ function buildApp(env, projectDir, paths, host) {
       ),
     };
   }
+  if (host.platform === "win32") {
+    const problem = windowsAppProblem(
+      fs.readFileSync(path.join(projectDir, "CMakeLists.txt"), "utf8"),
+    );
+    if (problem) {
+      return {
+        failure: formatError(
+          COMMAND,
+          "invalid_parameters",
+          problem,
+          null,
+          env.startTime,
+        ),
+      };
+    }
+  }
   const bld = path.join(projectDir, "build");
+  // A build folder configured with another generator (Ninja from an older
+  // plugin) makes CMake refuse to configure: drop only its cache.
+  const args = appConfigureArgs(host);
+  const cached = cachedGenerator(bld);
+  if (cached && cached !== args[args.indexOf("-G") + 1]) {
+    fs.rmSync(path.join(bld, "CMakeCache.txt"), { force: true });
+    fs.rmSync(path.join(bld, "CMakeFiles"), { recursive: true, force: true });
+  }
   const opts = {
     cwd: projectDir,
     env: daliEnvVars(paths, host),
@@ -1153,7 +1199,7 @@ function buildApp(env, projectDir, paths, host) {
   const conf = runStep(
     "build",
     "cmake",
-    ["-S", projectDir, "-B", bld, ...appConfigureArgs(host)],
+    ["-S", projectDir, "-B", bld, ...args],
     opts,
   );
   const res = conf.ok
@@ -1770,6 +1816,8 @@ module.exports = {
   appConfigureArgs,
   appBuildArgs,
   binaryPath,
+  windowsAppProblem,
+  cachedGenerator,
   DALI_PINS,
   cloneRepos,
   latestHint,

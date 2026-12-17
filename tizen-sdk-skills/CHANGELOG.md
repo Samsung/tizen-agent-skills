@@ -38,7 +38,8 @@ below use those release tags.
   pkg-config and build with the Visual Studio generator, which finds MSVC outside a developer
   prompt; the executable is `build\Debug\<app>.exe`. The Windows app is compiled with `/vmg`, as
   DALi is: without it the app crashed in `Application::InitSignal` when DALi called the app's
-  member function.
+  member function. `build` and `run` refuse a Windows app without `/vmg` before building, and a
+  `build` folder configured with another CMake generator has its cache cleared before configuring.
 - **`tizen-sdk dali-desktop` and DALi entries in the VS Code Command Palette.** The CLI gains
   `dali-desktop --action check|setup|create|build|run`, and the extension adds **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App** and **Run App**. Create App asks for

@@ -338,6 +338,26 @@ test("app build: Visual Studio generator and CMake packages on Windows, Ninja an
   assert.match(cm, /target_compile_options\(Hello PRIVATE \/vmg \/utf-8\)/);
 });
 
+test("Windows apps without /vmg are refused before building", () => {
+  assert.strictEqual(
+    dali.windowsAppProblem(dali.cmakeListsTemplate("Hello")),
+    undefined,
+  );
+  const old =
+    "add_executable(Hello src/main.cpp)\nfind_package(PkgConfig REQUIRED)\n";
+  assert.match(dali.windowsAppProblem(old), /\/vmg/);
+});
+
+test("a build folder from another CMake generator is detected by its cache", () => {
+  const bld = tmpDir();
+  assert.strictEqual(dali.cachedGenerator(bld), null);
+  fs.writeFileSync(
+    path.join(bld, "CMakeCache.txt"),
+    "CMAKE_BUILD_TYPE:STRING=Debug\nCMAKE_GENERATOR:INTERNAL=Ninja\n",
+  );
+  assert.strictEqual(dali.cachedGenerator(bld), "Ninja");
+});
+
 test("Windows tools: winget installs them silently, Visual Studio with the C++ workload", () => {
   assert.deepStrictEqual(Object.keys(dali.WINGET_PACKAGES), [
     "git",
