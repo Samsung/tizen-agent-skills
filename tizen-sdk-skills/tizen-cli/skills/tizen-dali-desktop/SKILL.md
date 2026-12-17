@@ -65,7 +65,7 @@ last log lines in `errors[0].details`. Do not run brew, vcpkg, cmake, lldb or th
 yourself, delete the workspace or re-clone repositories.
 
 On Windows, `setup` installs missing build tools with `winget` — Visual Studio 2022 Build Tools
-with C++, CMake, Ninja, Git; tell the user to approve the administrator prompts. Do not probe
+with C++, CMake, Ninja, Git; tell the user an administrator prompt may appear and must be approved. Do not probe
 `vswhere`, run `winget` yourself or wrap commands in `powershell -Command "…"`.
 
 ## Result reporting — the envelope MUST be shown to the user

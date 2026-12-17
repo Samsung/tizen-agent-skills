@@ -70,9 +70,11 @@ holding the `sudo apt-get install -y …` line for you to run. Run `setup` again
 | Libraries | `install.ps1` of [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies) |
 | DALi build | `build\windows\build.ps1` of each repository |
 
-`winget` (App Installer) and PowerShell must be there first. Approve the Windows administrator
-prompts (UAC) during the install; Visual Studio Build Tools downloads several GB and takes the
-longest. Tools already installed are skipped.
+`winget` (App Installer) and PowerShell must be there first. Tools installed for the whole
+system (Visual Studio Build Tools, CMake, Git) may show a Windows administrator prompt (UAC):
+approve it when it appears. Ninja goes into the user folder and shows none, and none appear when
+the terminal is already elevated or a PC policy allows it. Visual Studio Build Tools downloads
+several GB and takes the longest. Tools already installed are skipped.
 
 ### Disk use (macOS, measured)
 

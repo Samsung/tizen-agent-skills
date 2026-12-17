@@ -71,8 +71,10 @@ C# NUI 앱은 다루지 않습니다.
 | 의존 라이브러리 | [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies)의 `install.ps1` |
 | DALi 빌드 | 각 저장소의 `build\windows\build.ps1` |
 
-`winget`(앱 설치 관리자)과 PowerShell은 미리 있어야 합니다. 설치 중에 Windows 관리자 권한 확인(UAC)
-창이 뜨면 승인해야 하고, Visual Studio Build Tools는 수 GB를 받으므로 가장 오래 걸립니다. 이미
+`winget`(앱 설치 관리자)과 PowerShell은 미리 있어야 합니다. 시스템 전체에 설치하는
+도구(Visual Studio Build Tools, CMake, Git)는 Windows 관리자 권한 확인(UAC) 창이 뜰 수 있으니 뜨면
+승인하세요. Ninja는 사용자 폴더에 설치돼 창이 뜨지 않고, 터미널이 이미 관리자 권한이거나 PC 정책에
+따라서는 아예 뜨지 않습니다. Visual Studio Build Tools는 수 GB를 받으므로 가장 오래 걸립니다. 이미
 설치된 도구는 건너뜁니다.
 
 ### 디스크 사용량 (macOS, 측정값)
