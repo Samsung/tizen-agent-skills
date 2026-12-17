@@ -29,7 +29,22 @@ below use those release tags.
   build tool runs with `arch -arm64`, also when Node runs under Rosetta. Verified on macOS
   (Apple Silicon); the Ubuntu and Windows paths follow the dalihub READMEs and are not yet
   verified. On Ubuntu, missing apt packages come back as `needs_action` with the
-  `sudo apt-get install` line for the user; the runner never runs `sudo`.
+  `sudo apt-get install` line for the user; the runner never runs `sudo`. On Windows `setup`
+  installs the missing build tools with `winget` — Visual Studio 2022 Build Tools with the C++
+  workload, CMake, Ninja and Git — then runs the `dalihub/windows-dependencies` scripts. Only Visual Studio 2022 counts, as
+  the app build uses its generator; an install that needs a restart, or a Build Tools without
+  the C++ tools, ends with what to do next; `build` and `run` read the new PATH from the
+  registry, so a fresh install needs no new terminal. The skill and guide list the DALi3 API
+  differences from DALi2 samples (`Color`, `View` geometry, animation looping, `Timer`). A
+  Windows `dali-env` counts as ready by its CMake package config
+  (`share/dali3-ui-foundation/dali3-ui-foundation-config.cmake`), as it has no pkg-config file.
+  On Windows, apps link the `dali-env` headers and libraries directly instead of through
+  pkg-config and build with the Visual Studio generator, which finds MSVC outside a developer
+  prompt; the executable is `build\Debug\<app>.exe`. The Windows app is compiled with `/vmg`, as
+  DALi is: without it the app crashed in `Application::InitSignal` when DALi called the app's
+  member function. `build` and `run` refuse a Windows app whose generated `.vcxproj` has no `/vmg` after
+  configuring and before compiling, and a
+  `build` folder configured with another CMake generator or platform has its cache cleared before configuring.
 - **`tizen-sdk dali-desktop` and DALi entries in the VS Code Command Palette.** The CLI gains
   `dali-desktop --action check|setup|create|build|run`, and the extension adds **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App** and **Run App**. Create App asks for

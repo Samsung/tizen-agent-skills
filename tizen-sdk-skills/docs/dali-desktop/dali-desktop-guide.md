@@ -65,10 +65,17 @@ C# NUI 앱은 다루지 않습니다.
 
 ### Windows
 
-Visual Studio 2022(C++ 데스크톱 개발), CMake, Ninja, Git, PowerShell이 먼저 있어야 합니다.
-`setup`은 [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies)의
-`install.ps1`과 각 저장소의 `build\windows\build.ps1`을 실행합니다. Visual Studio 설치 자체는
-자동화하지 않습니다.
+| 항목 | 내용 |
+|---|---|
+| 빌드 도구 | 없는 것만 `winget`으로 설치: Visual Studio 2022 Build Tools(C++ 워크로드 `Microsoft.VisualStudio.Workload.VCTools`), CMake(`Kitware.CMake`), Ninja(`Ninja-build.Ninja`), Git(`Git.Git`) |
+| 의존 라이브러리 | [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies)의 `install.ps1` |
+| DALi 빌드 | 각 저장소의 `build\windows\build.ps1` |
+
+`winget`(앱 설치 관리자)과 PowerShell은 미리 있어야 합니다. 시스템 전체에 설치하는
+도구(Visual Studio Build Tools, CMake, Git)는 Windows 관리자 권한 확인(UAC) 창이 뜰 수 있으니 뜨면
+승인하세요. Ninja는 사용자 폴더에 설치돼 창이 뜨지 않고, 터미널이 이미 관리자 권한이거나 PC 정책에
+따라서는 아예 뜨지 않습니다. Visual Studio Build Tools는 수 GB를 받으므로 가장 오래 걸립니다. 이미
+설치된 도구는 건너뜁니다.
 
 ### 디스크 사용량 (macOS, 측정값)
 
@@ -169,7 +176,7 @@ tizen-sdk dali-desktop --action create --name HelloDali --parent-path ~/dali-app
 
 ```text
 HelloDali/
-├── CMakeLists.txt        pkg-config로 dali3-ui-foundation, dali3-adaptor 연결
+├── CMakeLists.txt        pkg-config로 dali3-ui-foundation, dali3-adaptor 연결 (Windows는 dali-env의 헤더·라이브러리 직접 연결)
 ├── src/main.cpp          dali-ui 예제: 노란 Layout 안에 파란 View와 빨간 버튼
 └── .vscode/
     ├── launch.json       "DALi: Debug" (CodeLLDB)
@@ -189,6 +196,20 @@ tizen-sdk dali-desktop --action run --project ~/dali-apps/HelloDali
 바뀝니다. `run`은 DALi 시작 로그를 확인하고, 2초 뒤에도 앱이 살아 있을 때만 성공을 돌려줍니다.
 결과에는 `pid`, 로그(`build/run.log`), 종료 명령(`stop_command`)이 들어 있습니다. 앱은 계속 실행되므로
 수정 후 다시 `run`하기 전에 종료하세요.
+
+### 4.4 앱 코드 작성: DALi3 API 차이
+
+DALi2 샘플 코드는 DALi3에서 컴파일되지 않는 경우가 많습니다. 기준은
+`<workspace>/dali-env/include/dali3`의 헤더입니다.
+
+| DALi2 방식 | DALi3 |
+|---|---|
+| `Color`를 타입으로 사용 | `Color`는 `Vector4` 상수의 네임스페이스(`Color::WHITE`)이므로 색상 값은 `Vector4`로 씀 |
+| `view.SetPosition()`, `view.SetSize()` | 레이아웃이 위치와 크기를 관리하므로 `View`에서 삭제됨. 크기는 `SetRequestedWidth`/`SetRequestedHeight`, 위치는 `LayoutMode::STANDALONE`과 함께 `SetRequestedX`/`SetRequestedY` |
+| `animation.SetLooping(true)` | `SetLoopCount(Animation::INFINITE_LOOP)`와 `SetLoopingMode(Animation::LoopingMode::RESTART)`(또는 `AUTO_REVERSE`) |
+| `void`를 반환하는 `Timer::TickSignal` 콜백 | 시그널이 `bool()`이므로 계속하려면 `true`, 멈추려면 `false`를 반환 |
+
+Windows에서도 앱을 `/vmg`로 컴파일하므로 멤버 함수 콜백을 다른 호스트와 똑같이 쓸 수 있습니다.
 
 ## 5. 디버깅
 
@@ -352,6 +373,9 @@ macOS의 `/usr/bin/lldb`는 보안(SIP) 때문에 `DYLD_*` 변수가 지워진 �
 | 앱이 `Assert (gCurrentConfig && UICONFIG_NOT_APPLIED_MESSAGE)`로 종료 | 창을 만들기 전에 `UiConfig::New().Apply()`가 없음. `create`로 만든 템플릿에는 들어 있음 |
 | 빌드가 x86_64로 되거나 링크 오류 | Rosetta 셸에서 직접 빌드함. runner를 쓰거나 `arch -arm64`를 붙임 |
 | 호출 스택의 DALi 프레임에 소스 줄이 없음 | Debug 빌드 이전에 만든 `dali-env`. `setup --skip-deps`로 다시 빌드 |
+| Windows: 앱이 `InitSignal` 등 콜백에서 접근 위반(`0xC0000005`)으로 종료 | 앱이 DALi와 달리 `/vmg` 없이 컴파일됨. `add_executable()` 뒤에 `target_compile_options(<앱> PRIVATE /vmg /utf-8)`를 추가. runner는 CMake 구성 후 컴파일 전에, 생성된 `build\<앱>.vcxproj`에 `/vmg`가 없는 Windows 앱을 거절함(하위 폴더, include 파일, 프리셋, `CXXFLAGS` 등 어디서 설정했든 실제 적용 여부로 판단) |
+| Windows: `Does not match the generator used previously`(또는 `platform used previously`) | 이전 플러그인이 Ninja로 만든 `build` 폴더이거나, `-A Win32` 같은 다른 플랫폼으로 직접 구성한 폴더. runner가 생성기나 플랫폼이 다르면 CMake 캐시만 지우고 다시 구성함 |
+| Windows: `setup`이 `Installed but still not found: visual-studio-cpp`를 보고 | Visual Studio 2022 Build Tools가 C++ 도구 없이 설치되어 있어 `winget`이 건너뜀. Visual Studio Installer에서 수정을 눌러 "C++를 사용한 데스크톱 개발"(Build Tools는 "C++ 빌드 도구")을 추가한 뒤 `setup`을 다시 실행. 메시지가 재시작을 요청하면 먼저 Windows를 재시작. 앱 빌드가 `Visual Studio 17 2022` 생성기를 쓰므로 Visual Studio 2022만 인정함 |
 | VS Code에서 디버깅이 시작되지 않음 (Apple Silicon) | CodeLLDB x64판이 설치됨. Debug App을 실행해 arm64판으로 교체 |
 | 팔레트에 DALi 항목이 보이지 않음 | 확장을 설치·업데이트한 뒤 창을 다시 불러오지 않음. **Developer: Reload Window** |
 | `debug` 결과가 `timeout` | 클릭이 필요한 코드이거나 중단점 위치가 잘못됨. 경고와 `build/debug.log` 확인 |

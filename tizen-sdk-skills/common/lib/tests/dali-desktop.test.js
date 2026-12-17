@@ -36,6 +36,29 @@ function test(name, fn) {
   });
 }
 
+/**
+ * Whether a killed process is gone within a few seconds. A killed child stays
+ * visible to kill(pid, 0) as a zombie until something reaps it, which can lag
+ * in CI containers; on Linux a zombie counts as stopped.
+ */
+async function stopped(pid, ms = 5000) {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return true;
+    }
+    try {
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+      if (stat.slice(stat.lastIndexOf(")") + 2).startsWith("Z")) return true;
+    } catch {
+      // no /proc (macOS) or the process just went away
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return false;
+}
+
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "dali-desktop-test-"));
 }
@@ -232,7 +255,7 @@ test("debug timeout stops lldb and every process below it", async () => {
   }
   assert.strictEqual(res.timedOut, true);
   const pid = Number(fs.readFileSync(log, "utf8").match(/child=(\d+)/)[1]);
-  assert.throws(() => process.kill(pid, 0), /ESRCH/);
+  assert.ok(await stopped(pid), `process ${pid} is still running`);
 });
 
 test("setup clones the pinned commits by default and the branch tips with --latest", () => {
@@ -274,6 +297,238 @@ test("setup clones the pinned commits by default and the branch tips with --late
     latest[0],
     /^clone --depth 1 https:\/\/github\.com\/dalihub\/dali-ui\.git /,
   );
+});
+
+test("dali-env is ready by the pkg-config file, on Windows by the CMake config", () => {
+  const env = path.join("ws", "dali-env");
+  assert.strictEqual(
+    dali.daliEnvMarker(env, "darwin"),
+    path.join(env, "lib", "pkgconfig", "dali3-ui-foundation.pc"),
+  );
+  assert.strictEqual(
+    dali.daliEnvMarker(env, "linux"),
+    dali.daliEnvMarker(env, "darwin"),
+  );
+  assert.strictEqual(
+    dali.daliEnvMarker(env, "win32"),
+    path.join(
+      env,
+      "share",
+      "dali3-ui-foundation",
+      "dali3-ui-foundation-config.cmake",
+    ),
+  );
+});
+
+test("app build: Visual Studio generator and CMake packages on Windows, Ninja and pkg-config elsewhere", () => {
+  const win = { platform: "win32", arch: "x64" };
+  const mac = { platform: "darwin", arch: "arm64" };
+  assert.deepStrictEqual(dali.appConfigureArgs(win), [
+    "-G",
+    "Visual Studio 17 2022",
+    "-A",
+    "x64",
+  ]);
+  assert.deepStrictEqual(dali.appConfigureArgs(mac).slice(0, 2), [
+    "-G",
+    "Ninja",
+  ]);
+  assert.deepStrictEqual(dali.appBuildArgs("b", win), [
+    "--build",
+    "b",
+    "--config",
+    "Debug",
+  ]);
+  assert.deepStrictEqual(dali.appBuildArgs("b", mac), ["--build", "b"]);
+  assert.strictEqual(
+    dali.binaryPath("app", "Hello", win),
+    path.join("app", "build", "Debug", "Hello.exe"),
+  );
+  assert.strictEqual(
+    dali.binaryPath("app", "Hello", mac),
+    path.join("app", "build", "Hello"),
+  );
+  const cm = dali.cmakeListsTemplate("Hello");
+  assert.match(
+    cm,
+    /if\(WIN32\)[\s\S]*find_path\(DALI_INCLUDE_DIR[\s\S]*else\(\)[\s\S]*pkg_check_modules/,
+  );
+  assert.match(
+    cm,
+    /foreach\(lib dali3-ui-foundation dali3-adaptor dali3-core\)/,
+  );
+  // The app must match the member function pointer model DALi is built with.
+  assert.match(cm, /target_compile_options\(Hello PRIVATE \/vmg \/utf-8\)/);
+});
+
+test("Windows apps without /vmg in the generated vcxproj are refused before building", () => {
+  const vcxproj = (options, sub = "") => {
+    const bld = tmpDir();
+    fs.mkdirSync(path.join(bld, sub), { recursive: true });
+    fs.writeFileSync(
+      path.join(bld, sub, "Hello.vcxproj"),
+      [
+        "<ProjectName>demo-vmg</ProjectName>",
+        `<ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">`,
+        `<ClCompile><AdditionalOptions>%(AdditionalOptions) ${options}</AdditionalOptions></ClCompile>`,
+        "</ItemDefinitionGroup>",
+        `<ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">`,
+        "<ClCompile><AdditionalOptions>%(AdditionalOptions) /vmg</AdditionalOptions></ClCompile>",
+        "</ItemDefinitionGroup>",
+      ].join("\n"),
+    );
+    return bld;
+  };
+  assert.strictEqual(
+    dali.windowsAppProblem(vcxproj("/utf-8 /vmg"), "Hello"),
+    undefined,
+  );
+  // A target added with add_subdirectory(), and MSVC's dash form.
+  assert.strictEqual(
+    dali.windowsAppProblem(vcxproj("-vmg", "app"), "Hello"),
+    undefined,
+  );
+  // A name that merely contains "-vmg" does not count.
+  assert.match(
+    dali.windowsAppProblem(vcxproj("/utf-8"), "Hello"),
+    /Hello is not compiled with \/vmg[\s\S]*target_compile_options\(Hello PRIVATE \/vmg/,
+  );
+  // Only Debug is built: /vmg in Release alone does not count, and MSVC
+  // options are case-sensitive.
+  assert.match(dali.windowsAppProblem(vcxproj("/utf-8"), "Hello"), /\/vmg/);
+  assert.match(dali.windowsAppProblem(vcxproj("/VMG"), "Hello"), /\/vmg/);
+  // No vcxproj (another generator): nothing to check.
+  assert.strictEqual(dali.windowsAppProblem(tmpDir(), "Hello"), undefined);
+});
+
+test("winget: exit codes for installed, already installed and reboot required", () => {
+  assert.strictEqual(dali.wingetResult(0), "installed");
+  assert.strictEqual(dali.wingetResult(0x8a15002b), "already");
+  // The same codes as a signed 32-bit status.
+  assert.strictEqual(dali.wingetResult(0x8a15002b | 0), "already");
+  assert.strictEqual(dali.wingetResult(0x8a150061 | 0), "already");
+  assert.strictEqual(dali.wingetResult(3010), "reboot");
+  assert.strictEqual(dali.wingetResult(0x8a150109 | 0), "reboot");
+  assert.strictEqual(dali.wingetResult(1), "failed");
+  assert.strictEqual(dali.wingetResult(-1), "failed");
+});
+
+test("Windows PATH refresh keeps session-only entries and drops duplicates", () => {
+  assert.strictEqual(
+    dali.mergePath(
+      "C:\\Code\\bin;C:\\Windows;",
+      "C:\\windows\\;C:\\Program Files\\CMake\\bin",
+    ),
+    "C:\\Code\\bin;C:\\Windows;C:\\Program Files\\CMake\\bin",
+  );
+});
+
+test("Windows tool install: winget runs for each missing tool, then PATH is re-read", () => {
+  if (process.platform === "win32") return;
+  // Stand-ins: winget records its arguments, powershell prints a PATH that
+  // still has no Visual Studio, so the install must end as "still not found".
+  const bin = tmpDir();
+  const record = path.join(tmpDir(), "winget-args");
+  fs.writeFileSync(
+    path.join(bin, "winget"),
+    `#!/bin/sh\necho "$*" >> "${record}"\nexit ${"$"}{WINGET_EXIT:-0}\n`,
+    { mode: 0o755 },
+  );
+  fs.writeFileSync(path.join(bin, "ps"), `#!/bin/sh\necho "$PATH"\n`, {
+    mode: 0o755,
+  });
+  const paths = dali.workspacePaths(tmpDir());
+  const env = new (require("../envelope/envelope").Envelope)("t");
+  const saved = { PATH: process.env.PATH, Path: process.env.Path };
+  process.env.PATH = bin + path.delimiter + saved.PATH;
+  const restore = () => {
+    process.env.PATH = saved.PATH;
+    if (saved.Path === undefined) delete process.env.Path;
+    else process.env.Path = saved.Path;
+  };
+  let ok, failed;
+  try {
+    ok = dali.installWindowsTools(env, paths, path.join(bin, "ps"));
+    process.env.WINGET_EXIT = "1";
+    failed = dali.installWindowsTools(env, paths, path.join(bin, "ps"));
+  } finally {
+    delete process.env.WINGET_EXIT;
+    restore();
+  }
+  const calls = fs.readFileSync(record, "utf8").trim().split("\n");
+  assert.ok(
+    calls.some((c) => c.includes("Microsoft.VisualStudio.2022.BuildTools")),
+  );
+  assert.match(ok.errors[0].message, /still not found: .*visual-studio-cpp/);
+  assert.match(ok.errors[0].message, /Visual Studio Installer/);
+  assert.match(failed.errors[0].message, /winget install/);
+});
+
+test("Windows app env: DALi folders go into the existing Path key, not a second PATH", () => {
+  const saved = { PATH: process.env.PATH, Path: process.env.Path };
+  delete process.env.PATH;
+  process.env.Path = "C:\\Windows";
+  let vars;
+  try {
+    vars = dali.daliEnvVars(dali.workspacePaths(tmpDir()), {
+      platform: "win32",
+    });
+  } finally {
+    process.env.PATH = saved.PATH;
+    if (saved.Path === undefined) delete process.env.Path;
+    else process.env.Path = saved.Path;
+  }
+  assert.deepStrictEqual(
+    Object.keys(vars).filter((k) => k.toUpperCase() === "PATH"),
+    ["Path"],
+  );
+  assert.ok(vars.Path.endsWith("C:\\Windows"));
+});
+
+test("a build folder from another CMake generator or platform is detected by its cache", () => {
+  const bld = tmpDir();
+  const vs = ["-G", "Visual Studio 17 2022", "-A", "x64"];
+  assert.strictEqual(dali.staleCache(bld, vs), false);
+  const cache = (gen, platform) =>
+    fs.writeFileSync(
+      path.join(bld, "CMakeCache.txt"),
+      `CMAKE_GENERATOR:INTERNAL=${gen}\nCMAKE_GENERATOR_PLATFORM:INTERNAL=${platform}\n`,
+    );
+  cache("Ninja", "");
+  assert.strictEqual(dali.staleCache(bld, vs), true);
+  assert.strictEqual(dali.staleCache(bld, ["-G", "Ninja"]), false);
+  cache("Visual Studio 17 2022", "Win32");
+  assert.strictEqual(dali.staleCache(bld, vs), true);
+  cache("Visual Studio 17 2022", "x64");
+  assert.strictEqual(dali.staleCache(bld, vs), false);
+});
+
+test("Windows tools: winget installs them silently, Visual Studio with the C++ workload", () => {
+  assert.deepStrictEqual(Object.keys(dali.WINGET_PACKAGES), [
+    "git",
+    "cmake",
+    "ninja",
+    "visual-studio-cpp",
+  ]);
+  for (const tool of Object.keys(dali.WINGET_PACKAGES)) {
+    const args = dali.wingetInstallArgs(tool);
+    assert.strictEqual(args[0], "install");
+    assert.ok(args.includes(dali.WINGET_PACKAGES[tool].id));
+    for (const flag of [
+      "--exact",
+      "--accept-package-agreements",
+      "--accept-source-agreements",
+      "--disable-interactivity",
+    ]) {
+      assert.ok(args.includes(flag), `${tool} ${flag}`);
+    }
+  }
+  assert.ok(dali.wingetInstallArgs("git").includes("--silent"));
+  const vs = dali.wingetInstallArgs("visual-studio-cpp");
+  const override = vs[vs.indexOf("--override") + 1];
+  assert.match(override, /--add Microsoft\.VisualStudio\.Workload\.VCTools/);
+  assert.match(override, /--wait/);
+  assert.match(override, /--quiet/);
 });
 
 test("--latest failure hint keeps the workspace and names the DALi folders", () => {

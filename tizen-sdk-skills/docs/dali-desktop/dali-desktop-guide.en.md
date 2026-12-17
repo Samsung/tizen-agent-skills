@@ -64,10 +64,17 @@ holding the `sudo apt-get install -y …` line for you to run. Run `setup` again
 
 ### Windows
 
-Visual Studio 2022 (Desktop development with C++), CMake, Ninja, Git and PowerShell must be there
-first. `setup` runs `install.ps1` of
-[dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies) and each repository's
-`build\windows\build.ps1`. Installing Visual Studio itself is not automated.
+| Item | Details |
+|---|---|
+| Build tools | Only the missing ones, with `winget`: Visual Studio 2022 Build Tools (C++ workload `Microsoft.VisualStudio.Workload.VCTools`), CMake (`Kitware.CMake`), Ninja (`Ninja-build.Ninja`), Git (`Git.Git`) |
+| Libraries | `install.ps1` of [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies) |
+| DALi build | `build\windows\build.ps1` of each repository |
+
+`winget` (App Installer) and PowerShell must be there first. Tools installed for the whole
+system (Visual Studio Build Tools, CMake, Git) may show a Windows administrator prompt (UAC):
+approve it when it appears. Ninja goes into the user folder and shows none, and none appear when
+the terminal is already elevated or a PC policy allows it. Visual Studio Build Tools downloads
+several GB and takes the longest. Tools already installed are skipped.
 
 ### Disk use (macOS, measured)
 
@@ -169,7 +176,7 @@ The name starts with a letter and holds letters, digits, `-` and `_` (64 charact
 
 ```text
 HelloDali/
-├── CMakeLists.txt        links dali3-ui-foundation and dali3-adaptor through pkg-config
+├── CMakeLists.txt        links dali3-ui-foundation and dali3-adaptor through pkg-config (Windows: the dali-env headers and libraries directly)
 ├── src/main.cpp          dali-ui sample: a blue View and a red button in a yellow Layout
 └── .vscode/
     ├── launch.json       "DALi: Debug" (CodeLLDB)
@@ -189,6 +196,20 @@ A 480×800 window opens (`--width`, `--height` to change it). Clicking the red b
 square green. `run` waits for DALi's start-up log and succeeds only when the app is still alive two
 seconds later. The result carries the `pid`, the log (`build/run.log`) and `stop_command`. The app
 keeps running, so stop it before the next `run`.
+
+### 4.4 Writing app code: DALi3 API differences
+
+Code from DALi2 samples often does not compile against DALi3. The headers in
+`<workspace>/dali-env/include/dali3` are the reference.
+
+| DALi2 habit | DALi3 |
+|---|---|
+| `Color` as a type | `Color` is a namespace of `Vector4` constants (`Color::WHITE`); use `Vector4` for a color value |
+| `view.SetPosition()`, `view.SetSize()` | Deleted on `View`, as the layout owns geometry. Size: `SetRequestedWidth`/`SetRequestedHeight`. Position: `SetRequestedX`/`SetRequestedY` with `LayoutMode::STANDALONE` |
+| `animation.SetLooping(true)` | `SetLoopCount(Animation::INFINITE_LOOP)` and `SetLoopingMode(Animation::LoopingMode::RESTART)` (or `AUTO_REVERSE`) |
+| `Timer::TickSignal` callback returning `void` | The signal is `bool()`: return `true` to keep ticking, `false` to stop |
+
+On Windows the app is compiled with `/vmg`, so member function callbacks work as on other hosts.
 
 ## 5. Debugging
 
@@ -352,6 +373,9 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 | The app stops with `Assert (gCurrentConfig && UICONFIG_NOT_APPLIED_MESSAGE)` | No `UiConfig::New().Apply()` before the window is created. The `create` template has it |
 | The build comes out x86_64 or fails to link | Built by hand from a Rosetta shell. Use the runner or prefix `arch -arm64` |
 | DALi frames in the call stack have no source lines | `dali-env` was built before debug builds. Rebuild with `setup --skip-deps` |
+| Windows: the app stops with an access violation (`0xC0000005`) in a callback such as `InitSignal` | The app is compiled without `/vmg`, unlike DALi. Add `target_compile_options(<app> PRIVATE /vmg /utf-8)` after `add_executable()`. After configuring and before compiling, the runner refuses a Windows app whose generated `build\<app>.vcxproj` has no `/vmg`, wherever the flag was set (subdirectories, included files, presets, `CXXFLAGS`) |
+| Windows: `Does not match the generator used previously` (or `platform used previously`) | A `build` folder made with Ninja by an older plugin, or configured by hand for another platform such as `-A Win32`. When the generator or platform differs, the runner removes only the CMake cache and configures again |
+| Windows: `setup` says `Installed but still not found: visual-studio-cpp` | Visual Studio 2022 Build Tools is installed without the C++ tools, so `winget` skips it. Open Visual Studio Installer, choose Modify, add "Desktop development with C++" (Build Tools: "C++ build tools"), then re-run `setup`. When the message asks for a restart, restart Windows first. Only Visual Studio 2022 counts, as the app build uses the `Visual Studio 17 2022` generator |
 | Debugging does not start in VS Code (Apple Silicon) | The x64 build of CodeLLDB is installed. Run Debug App to replace it with the arm64 build |
 | No DALi entries in the palette | The extension was installed or updated without a window reload. **Developer: Reload Window** |
 | `debug` ends with `timeout` | The code needs a click, or the breakpoint is in the wrong place. Read the warning and `build/debug.log` |

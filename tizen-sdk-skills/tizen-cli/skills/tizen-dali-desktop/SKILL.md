@@ -33,7 +33,7 @@ tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|run|vscode|d
 | `--parent-path <dir>` | no | cwd | Folder to create the app in (create) |
 | `--project <dir>` | build, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
 | `--width <px>` / `--height <px>` | no | 480 / 800 | Window size (run, debug) |
-| `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check or `install.ps1`; rebuild DALi only (setup) |
+| `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check, or the winget installs and `install.ps1`; rebuild DALi only (setup) |
 | `--latest` | no | off | Clone the branch tips instead of the pinned commits verified to build together (setup; new clones only) |
 | `--break <spec>` | no | — | Breakpoints for debug: `<file>:<line>` or a function name, comma-separated |
 | `--print <expr>` | no | — | Expressions printed at the stop (debug), separated by `;` |
@@ -63,6 +63,25 @@ click in the app window before `--timeout`: tell them before running.
 On a failure envelope, return it and **STOP**. The full log path is in `errors[0].message` and the
 last log lines in `errors[0].details`. Do not run brew, vcpkg, cmake, lldb or the app binary
 yourself, delete the workspace or re-clone repositories.
+
+On Windows, `setup` installs missing build tools with `winget` — Visual Studio 2022 Build Tools
+with C++, CMake, Ninja, Git; tell the user an administrator prompt may appear and must be approved. Do not probe
+`vswhere`, run `winget` yourself or wrap commands in `powershell -Command "…"`. `debug` is not
+supported on Windows. On a Windows build or run failure, report it: no wrapper scripts (`VsDevCmd`,
+lldb) and no edits to the generated sample.
+
+## Writing app code (DALi3 API)
+
+DALi3 differs from DALi2 samples; check `<workspace>/dali-env/include/dali3` before using an API:
+
+- `Color` is a namespace of `Vector4` constants (`Color::WHITE`), not a type: use `Vector4`.
+- `View::SetPosition`/`SetSize` are deleted (the layout owns geometry): use
+  `SetRequestedWidth`/`SetRequestedHeight`, and `SetRequestedX`/`SetRequestedY` with
+  `LayoutMode::STANDALONE`.
+- No `Animation::SetLooping`: use `SetLoopCount(Animation::INFINITE_LOOP)` and `SetLoopingMode`.
+- `Timer::TickSignal()` takes a `bool()` callback: return `true` to keep ticking.
+- On Windows the app is built with `/vmg`, so member function callbacks work: do not rewrite them
+  as free functions.
 
 ## Result reporting — the envelope MUST be shown to the user
 

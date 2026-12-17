@@ -21,9 +21,13 @@ edit–run loop: no package, no signing, no emulator.
 |---|---|
 | macOS (Apple Silicon) | **Verified** — Homebrew + vcpkg (`arm64-osx`) |
 | Ubuntu | Not yet verified — apt packages from `dalihub/dali-ci-env` |
-| Windows | Not yet verified — `dalihub/windows-dependencies` scripts, Visual Studio 2022 |
+| Windows | Not yet verified — `winget` installs the missing build tools, then `dalihub/windows-dependencies` scripts |
 
 Say which status applies when you report a result on Ubuntu or Windows.
+
+**Windows failures.** `debug` is not supported on Windows yet, and a failed `build` or `run` is reported, not worked around: STOP and return the envelope. Do not write your own wrapper scripts (`VsDevCmd`, `vcvars`, lldb) and never edit the generated sample to get past a crash — a crash in the unchanged sample is an environment problem to report. `build` and `run` refuse a Windows app whose generated `.vcxproj` has no `/vmg` after configuring (DALi's member function callbacks would crash); hand the user the line in `errors[0].message`.
+
+**Windows host tools.** `setup` installs the missing ones with `winget`: Visual Studio 2022 Build Tools with the C++ workload, CMake, Ninja and Git (`check` lists them in `result.missing_tools`). Before running `setup`, tell the user that a Windows administrator prompt (UAC) may appear for Visual Studio, CMake or Git and must be approved, and that the Visual Studio download is several GB. Do not probe or install the tools yourself (no hand-written `vswhere`, `where` or `winget` lines, never wrapped in `powershell -Command "…"`, which expands `$null` and `$?` in the outer shell and fails to parse): run `check` or `setup`.
 
 ## Actions
 
@@ -101,7 +105,7 @@ vscode --project <dir> [--workspace <dir>]
 debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>] [--workspace <dir>]
 ```
 
-- `--skip-deps` — skip Homebrew/vcpkg (macOS), apt check (Ubuntu) or `install.ps1` (Windows); rebuild DALi only.
+- `--skip-deps` — skip Homebrew/vcpkg (macOS), apt check (Ubuntu) or the winget installs and `install.ps1` (Windows); rebuild DALi only.
 - `--latest` — clone the branch tips (`dali-core`/`dali-adaptor` `master`, `dali-ui` `devel`) instead of the pinned commits verified to build together. Use it only when the user asks for the latest DALi; the tips can fail to build together.
 - `--name` — a letter, then letters, digits, `-` or `_`.
 - `--width`/`--height` — window size, default 480×800. `--timeout` — start-up wait for `run` (default 20 s), stop wait for `debug` (default 60 s).
@@ -151,6 +155,19 @@ answer must:
 
 Full guide for users (what is installed, measured times, debugging scenes):
 [docs/dali-desktop/dali-desktop-guide.en.md](../../../docs/dali-desktop/dali-desktop-guide.en.md).
+
+## Writing app code (DALi3 API)
+
+DALi3 differs from DALi2 samples; check `<workspace>/dali-env/include/dali3` before using an API:
+
+- `Color` is a namespace of `Vector4` constants (`Color::WHITE`), not a type: use `Vector4`.
+- `View::SetPosition`/`SetSize` are deleted (the layout owns geometry): use
+  `SetRequestedWidth`/`SetRequestedHeight`, and `SetRequestedX`/`SetRequestedY` with
+  `LayoutMode::STANDALONE`.
+- No `Animation::SetLooping`: use `SetLoopCount(Animation::INFINITE_LOOP)` and `SetLoopingMode`.
+- `Timer::TickSignal()` takes a `bool()` callback: return `true` to keep ticking.
+- On Windows the app is built with `/vmg`, so member function callbacks work: do not rewrite them
+  as free functions.
 
 ## Not covered
 

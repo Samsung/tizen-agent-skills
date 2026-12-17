@@ -27,7 +27,20 @@
   Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. macOS(Apple Silicon)에서
   검증했고, Ubuntu와 Windows 경로는 dalihub README를 따르며 아직 검증하지 않았습니다.
   Ubuntu에서 apt 패키지가 없으면 사용자가 실행할 `sudo apt-get install` 명령을 담은
-  `needs_action`을 반환하며, runner가 `sudo`를 실행하지는 않습니다.
+  `needs_action`을 반환하며, runner가 `sudo`를 실행하지는 않습니다. Windows에서는 `setup`이 없는
+  빌드 도구(C++ 워크로드를 포함한 Visual Studio 2022 Build Tools, CMake, Ninja, Git)를 `winget`으로
+  설치한 뒤 `dalihub/windows-dependencies` 스크립트를 실행합니다. 앱 빌드가 Visual Studio 2022
+  생성기를 쓰므로 Visual Studio 2022만 인정하며, 재시작이 필요한 설치나 C++ 도구가 없는 Build Tools는
+  다음에 할 일을 알려 줍니다. `build`와 `run`은 레지스트리에서 새 PATH를 읽으므로 설치 직후에도
+  터미널을 새로 열 필요가 없습니다. 스킬과 가이드에 DALi2 샘플과 다른 DALi3 API(`Color`, `View`
+  위치·크기, 애니메이션 반복, `Timer`)를 정리했습니다. Windows의 `dali-env`는 pkg-config
+  파일이 없으므로 CMake 패키지 설정 파일(`share/dali3-ui-foundation/dali3-ui-foundation-config.cmake`)로
+  준비 여부를 판단합니다. Windows 앱은 pkg-config 대신 `dali-env`의 헤더와 라이브러리를 직접
+  연결하고, 개발자 프롬프트 밖에서도 MSVC를 찾는 Visual Studio 생성기로 빌드합니다. 실행 파일은
+  `build\Debug\<app>.exe`입니다. Windows 앱은 DALi와 같이 `/vmg`로 컴파일합니다. 이 옵션이 없으면
+  DALi가 앱의 멤버 함수를 호출할 때 `Application::InitSignal`에서 크래시가 났습니다. `build`와 `run`은
+  CMake 구성 후 생성된 `.vcxproj`에 `/vmg`가 없는 Windows 앱을 컴파일 전에 거절하고, 다른 CMake 생성기나 플랫폼으로 구성된 `build` 폴더는 구성 전에
+  캐시를 지웁니다.
 - **`tizen-sdk dali-desktop`과 VS Code 커맨드 팔레트의 DALi 항목.** CLI에
   `dali-desktop --action check|setup|create|build|run`이 추가되고, 확장에 **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App**, **Run App**이 추가됩니다. Create

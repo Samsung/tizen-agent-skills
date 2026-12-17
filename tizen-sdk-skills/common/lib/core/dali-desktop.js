@@ -203,9 +203,23 @@ function workspacePaths(ws) {
   };
 }
 
+/**
+ * File that marks a finished dali-env: Windows builds install a CMake package
+ * config instead of the pkg-config file the macOS and Linux builds install.
+ */
+function daliEnvMarker(daliEnv, platform = process.platform) {
+  return platform === "win32"
+    ? path.join(
+        daliEnv,
+        "share",
+        "dali3-ui-foundation",
+        "dali3-ui-foundation-config.cmake",
+      )
+    : path.join(daliEnv, "lib", "pkgconfig", "dali3-ui-foundation.pc");
+}
+
 function daliEnvReady(daliEnv) {
-  const pc = path.join(daliEnv, "lib", "pkgconfig", "dali3-ui-foundation.pc");
-  return fs.existsSync(pc);
+  return fs.existsSync(daliEnvMarker(daliEnv));
 }
 
 /** Environment a DALi app needs at build and run time. */
@@ -244,7 +258,14 @@ function daliEnvVars(paths, host, extra = {}) {
         ),
       );
     }
-    env.PATH = [...bins, env.PATH].filter(Boolean).join(sep);
+    // Windows keeps the variable as "Path"; a second "PATH" key would make
+    // the child see only one of them.
+    const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH");
+    const current = key ? env[key] : undefined;
+    for (const k of Object.keys(env)) {
+      if (k.toUpperCase() === "PATH") delete env[k];
+    }
+    env[key || "Path"] = [...bins, current].filter(Boolean).join(sep);
   }
   env.PKG_CONFIG_PATH = [...pc, env.PKG_CONFIG_PATH].filter(Boolean).join(sep);
   env.CMAKE_PREFIX_PATH = paths.daliEnv;
@@ -336,10 +357,180 @@ function toolStatus(host) {
     tools["pkg-config"] = which("pkg-config");
     tools["dpkg-query"] = which("dpkg-query");
   } else if (host.platform === "win32") {
-    tools.vswhere = findVswhere();
+    tools["visual-studio-cpp"] = vsCppPath();
     tools.powershell = which("pwsh") || which("powershell");
   }
   return tools;
+}
+
+// winget packages setup installs on Windows when the tool is missing.
+const WINGET_PACKAGES = {
+  git: { id: "Git.Git" },
+  cmake: { id: "Kitware.CMake" },
+  ninja: { id: "Ninja-build.Ninja" },
+  "visual-studio-cpp": {
+    id: "Microsoft.VisualStudio.2022.BuildTools",
+    override:
+      "--quiet --wait --norestart --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended",
+  },
+};
+
+// winget exit codes for a package that is already installed (no applicable
+// upgrade / already installed): the tool is there, maybe only off PATH.
+const WINGET_ALREADY_INSTALLED = [0x8a15002b, 0x8a150061];
+// Installed, but Windows must restart to finish (the installer's 3010, or
+// winget's reboot-required-to-finish code).
+const WINGET_REBOOT_REQUIRED = [3010, 0x8a150109];
+
+/**
+ * What a winget exit status means: "installed", "already" (was installed
+ * before), "reboot" (installed, restart pending) or "failed".
+ */
+function wingetResult(status) {
+  if (status === 0) return "installed";
+  const code = status >>> 0;
+  if (WINGET_ALREADY_INSTALLED.includes(code)) return "already";
+  if (WINGET_REBOOT_REQUIRED.includes(code)) return "reboot";
+  return "failed";
+}
+
+function wingetInstallArgs(tool) {
+  const pkg = WINGET_PACKAGES[tool];
+  return [
+    "install",
+    "--id",
+    pkg.id,
+    "--exact",
+    "--source",
+    "winget",
+    "--accept-package-agreements",
+    "--accept-source-agreements",
+    "--disable-interactivity",
+    ...(pkg.override ? ["--override", pkg.override] : ["--silent"]),
+  ];
+}
+
+/** Install path of a Visual Studio with the x64 C++ tools, or null. */
+function vsCppPath() {
+  const vswhere = findVswhere();
+  if (!vswhere) return null;
+  const r = spawnSync(
+    vswhere,
+    [
+      "-latest",
+      "-version",
+      // The app build uses the "Visual Studio 17 2022" generator.
+      "[17.0,18.0)",
+      "-products",
+      "*",
+      "-requires",
+      "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+      "-property",
+      "installationPath",
+    ],
+    { encoding: "utf8" },
+  );
+  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+}
+
+function windowsMissingTools() {
+  return Object.keys(WINGET_PACKAGES).filter((tool) =>
+    tool === "visual-studio-cpp" ? !vsCppPath() : !which(tool),
+  );
+}
+
+/**
+ * PATH with the registry entries added after the current ones, keeping
+ * entries only this session has (VS Code, nvm) and dropping duplicates.
+ */
+function mergePath(current, registry) {
+  const seen = new Set();
+  return [current, registry]
+    .join(";")
+    .split(";")
+    .filter((p) => {
+      const key = p
+        .trim()
+        .replace(/[\\/]+$/, "")
+        .toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(";");
+}
+
+// winget updates the registry PATH, not this process: read it back so the
+// tools it just installed are found.
+function refreshWindowsPath(ps) {
+  if (!ps) return;
+  const r = spawnSync(
+    ps,
+    [
+      "-NoProfile",
+      "-Command",
+      "[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')",
+    ],
+    { encoding: "utf8" },
+  );
+  if (r.status === 0 && r.stdout.trim()) {
+    process.env.Path = mergePath(process.env.Path || "", r.stdout.trim());
+  }
+}
+
+function installWindowsTools(env, paths, ps) {
+  const missing = windowsMissingTools();
+  if (!missing.length) return null;
+  const winget = which("winget");
+  if (!winget) {
+    return formatError(
+      COMMAND,
+      "install_required",
+      `winget (App Installer) is needed to install ${missing.join(", ")}. Install App Installer from the Microsoft Store, or install the tools yourself, then re-run setup.`,
+      null,
+      env.startTime,
+    );
+  }
+  const opts = { cwd: paths.workspace, logs: paths.logs };
+  const results = {};
+  for (const tool of missing) {
+    const res = runStep(
+      `winget-${tool}`,
+      winget,
+      wingetInstallArgs(tool),
+      opts,
+    );
+    results[tool] = wingetResult(res.status);
+    if (results[tool] === "failed") {
+      return stepFailure(
+        env,
+        `winget install ${WINGET_PACKAGES[tool].id}`,
+        res,
+        "If a Windows administrator prompt appeared, approve it, then re-run setup.",
+      );
+    }
+  }
+  refreshWindowsPath(ps);
+  const still = windowsMissingTools();
+  if (still.length) {
+    let hint = "Open a new terminal and re-run setup.";
+    if (Object.values(results).includes("reboot")) {
+      hint = "Restart Windows to finish the install, then re-run setup.";
+    } else if (still.includes("visual-studio-cpp")) {
+      // winget skips (or only upgrades) an installed Build Tools, so the
+      // C++ workload is never added: setup cannot fix this by itself.
+      hint =
+        'Visual Studio 2022 is installed without the C++ tools: open Visual Studio Installer, choose Modify, add "Desktop development with C++" (Build Tools: "C++ build tools"), then re-run setup.';
+    }
+    return formatError(
+      COMMAND,
+      "execution_error",
+      `Installed but still not found: ${still.join(", ")}. ${hint}`,
+      null,
+      env.startTime,
+    );
+  }
+  return null;
 }
 
 function findVswhere() {
@@ -357,6 +548,9 @@ async function check({ workspace } = {}) {
   const env = new Envelope(COMMAND);
   const host = detectHost();
   const paths = workspacePaths(resolveWorkspace(workspace));
+  if (host.platform === "win32") {
+    refreshWindowsPath(which("pwsh") || which("powershell"));
+  }
   const tools = toolStatus(host);
   const ready = daliEnvReady(paths.daliEnv);
   const repos = Object.fromEntries(
@@ -648,14 +842,30 @@ function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
 
 function setupWindows(env, paths, host, { skipDeps, jobs, latest }) {
   const ps = which("pwsh") || which("powershell");
-  if (!findVswhere() || !ps) {
+  if (!ps) {
     return formatError(
       COMMAND,
       "install_required",
-      "Visual Studio 2022 (Desktop development with C++), CMake, Ninja, Git and PowerShell are required. Install them, then re-run setup.",
+      "PowerShell is required. Install it, then re-run setup.",
       null,
       env.startTime,
     );
+  }
+  refreshWindowsPath(ps);
+  if (skipDeps) {
+    const missing = windowsMissingTools();
+    if (missing.length) {
+      return formatError(
+        COMMAND,
+        "install_required",
+        `Missing: ${missing.join(", ")}. Re-run setup without --skip-deps to install them with winget.`,
+        null,
+        env.startTime,
+      );
+    }
+  } else {
+    const fail = installWindowsTools(env, paths, ps);
+    if (fail) return fail;
   }
   const opts = { cwd: paths.workspace, logs: paths.logs };
   let fail = cloneRepos(paths, ["windows-dependencies", ...DALI_REPOS], latest);
@@ -712,7 +922,11 @@ async function setup({
       env.startTime,
     );
   }
-  if (!which("git") || (host.platform !== "darwin" && !which("cmake"))) {
+  // Windows setup installs git and cmake itself.
+  if (
+    host.platform !== "win32" &&
+    (!which("git") || (host.platform !== "darwin" && !which("cmake")))
+  ) {
     return formatError(
       COMMAND,
       "install_required",
@@ -743,7 +957,7 @@ async function setup({
     return formatError(
       COMMAND,
       "execution_error",
-      `The build finished but ${paths.daliEnv} has no dali3-ui-foundation.pc. Check the logs in ${paths.logs}.`,
+      `The build finished but ${daliEnvMarker(paths.daliEnv)} is missing. Check the logs in ${paths.logs}.`,
       null,
       env.startTime,
     );
@@ -782,12 +996,34 @@ project(${name} CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(DALI REQUIRED IMPORTED_TARGET dali3-ui-foundation dali3-adaptor)
-
 add_executable(${name} src/main.cpp)
-target_link_libraries(${name} PRIVATE PkgConfig::DALI)
-set_target_properties(${name} PROPERTIES BUILD_RPATH "\${DALI_LIBRARY_DIRS}")
+
+if(WIN32)
+  # Windows DALi builds install no pkg-config files, and their CMake package
+  # configs do not load third-party targets: link dali-env directly. The
+  # runner puts dali-env on CMAKE_PREFIX_PATH.
+  find_path(DALI_INCLUDE_DIR dali-ui-foundation/dali-ui-foundation.h PATH_SUFFIXES include/dali3)
+  if(NOT DALI_INCLUDE_DIR)
+    message(FATAL_ERROR "DALi headers not found: run dali-desktop setup first.")
+  endif()
+  target_include_directories(${name} PRIVATE \${DALI_INCLUDE_DIR} \${DALI_INCLUDE_DIR}/dali)
+  # DALi is built with /vmg: without it the app passes member function
+  # pointers of another size to DALi signals and crashes when one is called.
+  target_compile_options(${name} PRIVATE /vmg /utf-8)
+  target_compile_definitions(${name} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+  foreach(lib dali3-ui-foundation dali3-adaptor dali3-core)
+    find_library(DALI_LIB_\${lib} \${lib})
+    if(NOT DALI_LIB_\${lib})
+      message(FATAL_ERROR "\${lib} not found: run dali-desktop setup first.")
+    endif()
+    target_link_libraries(${name} PRIVATE \${DALI_LIB_\${lib}})
+  endforeach()
+else()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(DALI REQUIRED IMPORTED_TARGET dali3-ui-foundation dali3-adaptor)
+  target_link_libraries(${name} PRIVATE PkgConfig::DALI)
+  set_target_properties(${name} PROPERTIES BUILD_RPATH "\${DALI_LIBRARY_DIRS}")
+endif()
 `;
 }
 
@@ -904,15 +1140,21 @@ function appTargetName(projectDir) {
 }
 
 function binaryPath(projectDir, target, host) {
-  return path.join(
-    projectDir,
-    "build",
-    host.platform === "win32" ? `${target}.exe` : target,
-  );
+  // The Visual Studio generator puts each configuration in its own folder.
+  return host.platform === "win32"
+    ? path.join(projectDir, "build", BUILD_TYPE, `${target}.exe`)
+    : path.join(projectDir, "build", target);
 }
 
+// Ninja on Windows needs a Visual Studio developer prompt to find MSVC; the
+// Visual Studio generator finds it from any terminal.
 function appConfigureArgs(host) {
+  if (host.platform === "win32") {
+    return ["-G", "Visual Studio 17 2022", "-A", "x64"];
+  }
   return [
+    "-G",
+    "Ninja",
     `-DCMAKE_BUILD_TYPE=${BUILD_TYPE}`,
     ...(host.platform === "darwin"
       ? [
@@ -920,6 +1162,66 @@ function appConfigureArgs(host) {
         ]
       : []),
   ];
+}
+
+function appBuildArgs(bld, host) {
+  return [
+    "--build",
+    bld,
+    ...(host.platform === "win32" ? ["--config", BUILD_TYPE] : []),
+  ];
+}
+
+/**
+ * Why a configured Windows app would crash at run time, or undefined. DALi is
+ * built with /vmg; an app without it passes member function pointers of
+ * another size to DALi signals. The generated <target>.vcxproj holds the
+ * flags CMake resolved from every source (subdirectories, includes, presets,
+ * CXXFLAGS, the cache); MSBuild has no property for /vmg, so it stays in
+ * AdditionalOptions. Without a vcxproj nothing is checked.
+ */
+function windowsAppProblem(bld, target) {
+  const file = fs
+    .readdirSync(bld, { recursive: true })
+    .find((f) => path.basename(f) === `${target}.vcxproj`);
+  if (!file) return undefined;
+  const text = fs.readFileSync(path.join(bld, file), "utf8");
+  // Only the configuration the runner builds counts; MSVC options are
+  // case-sensitive.
+  const group = text.match(
+    new RegExp(
+      `<ItemDefinitionGroup Condition="'\\$\\(Configuration\\)\\|\\$\\(Platform\\)'=='${BUILD_TYPE}\\|x64'">([\\s\\S]*?)</ItemDefinitionGroup>`,
+    ),
+  );
+  if (!group) return undefined;
+  const compile = group[1].match(/<ClCompile>([\s\S]*?)<\/ClCompile>/);
+  return compile && /(^|[\s;>])[/-]vmg(?=[\s;<]|$)/m.test(compile[1])
+    ? undefined
+    : `${target} is not compiled with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(${target} PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.`;
+}
+
+/**
+ * Whether an existing CMake cache was made with another generator or
+ * platform (-A) than configureArgs, which makes CMake refuse to configure.
+ */
+function staleCache(bld, configureArgs) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(bld, "CMakeCache.txt"), "utf8");
+  } catch {
+    return false;
+  }
+  const cached = (name) =>
+    (text.match(new RegExp(`^${name}:INTERNAL=(.*)$`, "m")) || [])[1]?.trim() ||
+    "";
+  const arg = (flag) => {
+    const i = configureArgs.indexOf(flag);
+    return i < 0 ? "" : configureArgs[i + 1];
+  };
+  return (
+    cached("CMAKE_GENERATOR") !== arg("-G") ||
+    cached("CMAKE_GENERATOR_PLATFORM") !== arg("-A")
+  );
 }
 
 function buildApp(env, projectDir, paths, host) {
@@ -945,6 +1247,11 @@ function buildApp(env, projectDir, paths, host) {
       ),
     };
   }
+  // Tools setup just installed are on the registry PATH, not yet on this
+  // terminal's.
+  if (host.platform === "win32") {
+    refreshWindowsPath(which("pwsh") || which("powershell"));
+  }
   const target = appTargetName(projectDir);
   if (!target) {
     return {
@@ -958,6 +1265,13 @@ function buildApp(env, projectDir, paths, host) {
     };
   }
   const bld = path.join(projectDir, "build");
+  // A build folder configured with another generator (Ninja from an older
+  // plugin) or platform makes CMake refuse to configure: drop only its cache.
+  const args = appConfigureArgs(host);
+  if (staleCache(bld, args)) {
+    fs.rmSync(path.join(bld, "CMakeCache.txt"), { force: true });
+    fs.rmSync(path.join(bld, "CMakeFiles"), { recursive: true, force: true });
+  }
   const opts = {
     cwd: projectDir,
     env: daliEnvVars(paths, host),
@@ -967,11 +1281,26 @@ function buildApp(env, projectDir, paths, host) {
   const conf = runStep(
     "build",
     "cmake",
-    ["-S", projectDir, "-B", bld, "-G", "Ninja", ...appConfigureArgs(host)],
+    ["-S", projectDir, "-B", bld, ...args],
     opts,
   );
+  const problem =
+    conf.ok && host.platform === "win32"
+      ? windowsAppProblem(bld, target)
+      : undefined;
+  if (problem) {
+    return {
+      failure: formatError(
+        COMMAND,
+        "invalid_parameters",
+        problem,
+        null,
+        env.startTime,
+      ),
+    };
+  }
   const res = conf.ok
-    ? runStep("build", "cmake", ["--build", bld], opts)
+    ? runStep("build", "cmake", appBuildArgs(bld, host), opts)
     : conf;
   if (!res.ok) {
     return {
@@ -1054,7 +1383,7 @@ function vscodeFileContents(target, paths, host) {
           label: BUILD_TASK,
           type: "shell",
           command: [
-            cmake(`-S . -B build -G Ninja ${appConfigureArgs(host).join(" ")}`),
+            cmake(`-S . -B build ${appConfigureArgs(host).join(" ")}`),
             cmake("--build build"),
           ].join(" && "),
           options: {
@@ -1572,6 +1901,7 @@ module.exports = {
   nativePrefix,
   vcpkgTriplet,
   workspacePaths,
+  daliEnvMarker,
   daliEnvVars,
   setenvText,
   macosConfigureArgs,
@@ -1580,9 +1910,19 @@ module.exports = {
   codelldbInfo,
   runLldb,
   cmakeListsTemplate,
+  appConfigureArgs,
+  appBuildArgs,
+  binaryPath,
+  windowsAppProblem,
+  staleCache,
   DALI_PINS,
   cloneRepos,
   latestHint,
+  wingetInstallArgs,
+  wingetResult,
+  mergePath,
+  installWindowsTools,
+  WINGET_PACKAGES,
   APP_NAME_RE,
   BREW_PACKAGES,
   VCPKG_PACKAGES,
