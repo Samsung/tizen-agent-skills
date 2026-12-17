@@ -82,9 +82,9 @@ flowchart LR
     G --> S["screenshot<br/>에뮬레이터 화면 캡처 (PNG)"]
 ```
 
-| 도메인 | 명령 (36개) |
+| 도메인 | 명령 (37개) |
 |--------|-------------|
-| SDK | `sdk-init`, `sdk-install`, `sdk-install-custom-repo`, `validate-repo-url`, `tv-sdk-install`, `tv-sdk-install-from-zip`, `update-package`, `sdk-repo-info`, `download-emulator-package`, `platform-install`, `platform-list`, `download-mobile-platform`, `install-rootstrap`, `dotnet-setup` |
+| SDK | `sdk-init`, `sdk-install`, `sdk-install-custom-repo`, `validate-repo-url`, `tv-sdk-install`, `tv-sdk-install-from-zip`, `update-package`, `sdk-repo-info`, `download-emulator-package`, `platform-install`, `platform-list`, `download-mobile-platform`, `install-rootstrap`, `dotnet-setup`, `dali-desktop` |
 | Check | `check-node`, `check-disk-space` |
 | Project | `create-project`, `project-delete`, `list-templates`, `import-wgt`, `build-project` |
 | Device | `create-emulator`, `launch-emulator`, `emulator-manager`, `device-manager`, `install-app`, `sdb-helper`, `screenshot`, `file-transfer`, `remote-device` |
@@ -93,6 +93,29 @@ flowchart LR
 | Certificate | `certificate-manager` |
 
 > 점선은 필요할 때만 거치는 단계입니다. DotNET 앱은 `dotnet-setup`, TV 앱은 `tv-sdk-install`이 먼저 필요하고, 실기기·TV에 설치하려면 서명 프로필(`certificate-manager`)과 디바이스 연결(`remote-device`)이 필요합니다. 서명 프로필은 빌드할 때 적용되므로, 프로필을 새로 만들거나 바꾼 뒤에는 다시 빌드합니다.
+
+### 2.1 DALi 데스크톱 개발
+
+`dali-desktop`은 Tizen SDK나 에뮬레이터 없이 쓰는 별도 흐름입니다. 내 PC에서 DALi3를 빌드하고
+DALi C++ 앱을 데스크톱 창으로 실행합니다.
+
+```mermaid
+flowchart LR
+    C["check<br/>도구 · dali-env 확인"] --> S["setup<br/>빌드 도구 + DALi3<br/>~/dali-workspace/dali-env"]
+    S --> N["create<br/>DALi C++ 앱"]
+    N --> R["run<br/>데스크톱 창"]
+    R --> D["debug<br/>lldb · VS Code<br/>macOS · Ubuntu"]
+```
+
+| 호스트 | `setup`이 설치하는 빌드 도구 | 상태 |
+|--------|------------------------------|------|
+| macOS (Apple Silicon) | Homebrew + vcpkg | 검증됨 |
+| Ubuntu | apt 패키지 (안내하는 `sudo apt-get install` 명령은 직접 실행) | 검증됨 |
+| Windows | `winget`: Visual Studio 2022 Build Tools(C++), CMake, Ninja, Git | 검증됨, 디버깅 미지원 |
+
+가장 오래 걸리는 "DALi 개발 환경 만들어줘"를 먼저 요청하고, 다음에 "HelloDali라는 DALi 앱 만들어서
+실행해줘"를 요청합니다. 자세한 내용은 [DALi 데스크톱 개발 가이드](docs/dali-desktop/dali-desktop-guide.md)를
+참고하세요.
 
 ## 3. Quick Start — 설치하고 첫 요청하기
 
@@ -168,6 +191,7 @@ powershell -ExecutionPolicy Bypass -File setup-tizen-sdk.ps1
 - `이 네이티브 앱 GDB로 디버깅해줘`
 - `앱이 죽었어 — dlog 분석해줘`
 - `에뮬레이터 화면 캡처해줘`
+- `DALi 앱 만들어서 데스크톱에서 실행해줘`
 
 **CLI 상태 확인**
 
@@ -190,6 +214,7 @@ powershell -ExecutionPolicy Bypass -File setup-tizen-sdk.ps1
 | 처음 사용하고 AI 호스트에서 바로 써 보고 싶다 | **Quick Start** (위 3장) | setup 실행, SDK 설치, 자연어 요청 |
 | 스크립트 없이 에디터 안에서 설치하고 싶다 | **VS Code 확장** | `.vsix` 설치, 자동 동기화, 훅 병합 |
 | 실기기·TV에 설치하고 싶다 | **인증서 매니저 · 원격 디바이스** | 서명 프로필 생성·선택(`certificate-manager`), IP로 디바이스 연결(`remote-device`), TV SDK 설치 |
+| 에뮬레이터 없이 내 PC에서 DALi C++ 앱을 개발하고 싶다 | **DALi 데스크톱** (위 2.1) | 호스트에서 DALi3 빌드, 앱 생성·실행·디버깅을 데스크톱 창으로 |
 | AI 호스트 없이 터미널·CI에서 쓰고 싶다 | **tizen-sdk CLI** | 빌드, `--doctor`, `--capabilities`, JSON 출력 |
 | 끝까지 따라 하는 시나리오가 필요하다 | **사용 사례 & 워크스루 문서** | Native/Web/.NET 앱, GDB·CDP·netcoredbg 디버깅, dlog, 인증서, Playwright |
 | 구조를 이해하거나 기여하고 싶다 | **아키텍처 문서 · CONTRIBUTING.ko.md** | `common/` 단일 소스, 하네스 분리, 테스트 티어, 커밋 규칙 |

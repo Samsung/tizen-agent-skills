@@ -247,6 +247,23 @@ The app closes right after it starts — find out why
 `install-app --run`이나 `launch` 요청에서 실행이 실패했거나 앱이 바로 꺼지면, 어시스턴트가
 먼저 이 로그 분석을 제안합니다.
 
+### DALi 데스크톱 개발 (에뮬레이터 없이)
+
+`tizen-dali-desktop`은 DALi3 라이브러리(dalihub `dali-core`, `dali-adaptor`, `dali-ui`)를 내
+PC에서 빌드하고, DALi C++ 앱을 만들어 데스크톱 창으로 빌드·실행합니다. Tizen SDK, 에뮬레이터,
+서명이 필요 없어 수정·빌드·실행이 몇 초 만에 끝납니다. macOS(Apple Silicon), Ubuntu, Windows에서
+검증했고, lldb 디버깅은 macOS와 Ubuntu에서 됩니다.
+
+```
+맥에 DALi 개발 환경 만들어줘
+HelloDali라는 DALi 앱 만들어서 실행해줘
+Create a DALi app and run it on the desktop
+```
+
+처음 `setup`은 호스트 빌드 도구(Homebrew + vcpkg, apt 패키지, Windows는 `winget`)를 설치하고
+DALi를 `~/dali-workspace/dali-env`에 빌드합니다. 설치 내용, 걸리는 시간, 디버깅은
+[DALi 데스크톱 개발 가이드](docs/dali-desktop/dali-desktop-guide.md)를 참고하세요.
+
 ### 새 버전으로 업데이트
 
 setup이 설치한 훅이 새 세션을 시작할 때 GitHub에서 새 릴리스를 확인(하루 최대 1회)하고, 새
@@ -273,7 +290,7 @@ VS Code 확장은 세션 시작 확인을 설치하지 않으므로 릴리스 Wa
 [GitHub Releases](https://github.com/Samsung/tizen-agent-skills/releases)에서
 새 `.vsix`를 받아 `code --install-extension`으로 기존 설치 위에 설치하세요.
 
-## 명령어 (36개)
+## 명령어 (37개)
 
 아래 각 명령어는 AI 호스트에서는 `tizen-<명령어>` 이름의 스킬(예: `tizen-build-project`)로,
 독립 실행형 CLI에서는 `tizen-sdk <명령어>`로 노출됩니다. 정확한 대응 관계는
@@ -295,6 +312,7 @@ VS Code 확장은 세션 시작 확인을 설치하지 않으므로 릴리스 Wa
 | `download-mobile-platform` | SDK | Tizen 모바일 플랫폼 패키지 다운로드 및 설치 |
 | `install-rootstrap` | SDK | 커스텀 루트스트랩 ZIP을 SDK에 설치 |
 | `dotnet-setup` | SDK | .NET SDK 확인 + Tizen .NET workload 설치 |
+| `dali-desktop` | SDK | 호스트에서 DALi3를 빌드하고 DALi C++ 앱을 데스크톱 창으로 생성·빌드·실행·디버깅 |
 | `check-node` | Check | Node.js 설치 여부 및 PATH 확인 |
 | `check-disk-space` | Check | SDK 설치 전 디스크 여유 공간 확인 |
 | `create-project` | Project | Native/DotNET/WebApp/TV/Platform 프로젝트 생성 (Platform은 GBS로 .rpm 생성) |
@@ -483,6 +501,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 - [SDK 설치 가이드](docs/sdk-install/INSTALLATION_FLOW.md)
 - [사용자 지정 저장소 설치](docs/sdk-install/CUSTOM_REPOSITORY_INSTALL.md)
 - [.NET 설정 E2E](docs/sdk-install/DOTNET_SETUP_E2E.md)
+- [DALi 데스크톱 개발 가이드](docs/dali-desktop/dali-desktop-guide.md) — macOS, Ubuntu, Windows에서 DALi3 C++ 앱을 데스크톱 창으로 개발
 - [TV SDK 설정](docs/tv-setup/TV_SDK_SETUP.md)
 - [WSL 에뮬레이터 가이드](docs/wsl/WSL_EMULATOR_GUIDE.md)
 

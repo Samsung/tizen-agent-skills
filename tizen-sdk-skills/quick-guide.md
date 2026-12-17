@@ -82,9 +82,9 @@ flowchart LR
     G --> S["screenshot<br/>Emulator screen capture (PNG)"]
 ```
 
-| Domain | Commands (36) |
+| Domain | Commands (37) |
 |--------|---------------|
-| SDK | `sdk-init`, `sdk-install`, `sdk-install-custom-repo`, `validate-repo-url`, `tv-sdk-install`, `tv-sdk-install-from-zip`, `update-package`, `sdk-repo-info`, `download-emulator-package`, `platform-install`, `platform-list`, `download-mobile-platform`, `install-rootstrap`, `dotnet-setup` |
+| SDK | `sdk-init`, `sdk-install`, `sdk-install-custom-repo`, `validate-repo-url`, `tv-sdk-install`, `tv-sdk-install-from-zip`, `update-package`, `sdk-repo-info`, `download-emulator-package`, `platform-install`, `platform-list`, `download-mobile-platform`, `install-rootstrap`, `dotnet-setup`, `dali-desktop` |
 | Check | `check-node`, `check-disk-space` |
 | Project | `create-project`, `project-delete`, `list-templates`, `import-wgt`, `build-project` |
 | Device | `create-emulator`, `launch-emulator`, `emulator-manager`, `device-manager`, `install-app`, `sdb-helper`, `screenshot`, `file-transfer`, `remote-device` |
@@ -93,6 +93,29 @@ flowchart LR
 | Certificate | `certificate-manager` |
 
 > Dashed arrows are steps you take only when needed. DotNET apps need `dotnet-setup` first and TV apps need `tv-sdk-install`; installing on a real device or TV needs a signing profile (`certificate-manager`) and a device connection (`remote-device`). The profile is applied at build time, so rebuild after creating or changing it.
+
+### 2.1 DALi desktop development
+
+`dali-desktop` is a separate flow that needs no Tizen SDK or emulator: it builds DALi3 on your
+machine and runs DALi C++ apps in a desktop window.
+
+```mermaid
+flowchart LR
+    C["check<br/>tools · dali-env"] --> S["setup<br/>build tools + DALi3<br/>~/dali-workspace/dali-env"]
+    S --> N["create<br/>DALi C++ app"]
+    N --> R["run<br/>desktop window"]
+    R --> D["debug<br/>lldb · VS Code<br/>macOS · Ubuntu"]
+```
+
+| Host | Build tools that `setup` installs | Status |
+|------|-----------------------------------|--------|
+| macOS (Apple Silicon) | Homebrew + vcpkg | Verified |
+| Ubuntu | apt packages (you run the `sudo apt-get install` line it gives you) | Verified |
+| Windows | `winget`: Visual Studio 2022 Build Tools (C++), CMake, Ninja, Git | Verified, no debugging |
+
+Ask "Set up a DALi development environment" first; it takes the longest. Then "Create a DALi app
+called HelloDali and run it". See the
+[DALi Desktop Development Guide](docs/dali-desktop/dali-desktop-guide.en.md).
 
 ## 3. Quick Start — install and make your first request
 
@@ -168,6 +191,7 @@ It installs into `~/.tizen-sdk-cli`, creates a `tizen-sdk` shim, verifies with
 - `Debug this native app with GDB`
 - `My app crashed — analyze the dlog`
 - `Take a screenshot of the emulator`
+- `Create a DALi app and run it on the desktop`
 
 **CLI status checks**
 
@@ -190,6 +214,7 @@ It installs into `~/.tizen-sdk-cli`, creates a `tizen-sdk` shim, verifies with
 | Try it in an AI host right away as a first-time user | **Quick Start** (section 3) | Run setup, install the SDK, natural-language requests |
 | Install from inside the editor without scripts | **VS Code extension** | Install the `.vsix`, automatic sync, hook merge |
 | Install on a real device or TV | **Certificate manager · remote device** | Create and select a signing profile (`certificate-manager`), connect a device by IP (`remote-device`), install the TV SDK |
+| Develop DALi C++ apps on my PC without an emulator | **DALi desktop** (section 2.1) | Build DALi3 on the host, create, run and debug apps in a desktop window |
 | Use it in a terminal or CI without an AI host | **tizen-sdk CLI** | Build, `--doctor`, `--capabilities`, JSON output |
 | Follow an end-to-end scenario | **Usage and walkthrough docs** | Native/Web/.NET apps, GDB·CDP·netcoredbg debugging, dlog, certificates, Playwright |
 | Understand the structure or contribute | **Architecture docs · CONTRIBUTING.md** | `common/` single source, harness separation, test tiers, commit rules |

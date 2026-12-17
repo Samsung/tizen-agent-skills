@@ -62,9 +62,9 @@ To hear about new versions, choose **Watch → Custom → Releases** on this rep
 | Emulator & device (7) | `tizen-create-emulator`, `tizen-launch-emulator`, `tizen-device-manager`, `tizen-remote-device`, `tizen-sdb-helper`, `tizen-file-transfer`, `tizen-screenshot` |
 | Install, debug & test (7) | `tizen-install-app`, `tizen-gdb-debug` (Native), `tizen-dotnet-debug` (.NET / netcoredbg), `tizen-webapp-debug` (Web / RWI / CDP), `tizen-playwright-test`, `tizen-gtest` (native gtest), `tizen-dlog-analyzer` |
 | Certificates (1) | `tizen-certificate-manager` (local and Samsung online-CA profiles) |
-| DALi desktop (1) | `tizen-dali-desktop` (build DALi3 and run DALi C++ apps in a desktop window — macOS verified) |
+| DALi desktop (1) | `tizen-dali-desktop` (build DALi3 and run DALi C++ apps in a desktop window — verified on macOS, Ubuntu and Windows) |
 
-Details, trigger phrases and the 36 `tizen-sdk` CLI commands are in the plugin's
+Details, trigger phrases and the 37 `tizen-sdk` CLI commands are in the plugin's
 [README](tizen-sdk-skills/README.md) and [Skills Reference](tizen-sdk-skills/docs/SKILLS_REFERENCE.en.md).
 
 ## Featured plugin: tizen-action-skills

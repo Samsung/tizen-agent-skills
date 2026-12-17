@@ -254,6 +254,24 @@ org.example.myapp crashes when I press OK, analyse the logs
 After `install-app --run` or a `launch` request, the assistant offers this log analysis on its
 own when the launch failed or the app did not keep running.
 
+### DALi desktop development (no emulator)
+
+`tizen-dali-desktop` builds the DALi3 libraries (dalihub `dali-core`, `dali-adaptor`,
+`dali-ui`) on your own machine and creates, builds and runs DALi C++ apps in a desktop
+window. No Tizen SDK, emulator or signing is needed, so the edit-build-run loop takes seconds.
+Verified on macOS (Apple Silicon), Ubuntu and Windows; lldb debugging works on macOS and Ubuntu.
+
+```
+Set up a DALi development environment on my Mac
+Create a DALi app called HelloDali and run it
+DALi 앱 만들어서 데스크톱에서 실행해줘
+```
+
+The first `setup` installs the host build tools (Homebrew + vcpkg, apt packages, or `winget`
+on Windows) and builds DALi into `~/dali-workspace/dali-env`. See the
+[DALi Desktop Development Guide](docs/dali-desktop/dali-desktop-guide.en.md) for what is
+installed, how long it takes and debugging.
+
 ### Updating to a new release
 
 When a new session starts, the setup-installed hook checks GitHub for a newer
@@ -285,7 +303,7 @@ instead. To update it, download the new `.vsix` from
 [GitHub Releases](https://github.com/Samsung/tizen-agent-skills/releases) and install it
 over the old one with `code --install-extension`.
 
-## Commands (36)
+## Commands (37)
 
 Every command below is exposed as a skill named `tizen-<command>` in the AI hosts
 (for example `tizen-build-project`) and as `tizen-sdk <command>` in the standalone CLI.
@@ -308,6 +326,7 @@ correspondence.
 | `download-mobile-platform` | SDK | Download and install a Tizen Mobile platform package |
 | `install-rootstrap` | SDK | Install a custom rootstrap ZIP into the SDK |
 | `dotnet-setup` | SDK | Verify .NET SDK + install Tizen .NET workload |
+| `dali-desktop` | SDK | Build DALi3 on the host and create, build, run and debug DALi C++ apps in a desktop window |
 | `check-node` | Check | Verify Node.js is installed and on PATH |
 | `check-disk-space` | Check | Verify free disk space before SDK install |
 | `create-project` | Project | Scaffold a Native/DotNET/WebApp/TV/Platform project (Platform produces .rpm via GBS) |
@@ -503,6 +522,7 @@ before the plugin moved to this repository are not republished here.
 - [SDK Installation Guide](docs/sdk-install/INSTALLATION_FLOW.en.md)
 - [Custom Repository Install](docs/sdk-install/CUSTOM_REPOSITORY_INSTALL.en.md)
 - [.NET Setup E2E](docs/sdk-install/DOTNET_SETUP_E2E.en.md)
+- [DALi Desktop Development Guide](docs/dali-desktop/dali-desktop-guide.en.md) — DALi3 C++ apps in a desktop window on macOS, Ubuntu or Windows
 - [TV SDK Setup](docs/tv-setup/TV_SDK_SETUP.en.md)
 - [WSL Emulator Guide](docs/wsl/WSL_EMULATOR_GUIDE.en.md)
 - [RDS / Fast Deploy Plan](docs/rds/RDS_FAST_DEPLOY_PLAN.en.md)
