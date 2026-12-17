@@ -94,6 +94,8 @@ flowchart LR
 
 > Dashed arrows are steps you take only when needed. DotNET apps need `dotnet-setup` first and TV apps need `tv-sdk-install`; installing on a real device or TV needs a signing profile (`certificate-manager`) and a device connection (`remote-device`). The profile is applied at build time, so rebuild after creating or changing it.
 
+The six app development environments (DotNET, Web, Native, TV, GBS, DALi desktop) are compared in [Development Environments](docs/DEVELOPMENT_ENVIRONMENTS.en.md).
+
 ### 2.1 DALi desktop development
 
 `dali-desktop` is a separate flow that needs no Tizen SDK or emulator: it builds DALi3 on your

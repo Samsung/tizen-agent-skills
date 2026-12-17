@@ -522,6 +522,7 @@ before the plugin moved to this repository are not republished here.
 - [SDK Installation Guide](docs/sdk-install/INSTALLATION_FLOW.en.md)
 - [Custom Repository Install](docs/sdk-install/CUSTOM_REPOSITORY_INSTALL.en.md)
 - [.NET Setup E2E](docs/sdk-install/DOTNET_SETUP_E2E.en.md)
+- [Development Environments](docs/DEVELOPMENT_ENVIRONMENTS.en.md) — the six app development environments (DotNET, Web, Native, TV, GBS, DALi desktop) compared
 - [DALi Desktop Development Guide](docs/dali-desktop/dali-desktop-guide.en.md) — DALi3 C++ apps in a desktop window on macOS, Ubuntu or Windows
 - [TV SDK Setup](docs/tv-setup/TV_SDK_SETUP.en.md)
 - [WSL Emulator Guide](docs/wsl/WSL_EMULATOR_GUIDE.en.md)

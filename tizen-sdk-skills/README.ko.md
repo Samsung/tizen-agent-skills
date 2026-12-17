@@ -94,6 +94,8 @@ flowchart LR
 
 > 점선은 필요할 때만 거치는 단계입니다. DotNET 앱은 `dotnet-setup`, TV 앱은 `tv-sdk-install`이 먼저 필요하고, 실기기·TV에 설치하려면 서명 프로필(`certificate-manager`)과 디바이스 연결(`remote-device`)이 필요합니다. 서명 프로필은 빌드할 때 적용되므로, 프로필을 새로 만들거나 바꾼 뒤에는 다시 빌드합니다.
 
+앱 개발 환경 6개(DotNET, Web, Native, TV, GBS, DALi 데스크톱)의 비교는 [개발 환경 소개](docs/DEVELOPMENT_ENVIRONMENTS.md)에 있습니다.
+
 ### 2.1 DALi 데스크톱 개발
 
 `dali-desktop`은 Tizen SDK나 에뮬레이터 없이 쓰는 별도 흐름입니다. 내 PC에서 DALi3를 빌드하고
