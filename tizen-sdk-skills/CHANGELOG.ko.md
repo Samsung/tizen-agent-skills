@@ -33,7 +33,8 @@
   파일이 없으므로 CMake 패키지 설정 파일(`share/dali3-ui-foundation/dali3-ui-foundation-config.cmake`)로
   준비 여부를 판단합니다. Windows 앱은 pkg-config 대신 `dali-env`의 헤더와 라이브러리를 직접
   연결하고, 개발자 프롬프트 밖에서도 MSVC를 찾는 Visual Studio 생성기로 빌드합니다. 실행 파일은
-  `build\Debug\<app>.exe`입니다.
+  `build\Debug\<app>.exe`입니다. Windows 앱은 DALi와 같이 `/vmg`로 컴파일합니다. 이 옵션이 없으면
+  DALi가 앱의 멤버 함수를 호출할 때 `Application::InitSignal`에서 크래시가 났습니다.
 - **`tizen-sdk dali-desktop`과 VS Code 커맨드 팔레트의 DALi 항목.** CLI에
   `dali-desktop --action check|setup|create|build|run`이 추가되고, 확장에 **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App**, **Run App**이 추가됩니다. Create

@@ -943,6 +943,10 @@ if(WIN32)
     message(FATAL_ERROR "DALi headers not found: run dali-desktop setup first.")
   endif()
   target_include_directories(${name} PRIVATE \${DALI_INCLUDE_DIR} \${DALI_INCLUDE_DIR}/dali)
+  # DALi is built with /vmg: without it the app passes member function
+  # pointers of another size to DALi signals and crashes when one is called.
+  target_compile_options(${name} PRIVATE /vmg /utf-8)
+  target_compile_definitions(${name} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
   foreach(lib dali3-ui-foundation dali3-adaptor dali3-core)
     find_library(DALI_LIB_\${lib} \${lib})
     if(NOT DALI_LIB_\${lib})

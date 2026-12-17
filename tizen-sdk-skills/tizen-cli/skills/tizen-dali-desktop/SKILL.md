@@ -66,7 +66,9 @@ yourself, delete the workspace or re-clone repositories.
 
 On Windows, `setup` installs missing build tools with `winget` — Visual Studio 2022 Build Tools
 with C++, CMake, Ninja, Git; tell the user an administrator prompt may appear and must be approved. Do not probe
-`vswhere`, run `winget` yourself or wrap commands in `powershell -Command "…"`.
+`vswhere`, run `winget` yourself or wrap commands in `powershell -Command "…"`. `debug` is not
+supported on Windows. On a Windows build or run failure, report it: no wrapper scripts (`VsDevCmd`,
+lldb) and no edits to the generated sample.
 
 ## Result reporting — the envelope MUST be shown to the user
 

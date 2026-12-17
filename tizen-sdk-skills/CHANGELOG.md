@@ -36,7 +36,9 @@ below use those release tags.
   (`share/dali3-ui-foundation/dali3-ui-foundation-config.cmake`), as it has no pkg-config file.
   On Windows, apps link the `dali-env` headers and libraries directly instead of through
   pkg-config and build with the Visual Studio generator, which finds MSVC outside a developer
-  prompt; the executable is `build\Debug\<app>.exe`.
+  prompt; the executable is `build\Debug\<app>.exe`. The Windows app is compiled with `/vmg`, as
+  DALi is: without it the app crashed in `Application::InitSignal` when DALi called the app's
+  member function.
 - **`tizen-sdk dali-desktop` and DALi entries in the VS Code Command Palette.** The CLI gains
   `dali-desktop --action check|setup|create|build|run`, and the extension adds **Tizen AI: DALi
   Desktop: Check Environment**, **Set Up**, **Create App** and **Run App**. Create App asks for

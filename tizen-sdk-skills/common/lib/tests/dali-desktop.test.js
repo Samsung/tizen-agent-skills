@@ -334,6 +334,8 @@ test("app build: Visual Studio generator and CMake packages on Windows, Ninja an
     cm,
     /foreach\(lib dali3-ui-foundation dali3-adaptor dali3-core\)/,
   );
+  // The app must match the member function pointer model DALi is built with.
+  assert.match(cm, /target_compile_options\(Hello PRIVATE \/vmg \/utf-8\)/);
 });
 
 test("Windows tools: winget installs them silently, Visual Studio with the C++ workload", () => {
