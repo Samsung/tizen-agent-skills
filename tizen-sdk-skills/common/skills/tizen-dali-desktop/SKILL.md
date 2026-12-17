@@ -140,7 +140,9 @@ with the CodeLLDB extension: open the app folder, then F5 ("DALi: Debug") or the
 **Tizen AI: DALi Desktop: Debug App**. On Apple Silicon only CodeLLDB's arm64 build works —
 `result.codelldb.vsix_url` of `vscode` names it; the marketplace gives the x64 build when VS
 Code runs under Rosetta. A `dali-env` built before debug builds keeps no debug info until
-`setup --skip-deps` is run again. Windows: not generated yet.
+`setup --skip-deps` is run again. On Windows the launch runs `build\Debug\<app>.exe`
+with the DALi DLL folders on `Path`, CodeLLDB comes from the marketplace, and the
+"DALi: Build" task runs in `cmd.exe`; like `build`, it fails when the app is not compiled with `/vmg`.
 
 **IMPORTANT:** On a failure envelope, return it and STOP. The full log path is in
 `errors[0].message`; do not delete the workspace or re-clone repositories.
