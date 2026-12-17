@@ -1,9 +1,9 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, DALi 디버깅, debug DALi app, lldb, run DALi app on desktop, build dali-core dali-adaptor dali-ui. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui, master) on the developer's own macOS, Ubuntu or Windows machine, then create, build, run and debug (lldb) DALi C++ apps in a desktop window — no emulator or device. For a Tizen package (.tpk/.rpm) or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead.
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, run DALi app on desktop, build dali-core dali-adaptor dali-ui. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui, master) on the developer's own macOS, Ubuntu or Windows machine, then create, build, run and debug (lldb) DALi C++ apps in a desktop window — no emulator or device. For a Tizen package (.tpk/.rpm) or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device: ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 metadata:
   author: Samsung Electronics
-  last-updated: "2026-12-16"
+  last-updated: "2026-12-17"
   keywords:
     - DALi
     - DALi3
@@ -24,6 +24,8 @@ edit–run loop: no package, no signing, no emulator.
 | Windows | **Verified** — `winget` installs the missing build tools, then `dalihub/windows-dependencies` scripts |
 
 Say which status applies when you report a result on Ubuntu or Windows.
+
+**Desktop or Tizen?** When a DALi (달리) app request does not say where the app runs — "달리 앱 만들어줘" — ask before `create`: a desktop window on this PC (this skill: `create` → `run`) or a Tizen app on an emulator/device (Platform/GBS sample `dali-demo` through `tizen-create-project --type platform`). A desktop binary does not run on Tizen, and the Platform app does not open a desktop window.
 
 **Windows failures.** `debug` needs lldb from LLVM (when it is missing the envelope gives the `winget` command; hand it to the user), and `vscode` is for macOS and Ubuntu only. A failed `build`, `run` or `debug` is reported, not worked around: STOP and return the envelope. Do not write your own wrapper scripts (`VsDevCmd`, `vcvars`, a hand-run lldb) and never edit the generated sample to get past a crash — a crash in the unchanged sample is an environment problem to report. `build` and `run` refuse a Windows app whose generated `.vcxproj` has no `/vmg` after configuring (DALi's member function callbacks would crash); hand the user the line in `errors[0].message`.
 

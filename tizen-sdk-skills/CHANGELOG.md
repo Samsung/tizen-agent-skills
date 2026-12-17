@@ -75,6 +75,14 @@ below use those release tags.
 
 ### Changed
 
+- **A DALi app request without a target is asked about first.** "달리 앱 만들어줘" went to
+  `tizen-create-project`, though DALi apps are also made for a desktop window by
+  `tizen-dali-desktop`. When the request does not say where the app runs, the agent now asks:
+  a desktop window (`tizen-dali-desktop` `create` → `run`) or an emulator/device (the
+  Platform/GBS sample `dali-demo` through `tizen-create-project`). The rule is in the routing
+  rules of `tizen-create-project`, the `tizen-dali-desktop` skill and agent (whose triggers now
+  include the Korean spelling 달리) and the guard prompt; `tizen-install-app` says a DALi
+  desktop app runs with `tizen-dali-desktop run`, not on a device.
 - **`README.md` is now the one-page summary.** The former quick guide (`quick-guide.md`,
   `quick-guide.ko.md`) became `README.md` / `README.ko.md`, and the full README moved to
   `README_FULL.md` / `README_FULL.ko.md`. Links to sections of the full README, such as

@@ -15,6 +15,7 @@ These rules were moved out of the frontmatter description (hosts truncate it at 
 - Listing/browsing APP project templates is THIS agent (its `list-templates` action) — NEVER locate or run SDK tools directly for that.
 - IMPORTING an existing `.wgt` archive as a Web project is THIS agent (`import-wgt`) — NEVER unzip the archive or hand-write `config.xml` yourself; `tz import-wgt` does both on the SDK host.
 - DELETING a Tizen project directory is THIS agent (its `delete` action) — NEVER `rm -rf` / `Remove-Item` / `del` a project yourself, and never delegate that to a shell command; the delete runs on the SDK host and refuses any path without a Tizen project marker.
+- A DALi (달리) app request that does not say where the app runs — "달리 앱 만들어줘", "DALi 앱 만들어서 실행해줘" — needs a clarifying question BEFORE `list-templates` or `create`: run it in a desktop window on this PC (`tizen-dali-desktop`: `create` → `run`, no SDK or emulator), or build a Tizen app for an emulator/device (Platform/GBS sample `dali-demo`, `create --type platform`, an `.rpm` launched with `tizen-install-app --run`). Desktop, PC, 창, macOS/Ubuntu/Windows or dali-env → `tizen-dali-desktop`; tpk, rpm, GBS, emulator or device → this agent.
 - EMULATOR VM templates (screen sizes/resolutions) belong to `tizen-create-emulator`; if the user says just "템플릿" with no qualifier, ask whether they mean app project templates or emulator templates.
 - NEVER hand-write Tizen project files (`config.xml`, `tizen-manifest.xml`) — ALWAYS scaffold from real SDK templates through this agent.
 

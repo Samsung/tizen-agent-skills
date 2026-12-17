@@ -70,6 +70,13 @@
 
 ### 변경
 
+- **실행 위치를 말하지 않은 DALi 앱 요청은 먼저 물어봅니다.** "달리 앱 만들어줘"가
+  `tizen-create-project`로 갔지만, DALi 앱은 `tizen-dali-desktop`으로 데스크톱 창용으로도
+  만듭니다. 이제 어디서 실행할지 말하지 않으면 데스크톱 창(`tizen-dali-desktop` `create` →
+  `run`)인지, 에뮬레이터·기기(`tizen-create-project`의 Platform/GBS 샘플 `dali-demo`)인지
+  묻습니다. 이 규칙은 `tizen-create-project`의 라우팅 규칙, `tizen-dali-desktop` 스킬과
+  에이전트(트리거에 한글 표기 "달리" 추가), 가드 프롬프트에 들어 있고, `tizen-install-app`은
+  DALi 데스크톱 앱을 기기가 아니라 `tizen-dali-desktop run`으로 실행한다고 안내합니다.
 - **`README.md`가 한 장 요약이 되었습니다.** 기존 빠른 가이드(`quick-guide.md`,
   `quick-guide.ko.md`)가 `README.md` / `README.ko.md`가 되고, 전체 README는
   `README_FULL.md` / `README_FULL.ko.md`로 옮겼습니다. `README.md#quick-start`, `#development`처럼

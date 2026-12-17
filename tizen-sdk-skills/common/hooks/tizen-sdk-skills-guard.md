@@ -20,7 +20,9 @@ where sdb is.
 2. **Never hand-write Tizen project files** — do not create `config.xml` or
    `tizen-manifest.xml` from memory. Hand-made scaffolds do not build or package.
    Create projects only with the `tizen-create-project` skill (real `tz new`
-   templates). Editing an **existing** project's files is fine.
+   templates). Editing an **existing** project's files is fine. A DALi (달리) app request
+   that does not say where the app runs: ask first — desktop window (`tizen-dali-desktop`)
+   or emulator/device (`tizen-create-project`, Platform type).
 3. **`tz install` flags** — only `-e <serial>` (device) and `-p <absolute package path>`.
    There is no `-s` / `-d` / `-b` / `-w`. Install through the install-app runner
    (`project-manager-cli.js`).
