@@ -36,6 +36,29 @@ function test(name, fn) {
   });
 }
 
+/**
+ * Whether a killed process is gone within a few seconds. A killed child stays
+ * visible to kill(pid, 0) as a zombie until something reaps it, which can lag
+ * in CI containers; on Linux a zombie counts as stopped.
+ */
+async function stopped(pid, ms = 5000) {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return true;
+    }
+    try {
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+      if (stat.slice(stat.lastIndexOf(")") + 2).startsWith("Z")) return true;
+    } catch {
+      // no /proc (macOS) or the process just went away
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return false;
+}
+
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "dali-desktop-test-"));
 }
@@ -232,7 +255,7 @@ test("debug timeout stops lldb and every process below it", async () => {
   }
   assert.strictEqual(res.timedOut, true);
   const pid = Number(fs.readFileSync(log, "utf8").match(/child=(\d+)/)[1]);
-  assert.throws(() => process.kill(pid, 0), /ESRCH/);
+  assert.ok(await stopped(pid), `process ${pid} is still running`);
 });
 
 test("setup clones the pinned commits by default and the branch tips with --latest", () => {
