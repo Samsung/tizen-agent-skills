@@ -14,7 +14,7 @@ new app to a debugging session.
 | macOS (Apple Silicon) | Verified |
 | macOS (Intel) | Same path (`x64-osx`), not verified |
 | Ubuntu | **Verified** |
-| Windows | **Verified** (debugging with lldb through `debug`; no VS Code files) |
+| Windows | **Verified** (lldb for `debug` needs LLVM) |
 
 ## 1. Why develop on the desktop
 

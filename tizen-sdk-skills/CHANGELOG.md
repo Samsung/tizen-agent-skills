@@ -56,7 +56,9 @@ below use those release tags.
   Debug App** writes them, installs CodeLLDB when it is missing or is the x64 build on Apple
   Silicon (only the arm64 build can debug the arm64 app, and the marketplace gives the x64
   build when VS Code runs under Rosetta), then starts debugging. The pinned CodeLLDB VSIX is
-  checked against its SHA-256 before it is installed.
+  checked against its SHA-256 before it is installed. On Windows the launch runs
+  `build\Debug\<app>.exe` with the DALi DLL folders added to `Path`, and the build task runs in
+  `cmd.exe`.
 - **DALi debugging from a prompt or the CLI (`dali-desktop debug`).** Runs the Debug-built app
   under lldb until a breakpoint (`--break main.cpp:39` or a function), a crash or `--timeout`
   (default 60 s), and returns `status` (`stopped`, `crashed`, `exited`, `timeout`),

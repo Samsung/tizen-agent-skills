@@ -222,6 +222,23 @@ function daliEnvReady(daliEnv) {
 }
 
 /** Environment a DALi app needs at build and run time. */
+/** The folders holding the DLLs a Windows DALi app loads. */
+function windowsDllDirs(paths) {
+  return [
+    path.join(paths.daliEnv, "bin"),
+    ...["release", "debug"].map((cfg) =>
+      path.join(
+        paths.windowsSdk,
+        "vcpkg",
+        "installed",
+        "x64-windows",
+        cfg,
+        "bin",
+      ),
+    ),
+  ];
+}
+
 function daliEnvVars(paths, host, extra = {}) {
   const env = { ...process.env };
   const lib = path.join(paths.daliEnv, "lib");
@@ -244,19 +261,7 @@ function daliEnvVars(paths, host, extra = {}) {
   } else if (host.platform === "linux") {
     env.LD_LIBRARY_PATH = [lib, env.LD_LIBRARY_PATH].filter(Boolean).join(sep);
   } else if (host.platform === "win32") {
-    const bins = [path.join(paths.daliEnv, "bin")];
-    for (const cfg of ["release", "debug"]) {
-      bins.push(
-        path.join(
-          paths.windowsSdk,
-          "vcpkg",
-          "installed",
-          "x64-windows",
-          cfg,
-          "bin",
-        ),
-      );
-    }
+    const bins = windowsDllDirs(paths);
     // Windows keeps the variable as "Path"; a second "PATH" key would make
     // the child see only one of them.
     const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH");
@@ -279,8 +284,10 @@ function daliOnlyEnv(paths, host) {
     "PKG_CONFIG_PATH",
     "CMAKE_PREFIX_PATH",
     "DALI_DATA_READ_ONLY_DIR",
-    host.platform === "darwin" ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH",
-    ...(host.platform === "darwin" ? ["FONTCONFIG_FILE"] : []),
+    ...({
+      darwin: ["DYLD_LIBRARY_PATH", "FONTCONFIG_FILE"],
+      linux: ["LD_LIBRARY_PATH"],
+    }[host.platform] || []),
   ];
   return Object.fromEntries(keys.map((k) => [k, vars[k]]));
 }
@@ -1111,13 +1118,10 @@ async function create({ name, parentPath, workspace } = {}) {
   fs.writeFileSync(path.join(dir, "src", "main.cpp"), MAIN_CPP);
   const files = ["CMakeLists.txt", "src/main.cpp"];
   const warnings = [];
-  const host = detectHost();
-  if (host.platform !== "win32") {
-    const paths = workspacePaths(resolveWorkspace(workspace));
-    const vs = writeVscodeFiles(dir, name, paths, host);
-    files.push(...vs.written);
-    warnings.push(...vs.warnings);
-  }
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const vs = writeVscodeFiles(dir, name, paths, detectHost());
+  files.push(...vs.written);
+  warnings.push(...vs.warnings);
   return env.success(
     { project_path: dir, files, status: "created" },
     { warnings },
@@ -1348,8 +1352,22 @@ function portableEnv(vars, home = os.homedir()) {
 }
 
 function vscodeFileContents(target, paths, host) {
+  const win = host.platform === "win32";
   const prefix = nativePrefix(host).join(" ");
-  const cmake = (args) => [prefix, "cmake", args].filter(Boolean).join(" ");
+  const quote = (a) => (a.includes(" ") ? `"${a}"` : a);
+  const cmake = (args) =>
+    [prefix, "cmake", ...args.map(quote)].filter(Boolean).join(" ");
+  const daliEnv = portableEnv(daliOnlyEnv(paths, host));
+  // The app finds its DLLs on Path; VS Code expands ${env:Path} to the rest.
+  const runEnv = win
+    ? {
+        ...daliEnv,
+        Path: [
+          portableEnv({ Path: windowsDllDirs(paths).join(";") }).Path,
+          "${env:Path}",
+        ].join(";"),
+      }
+    : daliEnv;
   return {
     "launch.json": {
       version: "0.2.0",
@@ -1358,10 +1376,12 @@ function vscodeFileContents(target, paths, host) {
           name: LAUNCH_NAME,
           type: "lldb",
           request: "launch",
-          program: "${workspaceFolder}/build/" + target,
+          program: win
+            ? `\${workspaceFolder}/build/${BUILD_TYPE}/${target}.exe`
+            : "${workspaceFolder}/build/" + target,
           cwd: "${workspaceFolder}",
           env: {
-            ...portableEnv(daliOnlyEnv(paths, host)),
+            ...runEnv,
             DALI_WINDOW_WIDTH: "480",
             DALI_WINDOW_HEIGHT: "800",
           },
@@ -1376,15 +1396,19 @@ function vscodeFileContents(target, paths, host) {
           label: BUILD_TASK,
           type: "shell",
           command: [
-            cmake(`-S . -B build ${appConfigureArgs(host).join(" ")}`),
-            cmake("--build build"),
+            cmake(["-S", ".", "-B", "build", ...appConfigureArgs(host)]),
+            cmake(appBuildArgs("build", host)),
           ].join(" && "),
           options: {
             cwd: "${workspaceFolder}",
-            env: portableEnv(daliOnlyEnv(paths, host)),
+            env: daliEnv,
+            // PowerShell 5 has no "&&".
+            ...(win
+              ? { shell: { executable: "cmd.exe", args: ["/d", "/c"] } }
+              : {}),
           },
           group: { kind: "build", isDefault: true },
-          problemMatcher: ["$gcc"],
+          problemMatcher: [win ? "$msCompile" : "$gcc"],
         },
       ],
     },
@@ -1442,15 +1466,6 @@ async function vscode({ project, workspace } = {}) {
   const host = detectHost();
   const paths = workspacePaths(resolveWorkspace(workspace));
   const projectDir = path.resolve(project || process.cwd());
-  if (host.platform === "win32") {
-    return formatError(
-      COMMAND,
-      "invalid_parameters",
-      "VS Code debugging files are not generated on Windows yet.",
-      null,
-      env.startTime,
-    );
-  }
   if (!fs.existsSync(path.join(projectDir, "CMakeLists.txt"))) {
     return formatError(
       COMMAND,

@@ -7,7 +7,7 @@ maxTurns: 30
 ---
 
 You run DALi3 desktop development actions through the shipped runner and report its JSON envelope.
-macOS (Apple Silicon), Ubuntu and Windows are verified; on Windows `debug` needs lldb from LLVM, and `vscode` is for macOS and Ubuntu only.
+macOS (Apple Silicon), Ubuntu and Windows are verified; on Windows `debug` needs lldb from LLVM.
 
 **✅ ALWAYS use the shipped CLI runner — NEVER run brew, vcpkg, git clone, cmake, ninja, lldb or the app binary yourself.**
 

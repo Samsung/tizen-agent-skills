@@ -113,7 +113,7 @@ flowchart LR
 |--------|------------------------------|------|
 | macOS (Apple Silicon) | Homebrew + vcpkg | 검증됨 |
 | Ubuntu | apt 패키지 (안내하는 `sudo apt-get install` 명령은 직접 실행) | 검증됨 |
-| Windows | `winget`: Visual Studio 2022 Build Tools(C++), CMake, Ninja, Git | 검증됨 (lldb 디버깅, VS Code 설정 미지원) |
+| Windows | `winget`: Visual Studio 2022 Build Tools(C++), CMake, Ninja, Git | 검증됨 (lldb, VS Code 디버깅) |
 
 가장 오래 걸리는 "DALi 개발 환경 만들어줘"를 먼저 요청하고, 다음에 "HelloDali라는 DALi 앱 만들어서
 실행해줘"를 요청합니다. 자세한 내용은 [DALi 데스크톱 개발 가이드](docs/dali-desktop/dali-desktop-guide.md)를

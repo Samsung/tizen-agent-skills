@@ -151,9 +151,7 @@ test("create writes CMakeLists.txt and src/main.cpp", async () => {
   const cmake = fs.readFileSync(path.join(dir, "CMakeLists.txt"), "utf8");
   assert.ok(/add_executable\(HelloDali src\/main\.cpp\)/.test(cmake));
   assert.ok(cmake.includes("dali3-ui-foundation dali3-adaptor"));
-  if (process.platform !== "win32") {
-    assert.ok(fs.existsSync(path.join(dir, ".vscode", "launch.json")));
-  }
+  assert.ok(fs.existsSync(path.join(dir, ".vscode", "launch.json")));
   const main = fs.readFileSync(path.join(dir, "src", "main.cpp"), "utf8");
   // dali-ui asserts at window creation without an applied UiConfig.
   assert.ok(main.includes("config.Apply();"));
@@ -180,6 +178,34 @@ test("VS Code files: CodeLLDB launch with the DALi env and a Debug build task", 
     linux["tasks.json"].tasks[0].command.startsWith("cmake -S . -B build"),
   );
   assert.ok("LD_LIBRARY_PATH" in linux["launch.json"].configurations[0].env);
+});
+
+test("VS Code files: Windows runs build/Debug/<app>.exe with the DLL folders on Path", () => {
+  const files = dali.vscodeFileContents(
+    "HelloDali",
+    dali.workspacePaths("/ws"),
+    {
+      platform: "win32",
+      arch: "x64",
+    },
+  );
+  const launch = files["launch.json"].configurations[0];
+  assert.strictEqual(
+    launch.program,
+    "${workspaceFolder}/build/Debug/HelloDali.exe",
+  );
+  const dirs = launch.env.Path.split(";");
+  assert.strictEqual(dirs[0], path.join("/ws", "dali-env", "bin"));
+  assert.strictEqual(dirs.at(-1), "${env:Path}");
+  assert.ok(!("LD_LIBRARY_PATH" in launch.env));
+  const task = files["tasks.json"].tasks[0];
+  assert.strictEqual(
+    task.command,
+    'cmake -S . -B build -G "Visual Studio 17 2022" -A x64 && cmake --build build --config Debug',
+  );
+  assert.strictEqual(task.options.shell.executable, "cmd.exe");
+  assert.ok(!("Path" in task.options.env));
+  assert.deepStrictEqual(task.problemMatcher, ["$msCompile"]);
 });
 
 test("VS Code files: paths under home become ${userHome}", () => {

@@ -259,8 +259,8 @@ own when the launch failed or the app did not keep running.
 `tizen-dali-desktop` builds the DALi3 libraries (dalihub `dali-core`, `dali-adaptor`,
 `dali-ui`) on your own machine and creates, builds and runs DALi C++ apps in a desktop
 window. No Tizen SDK, emulator or signing is needed, so the edit-build-run loop takes seconds.
-Verified on macOS (Apple Silicon), Ubuntu and Windows; lldb debugging works on all three; the VS Code
-debugging files are for macOS and Ubuntu.
+Verified on macOS (Apple Silicon), Ubuntu and Windows; lldb and VS Code debugging work on all
+three.
 
 ```
 Set up a DALi development environment on my Mac

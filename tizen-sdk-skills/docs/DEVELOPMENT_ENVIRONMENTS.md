@@ -26,7 +26,7 @@ DALi 데스크톱만 에뮬레이터 없이 내 PC의 데스크톱 창에서 앱
 | Native 앱 | 툴체인, rootstrap, 템플릿 앱 | .tpk | 에뮬레이터, 기기 | GDB |
 | TV 앱 | TV SDK 설치, TV 웹앱 템플릿 | .wgt | TV 에뮬레이터, TV | RWI/CDP |
 | GBS (Platform) | GBS 환경 설정, 앱에 필요한 패키지 설치 | .rpm | 에뮬레이터, 기기 | — |
-| **DALi 데스크톱 (신규)** | 최신 DALi 소스 설치·빌드, 필요 라이브러리, DALi 앱 템플릿 | 데스크톱 실행 파일 | 내 PC의 데스크톱 창 | lldb, VS Code (VS Code는 macOS, Ubuntu) |
+| **DALi 데스크톱 (신규)** | 최신 DALi 소스 설치·빌드, 필요 라이브러리, DALi 앱 템플릿 | 데스크톱 실행 파일 | 내 PC의 데스크톱 창 | lldb, VS Code |
 
 ## 환경별 소개
 
@@ -81,7 +81,7 @@ DALi3 C++ 앱을 에뮬레이터 없이 내 PC에서 개발합니다(`tizen-dali
 2. `setup`: 빌드 도구 설치, DALi 소스 받기, DALi3 빌드 (처음 한 번)
 3. `create`: DALi C++ 앱 템플릿 생성
 4. `run`: 앱 빌드 후 데스크톱 창으로 실행
-5. `debug`: lldb로 중단점 디버깅, VS Code(CodeLLDB) 설정 생성 (VS Code 설정은 macOS, Ubuntu)
+5. `debug`: lldb로 중단점 디버깅, VS Code(CodeLLDB) 설정 생성
 
 ### 장점
 
@@ -100,13 +100,13 @@ DALi3 C++ 앱을 에뮬레이터 없이 내 PC에서 개발합니다(`tizen-dali
 
 ### 지원 호스트와 현재 한계
 
-세 호스트 모두 검증했고, lldb 디버깅도 모두 됩니다. VS Code 설정 파일은 Windows에서 아직 만들지 않습니다.
+세 호스트 모두 검증했고, lldb와 VS Code 디버깅도 모두 됩니다.
 
 | 호스트 | 상태 | 디버깅 |
 | --- | --- | --- |
 | macOS (Apple Silicon) | 검증됨 | lldb, VS Code |
 | Ubuntu | 검증됨 | lldb, VS Code |
-| Windows | 검증됨 | lldb (LLVM 설치 필요) |
+| Windows | 검증됨 | lldb (LLVM 설치 필요), VS Code |
 
 - 데스크톱에서 빌드한 앱은 Tizen에서 실행되지 않습니다. 기기나 에뮬레이터용 패키지는 기존 Native
   앱 흐름(`create-project` → `build-project` → `install-app`)으로 만듭니다.

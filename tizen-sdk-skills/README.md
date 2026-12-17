@@ -113,7 +113,7 @@ flowchart LR
 |------|-----------------------------------|--------|
 | macOS (Apple Silicon) | Homebrew + vcpkg | Verified |
 | Ubuntu | apt packages (you run the `sudo apt-get install` line it gives you) | Verified |
-| Windows | `winget`: Visual Studio 2022 Build Tools (C++), CMake, Ninja, Git | Verified (lldb debugging; no VS Code files) |
+| Windows | `winget`: Visual Studio 2022 Build Tools (C++), CMake, Ninja, Git | Verified (lldb and VS Code debugging) |
 
 Ask "Set up a DALi development environment" first; it takes the longest. Then "Create a DALi app
 called HelloDali and run it". See the

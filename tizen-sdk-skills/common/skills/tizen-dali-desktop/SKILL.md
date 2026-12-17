@@ -27,7 +27,7 @@ Say which status applies when you report a result on Ubuntu or Windows.
 
 **Desktop or Tizen?** When a DALi (달리) app request does not say where the app runs — "달리 앱 만들어줘" — ask before `create`: a desktop window on this PC (this skill: `create` → `run`) or a Tizen app on an emulator/device (Platform/GBS sample `dali-demo` through `tizen-create-project --type platform`). A desktop binary does not run on Tizen, and the Platform app does not open a desktop window.
 
-**Windows failures.** `debug` needs lldb from LLVM (when it is missing the envelope gives the `winget` command; hand it to the user), and `vscode` is for macOS and Ubuntu only. A failed `build`, `run` or `debug` is reported, not worked around: STOP and return the envelope. Do not write your own wrapper scripts (`VsDevCmd`, `vcvars`, a hand-run lldb) and never edit the generated sample to get past a crash — a crash in the unchanged sample is an environment problem to report. `build` and `run` refuse a Windows app whose generated `.vcxproj` has no `/vmg` after configuring (DALi's member function callbacks would crash); hand the user the line in `errors[0].message`.
+**Windows failures.** `debug` needs lldb from LLVM (when it is missing the envelope gives the `winget` command; hand it to the user). A failed `build`, `run` or `debug` is reported, not worked around: STOP and return the envelope. Do not write your own wrapper scripts (`VsDevCmd`, `vcvars`, a hand-run lldb) and never edit the generated sample to get past a crash — a crash in the unchanged sample is an environment problem to report. `build` and `run` refuse a Windows app whose generated `.vcxproj` has no `/vmg` after configuring (DALi's member function callbacks would crash); hand the user the line in `errors[0].message`.
 
 **Windows host tools.** `setup` installs the missing ones with `winget`: Visual Studio 2022 Build Tools with the C++ workload, CMake, Ninja and Git (`check` lists them in `result.missing_tools`). Before running `setup`, tell the user that a Windows administrator prompt (UAC) may appear for Visual Studio, CMake or Git and must be approved, and that the Visual Studio download is several GB. Do not probe or install the tools yourself (no hand-written `vswhere`, `where` or `winget` lines, never wrapped in `powershell -Command "…"`, which expands `$null` and `$?` in the outer shell and fails to parse): run `check` or `setup`.
 
@@ -37,7 +37,7 @@ Say which status applies when you report a result on Ubuntu or Windows.
 |---|---|---|
 | `check` | Host tools, workspace and `dali-env` state; `result.next_step` says what to run | seconds |
 | `setup` | Host dependencies → clone `dali-core`, `dali-adaptor`, `dali-ui` → CMake/Ninja Debug build into `<workspace>/dali-env` → write `setenv` | 30–90 min first time, minutes after |
-| `create` | New app folder: `CMakeLists.txt` + `src/main.cpp` (dali-ui sample) + `.vscode/launch.json`/`tasks.json` (not on Windows) | seconds |
+| `create` | New app folder: `CMakeLists.txt` + `src/main.cpp` (dali-ui sample) + `.vscode/launch.json`/`tasks.json` | seconds |
 | `build` | CMake build of an app against `dali-env` | seconds–minutes |
 | `run` | Build, start the app detached, wait for DALi start-up, return `pid` and `log` | seconds |
 | `debug` | Debug build, run under lldb until a breakpoint, a crash or `--timeout`; return `stop_reason`, `frames`, `variables` and the `--print` values, then stop the app | seconds–`--timeout` |
