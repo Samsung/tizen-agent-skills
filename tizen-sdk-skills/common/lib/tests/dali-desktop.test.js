@@ -338,14 +338,87 @@ test("app build: Visual Studio generator and CMake packages on Windows, Ninja an
   assert.match(cm, /target_compile_options\(Hello PRIVATE \/vmg \/utf-8\)/);
 });
 
-test("Windows apps without /vmg are refused before building", () => {
-  assert.strictEqual(
-    dali.windowsAppProblem(dali.cmakeListsTemplate("Hello")),
-    undefined,
-  );
+test("Windows apps without /vmg are refused before building, unless presets may set it", () => {
+  const app = (cmake, extra = {}) => {
+    const dir = tmpDir();
+    fs.writeFileSync(path.join(dir, "CMakeLists.txt"), cmake);
+    for (const [name, text] of Object.entries(extra)) {
+      fs.writeFileSync(path.join(dir, name), text);
+    }
+    return dir;
+  };
   const old =
     "add_executable(Hello src/main.cpp)\nfind_package(PkgConfig REQUIRED)\n";
-  assert.match(dali.windowsAppProblem(old), /\/vmg/);
+  assert.strictEqual(
+    dali.windowsAppProblem(app(dali.cmakeListsTemplate("Hello"))),
+    undefined,
+  );
+  assert.match(
+    dali.windowsAppProblem(app(old)),
+    /\/vmg[\s\S]*in CMakeLists\.txt/,
+  );
+  assert.strictEqual(
+    dali.windowsAppProblem(app(old, { "CMakePresets.json": "{}" })),
+    undefined,
+  );
+  const saved = process.env.CMAKE_TOOLCHAIN_FILE;
+  process.env.CMAKE_TOOLCHAIN_FILE = "toolchain.cmake";
+  try {
+    assert.strictEqual(dali.windowsAppProblem(app(old)), undefined);
+  } finally {
+    if (saved === undefined) delete process.env.CMAKE_TOOLCHAIN_FILE;
+    else process.env.CMAKE_TOOLCHAIN_FILE = saved;
+  }
+});
+
+test("winget: success and the already-installed codes count as installed", () => {
+  assert.ok(dali.wingetInstalled(0));
+  assert.ok(dali.wingetInstalled(0x8a15002b));
+  // The same codes as a signed 32-bit status.
+  assert.ok(dali.wingetInstalled(0x8a15002b | 0));
+  assert.ok(dali.wingetInstalled(0x8a150061 | 0));
+  assert.ok(!dali.wingetInstalled(1));
+  assert.ok(!dali.wingetInstalled(-1));
+});
+
+test("Windows tool install: winget runs for each missing tool, then PATH is re-read", () => {
+  if (process.platform === "win32") return;
+  // Stand-ins: winget records its arguments, powershell prints a PATH that
+  // still has no Visual Studio, so the install must end as "still not found".
+  const bin = tmpDir();
+  const record = path.join(tmpDir(), "winget-args");
+  fs.writeFileSync(
+    path.join(bin, "winget"),
+    `#!/bin/sh\necho "$*" >> "${record}"\nexit ${"$"}{WINGET_EXIT:-0}\n`,
+    { mode: 0o755 },
+  );
+  fs.writeFileSync(path.join(bin, "ps"), `#!/bin/sh\necho "$PATH"\n`, {
+    mode: 0o755,
+  });
+  const paths = dali.workspacePaths(tmpDir());
+  const env = new (require("../envelope/envelope").Envelope)("t");
+  const saved = { PATH: process.env.PATH, Path: process.env.Path };
+  process.env.PATH = bin + path.delimiter + saved.PATH;
+  const restore = () => {
+    process.env.PATH = saved.PATH;
+    if (saved.Path === undefined) delete process.env.Path;
+    else process.env.Path = saved.Path;
+  };
+  let ok, failed;
+  try {
+    ok = dali.installWindowsTools(env, paths, path.join(bin, "ps"));
+    process.env.WINGET_EXIT = "1";
+    failed = dali.installWindowsTools(env, paths, path.join(bin, "ps"));
+  } finally {
+    delete process.env.WINGET_EXIT;
+    restore();
+  }
+  const calls = fs.readFileSync(record, "utf8").trim().split("\n");
+  assert.ok(
+    calls.some((c) => c.includes("Microsoft.VisualStudio.2022.BuildTools")),
+  );
+  assert.match(ok.errors[0].message, /still not found: .*visual-studio-cpp/);
+  assert.match(failed.errors[0].message, /winget install/);
 });
 
 test("a build folder from another CMake generator is detected by its cache", () => {

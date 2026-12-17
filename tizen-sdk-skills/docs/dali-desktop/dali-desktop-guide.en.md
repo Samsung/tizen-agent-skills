@@ -359,7 +359,7 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 | The app stops with `Assert (gCurrentConfig && UICONFIG_NOT_APPLIED_MESSAGE)` | No `UiConfig::New().Apply()` before the window is created. The `create` template has it |
 | The build comes out x86_64 or fails to link | Built by hand from a Rosetta shell. Use the runner or prefix `arch -arm64` |
 | DALi frames in the call stack have no source lines | `dali-env` was built before debug builds. Rebuild with `setup --skip-deps` |
-| Windows: the app stops with an access violation (`0xC0000005`) in a callback such as `InitSignal` | The app is compiled without `/vmg`, unlike DALi. Add `target_compile_options(<app> PRIVATE /vmg /utf-8)` after `add_executable()`. The runner refuses a Windows app without `/vmg` before building |
+| Windows: the app stops with an access violation (`0xC0000005`) in a callback such as `InitSignal` | The app is compiled without `/vmg`, unlike DALi. Add `target_compile_options(<app> PRIVATE /vmg /utf-8)` after `add_executable()`. The runner refuses a Windows app whose `CMakeLists.txt` has no `/vmg` before building (not checked when the app has CMake presets or `CMAKE_TOOLCHAIN_FILE` is set) |
 | Windows: `Does not match the generator used previously` | A `build` folder made with Ninja by an older plugin. When the generator differs, the runner removes only the CMake cache and configures again |
 | Debugging does not start in VS Code (Apple Silicon) | The x64 build of CodeLLDB is installed. Run Debug App to replace it with the arm64 build |
 | No DALi entries in the palette | The extension was installed or updated without a window reload. **Developer: Reload Window** |

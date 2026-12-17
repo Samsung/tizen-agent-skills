@@ -372,6 +372,11 @@ const WINGET_PACKAGES = {
 // upgrade / already installed): the tool is there, maybe only off PATH.
 const WINGET_ALREADY_INSTALLED = [0x8a15002b, 0x8a150061];
 
+/** Whether a winget exit status means the package is installed. */
+function wingetInstalled(status) {
+  return status === 0 || WINGET_ALREADY_INSTALLED.includes(status >>> 0);
+}
+
 function wingetInstallArgs(tool) {
   const pkg = WINGET_PACKAGES[tool];
   return [
@@ -450,7 +455,7 @@ function installWindowsTools(env, paths, ps) {
       wingetInstallArgs(tool),
       opts,
     );
-    if (!res.ok && !WINGET_ALREADY_INSTALLED.includes(res.status >>> 0)) {
+    if (!wingetInstalled(res.status)) {
       return stepFailure(
         env,
         `winget install ${WINGET_PACKAGES[tool].id}`,
@@ -1109,14 +1114,20 @@ function appBuildArgs(bld, host) {
 }
 
 /**
- * Why a Windows app CMakeLists.txt would crash at run time, or undefined.
- * DALi is built with /vmg; an app without it passes member function pointers
- * of another size to DALi signals.
+ * Why a Windows app would crash at run time, or undefined. DALi is built with
+ * /vmg; an app without it passes member function pointers of another size to
+ * DALi signals. Only CMakeLists.txt is read: with CMake presets or a toolchain
+ * file the flag may live there, so the check is skipped.
  */
-function windowsAppProblem(cmakeText) {
-  return /\/vmg\b/i.test(cmakeText)
+function windowsAppProblem(projectDir) {
+  const presets = ["CMakePresets.json", "CMakeUserPresets.json"].some((p) =>
+    fs.existsSync(path.join(projectDir, p)),
+  );
+  if (presets || process.env.CMAKE_TOOLCHAIN_FILE) return undefined;
+  const text = fs.readFileSync(path.join(projectDir, "CMakeLists.txt"), "utf8");
+  return /\/vmg\b/i.test(text)
     ? undefined
-    : "CMakeLists.txt does not compile the app with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(<app> PRIVATE /vmg /utf-8) after add_executable().";
+    : "CMakeLists.txt does not compile the app with /vmg, which DALi is built with: member function callbacks would crash. Add target_compile_options(<app> PRIVATE /vmg /utf-8) after add_executable() in CMakeLists.txt.";
 }
 
 /** Generator recorded in an existing CMake cache, or null. */
@@ -1166,9 +1177,7 @@ function buildApp(env, projectDir, paths, host) {
     };
   }
   if (host.platform === "win32") {
-    const problem = windowsAppProblem(
-      fs.readFileSync(path.join(projectDir, "CMakeLists.txt"), "utf8"),
-    );
+    const problem = windowsAppProblem(projectDir);
     if (problem) {
       return {
         failure: formatError(
@@ -1822,6 +1831,8 @@ module.exports = {
   cloneRepos,
   latestHint,
   wingetInstallArgs,
+  wingetInstalled,
+  installWindowsTools,
   WINGET_PACKAGES,
   APP_NAME_RE,
   BREW_PACKAGES,
