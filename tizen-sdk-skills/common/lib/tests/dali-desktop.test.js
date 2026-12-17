@@ -203,10 +203,12 @@ test("VS Code files: Windows runs build/Debug/<app>.exe with the DLL folders on 
     task.command,
     dali.windowsBuildTask(
       "HelloDali",
-      'cmake -S . -B build -G "Visual Studio 17 2022" -A x64',
+      "cmake -S . -B build -G 'Visual Studio 17 2022' -A x64",
       "cmake --build build --config Debug",
     ),
   );
+  // powershell.exe -Command drops double quotes from its command line.
+  assert.ok(!task.command.includes('"'), task.command);
   assert.strictEqual(task.options.shell.executable, "powershell.exe");
   assert.deepStrictEqual(task.options.shell.args, ["-NoProfile", "-Command"]);
   assert.ok(!("Path" in task.options.env));

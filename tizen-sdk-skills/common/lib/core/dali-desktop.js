@@ -1392,7 +1392,10 @@ function portableEnv(vars, home = os.homedir()) {
 function vscodeFileContents(target, paths, host) {
   const win = host.platform === "win32";
   const prefix = nativePrefix(host).join(" ");
-  const quote = (a) => (a.includes(" ") ? `"${a}"` : a);
+  // powershell.exe -Command drops the double quotes of the command line VS
+  // Code hands it ("Visual Studio 17 2022" would reach cmake as four
+  // arguments); single quotes survive.
+  const quote = (a) => (!a.includes(" ") ? a : win ? psQuote(a) : `"${a}"`);
   const cmake = (args) =>
     [prefix, "cmake", ...args.map(quote)].filter(Boolean).join(" ");
   const configure = cmake([
