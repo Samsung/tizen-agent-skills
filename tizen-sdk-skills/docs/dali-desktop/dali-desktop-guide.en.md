@@ -51,7 +51,7 @@ Homebrew packages on macOS go outside it.
 |---|---|
 | Homebrew packages | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — the ones already installed are skipped. The macOS build of `dali-adaptor` uses EFL (ecore). |
 | vcpkg | Cloned and bootstrapped in `~/dali-workspace/vcpkg`; triplet `arm64-osx` on Apple Silicon, `x64-osx` on Intel |
-| vcpkg packages (19) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
+| vcpkg packages (21) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
 | DALi sources | `dali-core`, `dali-adaptor`, `dali-ui` from dalihub. By default only the commits pinned in the runner, verified to build together (`--depth 1`); `--latest` takes each branch tip |
 | DALi build | CMake + Ninja with `CMAKE_BUILD_TYPE=Debug`, installed into `~/dali-workspace/dali-env` |
 | `setenv` | Environment file for building by hand in a terminal (`source ~/dali-workspace/setenv`) |
