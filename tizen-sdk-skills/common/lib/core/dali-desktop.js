@@ -221,7 +221,6 @@ function daliEnvReady(daliEnv) {
   return fs.existsSync(daliEnvMarker(daliEnv));
 }
 
-/** Environment a DALi app needs at build and run time. */
 /** The folders holding the DLLs a Windows DALi app loads. */
 function windowsDllDirs(paths) {
   return [
@@ -239,6 +238,7 @@ function windowsDllDirs(paths) {
   ];
 }
 
+/** Environment a DALi app needs at build and run time. */
 function daliEnvVars(paths, host, extra = {}) {
   const env = { ...process.env };
   const lib = path.join(paths.daliEnv, "lib");
@@ -1207,6 +1207,8 @@ function noVmgMessage(target) {
  * generated <target>.vcxproj passes /vmg, so F5 does not start an app that
  * crashes in its first member function callback. findstr is case-sensitive
  * like MSVC; ^ keeps the parentheses of the message out of cmd's grouping.
+ * Unlike windowsAppProblem, which reads only the Debug|x64 group, it searches
+ * the whole file, so /vmg set for another configuration only also passes.
  */
 function windowsVmgCheck(target) {
   const msg = noVmgMessage(target).replace(/[()]/g, "^$&");
@@ -1453,6 +1455,13 @@ function writeVscodeFiles(projectDir, target, paths, host) {
   if (skipped.length) {
     warnings.push(
       `${skipped.join(", ")} already exist and were left unchanged; the "${LAUNCH_NAME}" launch configuration needs to be in launch.json.`,
+    );
+  }
+  // build drops a cache made with another generator (Ninja from an older
+  // plugin) or platform; the "DALi: Build" task cannot, and CMake refuses it.
+  if (staleCache(path.join(projectDir, "build"), appConfigureArgs(host))) {
+    warnings.push(
+      `build/ was configured with another CMake generator or platform, so the "${BUILD_TASK}" task would fail. Run the build action once, or delete build/CMakeCache.txt and build/CMakeFiles, before debugging in VS Code.`,
     );
   }
   return { written, skipped, warnings };

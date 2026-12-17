@@ -655,6 +655,25 @@ test("CLI: vscode writes the missing .vscode files and never overwrites", async 
   assert.strictEqual(json.result.codelldb.extension, "vadimcn.vscode-lldb");
 });
 
+test("vscode warns when build/ was configured with another generator", async () => {
+  const parent = tmpDir();
+  await dali.create({ name: "StaleApp", parentPath: parent });
+  const dir = path.join(parent, "StaleApp");
+  const quiet = await dali.vscode({ project: dir });
+  assert.ok(!quiet.warnings.some((w) => w.includes("CMake generator")));
+  // An older plugin configured build/ with a generator the task does not use.
+  fs.mkdirSync(path.join(dir, "build"));
+  fs.writeFileSync(
+    path.join(dir, "build", "CMakeCache.txt"),
+    "CMAKE_GENERATOR:INTERNAL=Unix Makefiles\n",
+  );
+  const stale = await dali.vscode({ project: dir });
+  assert.strictEqual(stale.status, "success");
+  const warning = stale.warnings.find((w) => w.includes("CMake generator"));
+  assert.match(warning, /"DALi: Build" task would fail/);
+  assert.match(warning, /build\/CMakeCache\.txt/);
+});
+
 test("debug: breakpoint and print specs are validated", () => {
   assert.deepStrictEqual(
     dali.parseBreaks("main.cpp:39, AppController::Create").breaks,
