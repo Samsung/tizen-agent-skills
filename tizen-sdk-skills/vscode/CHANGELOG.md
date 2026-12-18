@@ -29,7 +29,7 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 ### Changed
 
 - **(skills) The DALi desktop window opens at 1920×1080**, the TV emulator resolution, instead of
-  the DALi default. The `launch.json` that **Debug App** writes sets `DALI_WINDOW_WIDTH` /
+  480×800. The `launch.json` that **Debug App** writes sets `DALI_WINDOW_WIDTH` /
   `DALI_WINDOW_HEIGHT` to the same size; `run` and `debug` take `--width` / `--height`.
 
 ### Fixed
