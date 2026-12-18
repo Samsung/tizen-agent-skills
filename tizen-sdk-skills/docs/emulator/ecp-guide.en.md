@@ -1,6 +1,6 @@
 # Emulator Control Panel guide
 
-English | [한국어](ecp-guide.md)
+English | [한국어](ecp-guide.ko.md)
 
 The `tizen-ecp` skill sends one Emulator Control Panel (ECP) request to a
 running Tizen emulator. Use it to inspect available controls, query or change
