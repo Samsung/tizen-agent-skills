@@ -175,9 +175,10 @@ runs under Rosetta (x86_64). When building by hand, do not build from an x86_64 
 ### 4.2 Create an app
 
 ```bash
-tizen-sdk dali-desktop --action create --name HelloDali --parent-path ~/dali-apps
+tizen-sdk dali-desktop --action create --name HelloDali
 ```
 
+The app is created in `~/dali-apps/HelloDali`; pass `--parent-path <dir>` to create it elsewhere.
 The name starts with a letter and holds letters, digits, `-` and `_` (64 characters at most).
 
 ```text
