@@ -9,12 +9,12 @@ DALi C++ 앱을 **데스크톱 창에서 바로 만들고, 실행하고, 디버�
 이 문서는 무엇이 설치되는지, 얼마나 걸리는지, 무엇이 좋은지, 그리고 앱을 만들어 디버깅하는
 장면까지 순서대로 설명합니다.
 
-| 호스트 | 상태 |
-|---|---|
-| macOS (Apple Silicon) | 검증됨 |
-| macOS (Intel) | 같은 경로(`x64-osx`)를 쓰지만 검증하지 않음 |
-| Ubuntu | **검증됨** |
-| Windows | **검증됨** (`debug`의 lldb는 LLVM 설치 필요) |
+| 호스트                | 상태                                         |
+| --------------------- | -------------------------------------------- |
+| macOS (Apple Silicon) | 검증됨                                       |
+| macOS (Intel)         | 같은 경로(`x64-osx`)를 쓰지만 검증하지 않음  |
+| Ubuntu                | **검증됨**                                   |
+| Windows               | **검증됨** (`debug`의 lldb는 LLVM 설치 필요) |
 
 ## 1. 왜 데스크톱에서 개발하나
 
@@ -28,13 +28,13 @@ flowchart LR
   end
 ```
 
-| 장점 | 내용 |
-|---|---|
-| 빠른 수정–실행 | 코드를 고치고 `run`하면 빌드부터 창 표시까지 약 5초입니다(아래 측정값). 패키징, 서명, 설치, 에뮬레이터 부팅이 없습니다. |
-| 진짜 디버거 | 앱과 DALi 라이브러리가 모두 Debug로 빌드되어, 중단점에서 앱 코드뿐 아니라 DALi 내부(`dali-core`, `dali-ui`)까지 소스 줄로 따라 들어갈 수 있습니다. |
-| 최신 DALi3 | dalihub `master`(DALi3, `dali-ui`)를 그대로 씁니다. SDK 에뮬레이터 이미지보다 새 API를 먼저 써 볼 수 있습니다. |
-| Apple Silicon | Tizen x86_64 에뮬레이터가 하드웨어 가상화 검사에서 막히는 Mac에서도 DALi 앱을 개발할 수 있습니다. |
-| 세 가지 사용 방식 | 같은 동작을 프롬프트(Claude Code 등), `tizen-sdk` CLI, VS Code 커맨드 팔레트에서 모두 쓸 수 있습니다. |
+| 장점              | 내용                                                                                                                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 빠른 수정–실행    | 코드를 고치고 `run`하면 빌드부터 창 표시까지 약 5초입니다(아래 측정값). 패키징, 서명, 설치, 에뮬레이터 부팅이 없습니다.                            |
+| 진짜 디버거       | 앱과 DALi 라이브러리가 모두 Debug로 빌드되어, 중단점에서 앱 코드뿐 아니라 DALi 내부(`dali-core`, `dali-ui`)까지 소스 줄로 따라 들어갈 수 있습니다. |
+| 최신 DALi3        | dalihub `master`(DALi3, `dali-ui`)를 그대로 씁니다. SDK 에뮬레이터 이미지보다 새 API를 먼저 써 볼 수 있습니다.                                     |
+| Apple Silicon     | Tizen x86_64 에뮬레이터가 하드웨어 가상화 검사에서 막히는 Mac에서도 DALi 앱을 개발할 수 있습니다.                                                  |
+| 세 가지 사용 방식 | 같은 동작을 프롬프트(Claude Code 등), `tizen-sdk` CLI, VS Code 커맨드 팔레트에서 모두 쓸 수 있습니다.                                              |
 
 한계도 있습니다. 데스크톱 바이너리는 Tizen에서 실행되지 않습니다. 기기나 에뮬레이터에서 돌리려면
 `tizen-create-project` → `tizen-build-project` → `tizen-install-app` 흐름을 따로 써야 합니다.
@@ -47,14 +47,14 @@ C# NUI 앱은 다루지 않습니다.
 
 ### macOS
 
-| 구성 요소 | 내용 |
-|---|---|
-| Homebrew 패키지 | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — 이미 있는 것은 건너뜀. `dali-adaptor`의 macOS 빌드가 EFL(ecore)을 씁니다. |
-| vcpkg | `~/dali-workspace/vcpkg`에 클론·부트스트랩. Apple Silicon은 `arm64-osx`, Intel은 `x64-osx` |
+| 구성 요소           | 내용                                                                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Homebrew 패키지     | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — 이미 있는 것은 건너뜀. `dali-adaptor`의 macOS 빌드가 EFL(ecore)을 씁니다.                         |
+| vcpkg               | `~/dali-workspace/vcpkg`에 클론·부트스트랩. Apple Silicon은 `arm64-osx`, Intel은 `x64-osx`                                                                                                                                |
 | vcpkg 패키지 (21개) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
-| DALi 소스 | `dali-core`, `dali-adaptor`, `dali-ui`를 dalihub에서 받음. 기본은 runner에 고정된, 함께 빌드되는 것을 확인한 커밋만 받고(`--depth 1`), `--latest`를 주면 각 브랜치의 최신 커밋을 받음 |
-| DALi 빌드 결과 | CMake + Ninja, `CMAKE_BUILD_TYPE=Debug`로 빌드해 `~/dali-workspace/dali-env`에 설치 |
-| `setenv` | 터미널에서 직접 빌드할 때 쓰는 환경 변수 파일 (`source ~/dali-workspace/setenv`) |
+| DALi 소스           | `dali-core`, `dali-adaptor`, `dali-ui`를 dalihub에서 받음. 기본은 runner에 고정된, 함께 빌드되는 것을 확인한 커밋만 받고(`--depth 1`), `--latest`를 주면 각 브랜치의 최신 커밋을 받음                                     |
+| DALi 빌드 결과      | CMake + Ninja, `CMAKE_BUILD_TYPE=Debug`로 빌드해 `~/dali-workspace/dali-env`에 설치                                                                                                                                       |
+| `setenv`            | 터미널에서 직접 빌드할 때 쓰는 환경 변수 파일 (`source ~/dali-workspace/setenv`)                                                                                                                                          |
 
 ### Ubuntu
 
@@ -65,11 +65,11 @@ C# NUI 앱은 다루지 않습니다.
 
 ### Windows
 
-| 항목 | 내용 |
-|---|---|
-| 빌드 도구 | 없는 것만 `winget`으로 설치: Visual Studio 2022 Build Tools(C++ 워크로드 `Microsoft.VisualStudio.Workload.VCTools`), CMake(`Kitware.CMake`), Ninja(`Ninja-build.Ninja`), Git(`Git.Git`) |
-| 의존 라이브러리 | [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies)의 `install.ps1` |
-| DALi 빌드 | 각 저장소의 `build\windows\build.ps1` |
+| 항목            | 내용                                                                                                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 빌드 도구       | 없는 것만 `winget`으로 설치: Visual Studio 2022 Build Tools(C++ 워크로드 `Microsoft.VisualStudio.Workload.VCTools`), CMake(`Kitware.CMake`), Ninja(`Ninja-build.Ninja`), Git(`Git.Git`) |
+| 의존 라이브러리 | [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies)의 `install.ps1`                                                                                         |
+| DALi 빌드       | 각 저장소의 `build\windows\build.ps1`                                                                                                                                                   |
 
 `winget`(앱 설치 관리자)과 PowerShell은 미리 있어야 합니다. 시스템 전체에 설치하는
 도구(Visual Studio Build Tools, CMake, Git)는 Windows 관리자 권한 확인(UAC) 창이 뜰 수 있으니 뜨면
@@ -79,28 +79,28 @@ C# NUI 앱은 다루지 않습니다.
 
 ### 디스크 사용량 (macOS, 측정값)
 
-| 폴더 | 크기 | 설명 |
-|---|---|---|
-| `vcpkg/` | 4.6 GB | 그중 `buildtrees/`(중간 빌드 파일) 3.3 GB, `installed/` 929 MB, `downloads/` 336 MB |
-| `build/` | 1.1 GB | DALi 세 저장소의 CMake 빌드 폴더 (Debug) |
-| `dali-env/` | 107 MB | 설치된 DALi 라이브러리와 헤더 |
-| 소스 | 약 145 MB | `dali-core` 19 MB, `dali-adaptor` 25 MB, `dali-ui` 100 MB |
+| 폴더        | 크기      | 설명                                                                                |
+| ----------- | --------- | ----------------------------------------------------------------------------------- |
+| `vcpkg/`    | 4.6 GB    | 그중 `buildtrees/`(중간 빌드 파일) 3.3 GB, `installed/` 929 MB, `downloads/` 336 MB |
+| `build/`    | 1.1 GB    | DALi 세 저장소의 CMake 빌드 폴더 (Debug)                                            |
+| `dali-env/` | 107 MB    | 설치된 DALi 라이브러리와 헤더                                                       |
+| 소스        | 약 145 MB | `dali-core` 19 MB, `dali-adaptor` 25 MB, `dali-ui` 100 MB                           |
 
 합계는 약 6 GB이고, Homebrew 패키지는 별도입니다.
 
 ## 3. 얼마나 걸리나
 
-| 단계 | 시간 | 비고 |
-|---|---|---|
-| Homebrew 패키지 | 수 분 | 이미 설치된 패키지 수와 네트워크에 따라 다름 |
-| vcpkg 의존성 빌드 | 약 21분 | 처음 한 번만 |
-| DALi 세 저장소 Debug 빌드 | 약 8분 30초 | `dali-core` 2분 40초, `dali-adaptor` 2분 15초, `dali-ui` 3분 40초 |
-| **첫 `setup` 합계** | **약 35–45분** | 느린 PC는 30–90분까지 예상 |
-| `setup` 다시 실행 | 수 분 | 증분 빌드. 바뀐 것만 다시 빌드 |
-| `create` | 0.04초 | |
-| 첫 `run` (configure + 빌드 + 창 표시) | 6.6초 | 창이 뜬 뒤 2초 동안 살아 있는지 확인하는 시간 포함 |
-| 코드 수정 후 `run` | 5.2초 | 같은 2초 확인 포함 |
-| `debug`로 중단점까지 | 8.3초 | 빌드 + lldb 실행 + 중단점 + 보고 |
+| 단계                                  | 시간           | 비고                                                              |
+| ------------------------------------- | -------------- | ----------------------------------------------------------------- |
+| Homebrew 패키지                       | 수 분          | 이미 설치된 패키지 수와 네트워크에 따라 다름                      |
+| vcpkg 의존성 빌드                     | 약 21분        | 처음 한 번만                                                      |
+| DALi 세 저장소 Debug 빌드             | 약 8분 30초    | `dali-core` 2분 40초, `dali-adaptor` 2분 15초, `dali-ui` 3분 40초 |
+| **첫 `setup` 합계**                   | **약 35–45분** | 느린 PC는 30–90분까지 예상                                        |
+| `setup` 다시 실행                     | 수 분          | 증분 빌드. 바뀐 것만 다시 빌드                                    |
+| `create`                              | 0.04초         |                                                                   |
+| 첫 `run` (configure + 빌드 + 창 표시) | 6.6초          | 창이 뜬 뒤 2초 동안 살아 있는지 확인하는 시간 포함                |
+| 코드 수정 후 `run`                    | 5.2초          | 같은 2초 확인 포함                                                |
+| `debug`로 중단점까지                  | 8.3초          | 빌드 + lldb 실행 + 중단점 + 보고                                  |
 
 `setup`은 오래 걸리므로 Claude Code에서는 백그라운드로 실행합니다. 중간에 끊겨도 같은 명령을 다시
 실행하면 이어서 증분 빌드합니다.
@@ -109,13 +109,13 @@ C# NUI 앱은 다루지 않습니다.
 
 같은 동작을 세 가지 방식으로 쓸 수 있습니다.
 
-| 동작 | 프롬프트 예 | CLI | VS Code 팔레트 (Tizen AI:) |
-|---|---|---|---|
-| 상태 확인 | "DALi 개발 환경 확인해줘" | `tizen-sdk dali-desktop --action check` | DALi Desktop: Check Environment |
-| 설치·빌드 | "맥에 DALi 개발 환경 만들어줘" | `--action setup` | DALi Desktop: Set Up |
-| 앱 생성 | "HelloDali라는 DALi 앱 만들어줘" | `--action create --name HelloDali --parent-path <폴더>` | DALi Desktop: Create App |
-| 실행 | "이 앱 데스크톱에서 실행해줘" | `--action run --project <앱 폴더>` | DALi Desktop: Run App |
-| 디버깅 | "39번 줄에서 멈추고 mTarget 보여줘" | `--action debug --project <앱 폴더> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App |
+| 동작      | 프롬프트 예                         | CLI                                                                      | VS Code 팔레트 (Tizen AI:)      |
+| --------- | ----------------------------------- | ------------------------------------------------------------------------ | ------------------------------- |
+| 상태 확인 | "DALi 개발 환경 확인해줘"           | `tizen-sdk dali-desktop --action check`                                  | DALi Desktop: Check Environment |
+| 설치·빌드 | "맥에 DALi 개발 환경 만들어줘"      | `--action setup`                                                         | DALi Desktop: Set Up            |
+| 앱 생성   | "HelloDali라는 DALi 앱 만들어줘"    | `--action create --name HelloDali --parent-path <폴더>`                  | DALi Desktop: Create App        |
+| 실행      | "이 앱 데스크톱에서 실행해줘"       | `--action run --project <앱 폴더>`                                       | DALi Desktop: Run App           |
+| 디버깅    | "39번 줄에서 멈추고 mTarget 보여줘" | `--action debug --project <앱 폴더> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 
 플러그인 안의 runner를 직접 쓸 수도 있습니다: `node <plugin>/lib/cli/dali-desktop-cli.js <동작> …`.
 
@@ -192,7 +192,8 @@ HelloDali/
 tizen-sdk dali-desktop --action run --project ~/dali-apps/HelloDali
 ```
 
-1920×1080 창이 뜹니다(`--width`, `--height`로 변경). 빨간 버튼을 누르면 파란 사각형이 초록으로
+1920×1080(TV 에뮬레이터 해상도) 창이 뜹니다. 화면보다 크면 `--width 1280 --height 720`처럼 같은
+16:9 비율로 줄이세요. 빨간 버튼을 누르면 파란 사각형이 초록으로
 바뀝니다. `run`은 DALi 시작 로그를 확인하고, 2초 뒤에도 앱이 살아 있을 때만 성공을 돌려줍니다.
 결과에는 `pid`, 로그(`build/run.log`), 종료 명령(`stop_command`)이 들어 있습니다. 앱은 계속 실행되므로
 수정 후 다시 `run`하기 전에 종료하세요.
@@ -202,12 +203,12 @@ tizen-sdk dali-desktop --action run --project ~/dali-apps/HelloDali
 DALi2 샘플 코드는 DALi3에서 컴파일되지 않는 경우가 많습니다. 기준은
 `<workspace>/dali-env/include/dali3`의 헤더입니다.
 
-| DALi2 방식 | DALi3 |
-|---|---|
-| `Color`를 타입으로 사용 | `Color`는 `Vector4` 상수의 네임스페이스(`Color::WHITE`)이므로 색상 값은 `Vector4`로 씀 |
-| `view.SetPosition()`, `view.SetSize()` | 레이아웃이 위치와 크기를 관리하므로 `View`에서 삭제됨. 크기는 `SetRequestedWidth`/`SetRequestedHeight`, 위치는 `LayoutMode::STANDALONE`과 함께 `SetRequestedX`/`SetRequestedY` |
-| `animation.SetLooping(true)` | `SetLoopCount(Animation::INFINITE_LOOP)`와 `SetLoopingMode(Animation::LoopingMode::RESTART)`(또는 `AUTO_REVERSE`) |
-| `void`를 반환하는 `Timer::TickSignal` 콜백 | 시그널이 `bool()`이므로 계속하려면 `true`, 멈추려면 `false`를 반환 |
+| DALi2 방식                                 | DALi3                                                                                                                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Color`를 타입으로 사용                    | `Color`는 `Vector4` 상수의 네임스페이스(`Color::WHITE`)이므로 색상 값은 `Vector4`로 씀                                                                                         |
+| `view.SetPosition()`, `view.SetSize()`     | 레이아웃이 위치와 크기를 관리하므로 `View`에서 삭제됨. 크기는 `SetRequestedWidth`/`SetRequestedHeight`, 위치는 `LayoutMode::STANDALONE`과 함께 `SetRequestedX`/`SetRequestedY` |
+| `animation.SetLooping(true)`               | `SetLoopCount(Animation::INFINITE_LOOP)`와 `SetLoopingMode(Animation::LoopingMode::RESTART)`(또는 `AUTO_REVERSE`)                                                              |
+| `void`를 반환하는 `Timer::TickSignal` 콜백 | 시그널이 `bool()`이므로 계속하려면 `true`, 멈추려면 `false`를 반환                                                                                                             |
 
 Windows에서도 앱을 `/vmg`로 컴파일하므로 멤버 함수 콜백을 다른 호스트와 똑같이 쓸 수 있습니다.
 
@@ -216,11 +217,11 @@ Windows에서도 앱을 `/vmg`로 컴파일하므로 멤버 함수 콜백을 다
 앱과 DALi 라이브러리가 모두 Debug로 빌드되어 있어서, 디버거로 앱 코드와 DALi 내부 소스를 함께 볼
 수 있습니다. 방법은 세 가지입니다.
 
-| 방법 | 맞는 상황 |
-|---|---|
-| A. VS Code (CodeLLDB) | 한 줄씩 실행, 변수 창, 여러 번 멈추기 — 대화형 디버깅 |
+| 방법                           | 맞는 상황                                                           |
+| ------------------------------ | ------------------------------------------------------------------- |
+| A. VS Code (CodeLLDB)          | 한 줄씩 실행, 변수 창, 여러 번 멈추기 — 대화형 디버깅               |
 | B. 프롬프트·CLI (`debug` 동작) | "왜 죽는지", "여기서 값이 뭔지"를 한 번에 확인 — 결과가 JSON으로 옴 |
-| C. 터미널 lldb | 스킬 없이 직접 |
+| C. 터미널 lldb                 | 스킬 없이 직접                                                      |
 
 ### A. VS Code에서 디버깅
 
@@ -273,18 +274,18 @@ tizen-sdk dali-desktop --action debug --project <앱 폴더> \
   [--break <파일:줄|함수>[,...]] [--print <식>[;...]] [--timeout <초>]
 ```
 
-| 옵션 | 설명 |
-|---|---|
-| `--break` | `main.cpp:39` 또는 `AppController::Create`. 여러 개는 쉼표로 구분. 없으면 크래시를 기다림 |
-| `--print` | 멈춘 시점에 계산할 C++ 식. 여러 개는 `;`로 구분 |
-| `--timeout` | 멈출 때까지 기다리는 시간(기본 60초). 넘으면 앱을 종료하고 `timeout` |
+| 옵션        | 설명                                                                                      |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `--break`   | `main.cpp:39` 또는 `AppController::Create`. 여러 개는 쉼표로 구분. 없으면 크래시를 기다림 |
+| `--print`   | 멈춘 시점에 계산할 C++ 식. 여러 개는 `;`로 구분                                           |
+| `--timeout` | 멈출 때까지 기다리는 시간(기본 60초). 넘으면 앱을 종료하고 `timeout`                      |
 
-| `result.status` | 뜻 | 함께 오는 값 |
-|---|---|---|
-| `stopped` | 중단점에서 멈춤 | `frames`, `variables`, `prints` |
-| `crashed` | 크래시 (`EXC_BAD_ACCESS`, 시그널 등) | `stop_reason`, `frames`, `variables`, `prints` |
-| `exited` | 멈추지 않고 종료 | `exit_code` |
-| `timeout` | 시간 안에 멈추지 않음 | 경고 메시지 (클릭이 필요한 코드인지 확인) |
+| `result.status` | 뜻                                   | 함께 오는 값                                   |
+| --------------- | ------------------------------------ | ---------------------------------------------- |
+| `stopped`       | 중단점에서 멈춤                      | `frames`, `variables`, `prints`                |
+| `crashed`       | 크래시 (`EXC_BAD_ACCESS`, 시그널 등) | `stop_reason`, `frames`, `variables`, `prints` |
+| `exited`        | 멈추지 않고 종료                     | `exit_code`                                    |
+| `timeout`       | 시간 안에 멈추지 않음                | 경고 메시지 (클릭이 필요한 코드인지 확인)      |
 
 **장면 1 — "39번 줄에서 멈추고 mTarget 보여줘"**
 
@@ -305,12 +306,27 @@ tizen-sdk dali-desktop --action debug --project ~/dali-apps/HelloDali \
     "status": "stopped",
     "stop_reason": "breakpoint 1.1",
     "frames": [
-      { "index": 0, "function": "HelloDali`AppController::Create(...)::'lambda'(Dali::Ui::View, Dali::Ui::InputEvent)::operator()(...) const", "location": "main.cpp:39" },
-      { "index": 8, "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnClicked(...)", "location": "interactive-trait-impl.cpp:471" },
-      { "index": 9, "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnTap(...)", "location": "interactive-trait-impl.cpp:459" }
+      {
+        "index": 0,
+        "function": "HelloDali`AppController::Create(...)::'lambda'(Dali::Ui::View, Dali::Ui::InputEvent)::operator()(...) const",
+        "location": "main.cpp:39"
+      },
+      {
+        "index": 8,
+        "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnClicked(...)",
+        "location": "interactive-trait-impl.cpp:471"
+      },
+      {
+        "index": 9,
+        "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnTap(...)",
+        "location": "interactive-trait-impl.cpp:459"
+      }
     ],
     "prints": [
-      { "expression": "mTarget", "value": "(Dali::Ui::View) $0 = { Dali::CustomActor = { Dali::Actor = { Dali::Handle = { Dali::BaseHandle ={...} } } } }" }
+      {
+        "expression": "mTarget",
+        "value": "(Dali::Ui::View) $0 = { Dali::CustomActor = { Dali::Actor = { Dali::Handle = { Dali::BaseHandle ={...} } } } }"
+      }
     ],
     "log": "<앱 폴더>/build/debug.log"
   }
@@ -332,7 +348,11 @@ tizen-sdk dali-desktop --action debug --project ~/dali-apps/CrashApp
     "status": "crashed",
     "stop_reason": "EXC_BAD_ACCESS (code=1, address=0x0)",
     "frames": [
-      { "index": 0, "function": "CrashApp`AppController::Create(...)", "location": "main.cpp:23" }
+      {
+        "index": 0,
+        "function": "CrashApp`AppController::Create(...)",
+        "location": "main.cpp:23"
+      }
     ],
     "variables": ["(int *) bad = 0x0000000000000000", "(int) depth = 3"]
   }
@@ -370,20 +390,20 @@ macOS의 `/usr/bin/lldb`는 보안(SIP) 때문에 `DYLD_*` 변수가 지워진 �
 
 ## 6. 문제 해결
 
-| 증상 | 원인과 조치 |
-|---|---|
-| 앱이 `Assert (gCurrentConfig && UICONFIG_NOT_APPLIED_MESSAGE)`로 종료 | 창을 만들기 전에 `UiConfig::New().Apply()`가 없음. `create`로 만든 템플릿에는 들어 있음 |
-| 빌드가 x86_64로 되거나 링크 오류 | Rosetta 셸에서 직접 빌드함. runner를 쓰거나 `arch -arm64`를 붙임 |
-| 호출 스택의 DALi 프레임에 소스 줄이 없음 | Debug 빌드 이전에 만든 `dali-env`. `setup --skip-deps`로 다시 빌드 |
-| Windows: 앱이 `InitSignal` 등 콜백에서 접근 위반(`0xC0000005`)으로 종료 | 앱이 DALi와 달리 `/vmg` 없이 컴파일됨. `add_executable()` 뒤에 `target_compile_options(<앱> PRIVATE /vmg /utf-8)`를 추가. runner는 CMake 구성 후 컴파일 전에, 생성된 `build\<앱>.vcxproj`에 `/vmg`가 없는 Windows 앱을 거절함(하위 폴더, include 파일, 프리셋, `CXXFLAGS` 등 어디서 설정했든 실제 적용 여부로 판단) |
-| Windows: `Does not match the generator used previously`(또는 `platform used previously`) | 이전 플러그인이 Ninja로 만든 `build` 폴더이거나, `-A Win32` 같은 다른 플랫폼으로 직접 구성한 폴더. runner가 생성기나 플랫폼이 다르면 CMake 캐시만 지우고 다시 구성함 |
-| Windows: `setup`이 `Installed but still not found: visual-studio-cpp`를 보고 | Visual Studio 2022 Build Tools가 C++ 도구 없이 설치되어 있어 `winget`이 건너뜀. Visual Studio Installer에서 수정을 눌러 "C++를 사용한 데스크톱 개발"(Build Tools는 "C++ 빌드 도구")을 추가한 뒤 `setup`을 다시 실행. 메시지가 재시작을 요청하면 먼저 Windows를 재시작. 앱 빌드가 `Visual Studio 17 2022` 생성기를 쓰므로 Visual Studio 2022만 인정함 |
-| VS Code에서 디버깅이 시작되지 않음 (Apple Silicon) | CodeLLDB x64판이 설치됨. Debug App을 실행해 arm64판으로 교체 |
-| 팔레트에 DALi 항목이 보이지 않음 | 확장을 설치·업데이트한 뒤 창을 다시 불러오지 않음. **Developer: Reload Window** |
-| `debug` 결과가 `timeout` | 클릭이 필요한 코드이거나 중단점 위치가 잘못됨. 경고와 `build/debug.log` 확인 |
-| `A breakpoint matched no code` 경고 | 파일 이름, 줄 번호, 함수 이름 확인 |
-| 로그에 `gpu-environment-gles.conf` 등 DALi ERROR | DALi 캐시 파일 관련 메시지. 동작에는 영향 없음 |
-| Ubuntu에서 `needs_action` | 안내된 `sudo apt-get install -y …`를 직접 실행한 뒤 `setup` 다시 실행 |
+| 증상                                                                                     | 원인과 조치                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 앱이 `Assert (gCurrentConfig && UICONFIG_NOT_APPLIED_MESSAGE)`로 종료                    | 창을 만들기 전에 `UiConfig::New().Apply()`가 없음. `create`로 만든 템플릿에는 들어 있음                                                                                                                                                                                                                                                              |
+| 빌드가 x86_64로 되거나 링크 오류                                                         | Rosetta 셸에서 직접 빌드함. runner를 쓰거나 `arch -arm64`를 붙임                                                                                                                                                                                                                                                                                     |
+| 호출 스택의 DALi 프레임에 소스 줄이 없음                                                 | Debug 빌드 이전에 만든 `dali-env`. `setup --skip-deps`로 다시 빌드                                                                                                                                                                                                                                                                                   |
+| Windows: 앱이 `InitSignal` 등 콜백에서 접근 위반(`0xC0000005`)으로 종료                  | 앱이 DALi와 달리 `/vmg` 없이 컴파일됨. `add_executable()` 뒤에 `target_compile_options(<앱> PRIVATE /vmg /utf-8)`를 추가. runner는 CMake 구성 후 컴파일 전에, 생성된 `build\<앱>.vcxproj`에 `/vmg`가 없는 Windows 앱을 거절함(하위 폴더, include 파일, 프리셋, `CXXFLAGS` 등 어디서 설정했든 실제 적용 여부로 판단)                                  |
+| Windows: `Does not match the generator used previously`(또는 `platform used previously`) | 이전 플러그인이 Ninja로 만든 `build` 폴더이거나, `-A Win32` 같은 다른 플랫폼으로 직접 구성한 폴더. runner가 생성기나 플랫폼이 다르면 CMake 캐시만 지우고 다시 구성함                                                                                                                                                                                 |
+| Windows: `setup`이 `Installed but still not found: visual-studio-cpp`를 보고             | Visual Studio 2022 Build Tools가 C++ 도구 없이 설치되어 있어 `winget`이 건너뜀. Visual Studio Installer에서 수정을 눌러 "C++를 사용한 데스크톱 개발"(Build Tools는 "C++ 빌드 도구")을 추가한 뒤 `setup`을 다시 실행. 메시지가 재시작을 요청하면 먼저 Windows를 재시작. 앱 빌드가 `Visual Studio 17 2022` 생성기를 쓰므로 Visual Studio 2022만 인정함 |
+| VS Code에서 디버깅이 시작되지 않음 (Apple Silicon)                                       | CodeLLDB x64판이 설치됨. Debug App을 실행해 arm64판으로 교체                                                                                                                                                                                                                                                                                         |
+| 팔레트에 DALi 항목이 보이지 않음                                                         | 확장을 설치·업데이트한 뒤 창을 다시 불러오지 않음. **Developer: Reload Window**                                                                                                                                                                                                                                                                      |
+| `debug` 결과가 `timeout`                                                                 | 클릭이 필요한 코드이거나 중단점 위치가 잘못됨. 경고와 `build/debug.log` 확인                                                                                                                                                                                                                                                                         |
+| `A breakpoint matched no code` 경고                                                      | 파일 이름, 줄 번호, 함수 이름 확인                                                                                                                                                                                                                                                                                                                   |
+| 로그에 `gpu-environment-gles.conf` 등 DALi ERROR                                         | DALi 캐시 파일 관련 메시지. 동작에는 영향 없음                                                                                                                                                                                                                                                                                                       |
+| Ubuntu에서 `needs_action`                                                                | 안내된 `sudo apt-get install -y …`를 직접 실행한 뒤 `setup` 다시 실행                                                                                                                                                                                                                                                                                |
 
 ## 7. 관련 문서
 

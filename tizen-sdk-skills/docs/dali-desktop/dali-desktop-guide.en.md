@@ -9,12 +9,12 @@ emulator, package or signing is involved.
 This guide covers what gets installed, how long it takes, what you gain, and a walk-through from a
 new app to a debugging session.
 
-| Host | Status |
-|---|---|
-| macOS (Apple Silicon) | Verified |
-| macOS (Intel) | Same path (`x64-osx`), not verified |
-| Ubuntu | **Verified** |
-| Windows | **Verified** (lldb for `debug` needs LLVM) |
+| Host                  | Status                                     |
+| --------------------- | ------------------------------------------ |
+| macOS (Apple Silicon) | Verified                                   |
+| macOS (Intel)         | Same path (`x64-osx`), not verified        |
+| Ubuntu                | **Verified**                               |
+| Windows               | **Verified** (lldb for `debug` needs LLVM) |
 
 ## 1. Why develop on the desktop
 
@@ -28,13 +28,13 @@ flowchart LR
   end
 ```
 
-| Benefit | What it means |
-|---|---|
-| Fast edit–run loop | After an edit, `run` builds and shows the window in about 5 seconds (measured below). No packaging, signing, installing or emulator boot. |
-| A real debugger | The app and the DALi libraries are Debug builds, so a breakpoint lets you step from your code into DALi itself (`dali-core`, `dali-ui`) with source lines. |
-| Current DALi3 | Uses dalihub `master` (DALi3, `dali-ui`) as is, so new APIs are available before they reach an SDK emulator image. |
-| Apple Silicon | DALi apps can be developed on Macs where the Tizen x86_64 emulator stops at its hardware-virtualization check. |
-| Three ways in | The same actions work from a prompt (Claude Code and others), the `tizen-sdk` CLI and the VS Code Command Palette. |
+| Benefit            | What it means                                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fast edit–run loop | After an edit, `run` builds and shows the window in about 5 seconds (measured below). No packaging, signing, installing or emulator boot.                  |
+| A real debugger    | The app and the DALi libraries are Debug builds, so a breakpoint lets you step from your code into DALi itself (`dali-core`, `dali-ui`) with source lines. |
+| Current DALi3      | Uses dalihub `master` (DALi3, `dali-ui`) as is, so new APIs are available before they reach an SDK emulator image.                                         |
+| Apple Silicon      | DALi apps can be developed on Macs where the Tizen x86_64 emulator stops at its hardware-virtualization check.                                             |
+| Three ways in      | The same actions work from a prompt (Claude Code and others), the `tizen-sdk` CLI and the VS Code Command Palette.                                         |
 
 There are limits. A desktop binary does not run on Tizen; for a device or emulator use the
 `tizen-create-project` → `tizen-build-project` → `tizen-install-app` flow. C# NUI apps are not
@@ -47,14 +47,14 @@ Homebrew packages on macOS go outside it.
 
 ### macOS
 
-| Component | Details |
-|---|---|
-| Homebrew packages | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — the ones already installed are skipped. The macOS build of `dali-adaptor` uses EFL (ecore). |
-| vcpkg | Cloned and bootstrapped in `~/dali-workspace/vcpkg`; triplet `arm64-osx` on Apple Silicon, `x64-osx` on Intel |
+| Component           | Details                                                                                                                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Homebrew packages   | `autoconf`, `automake`, `autoconf-archive`, `libtool`, `gettext`, `pkg-config`, `cmake`, `ninja`, `efl`, `jpeg-turbo` — the ones already installed are skipped. The macOS build of `dali-adaptor` uses EFL (ecore).       |
+| vcpkg               | Cloned and bootstrapped in `~/dali-workspace/vcpkg`; triplet `arm64-osx` on Apple Silicon, `x64-osx` on Intel                                                                                                             |
 | vcpkg packages (21) | `angle`, `bzip2`, `cairo`, `curl`, `expat`, `fontconfig`, `freetype`, `fribidi`, `gettext`, `giflib`, `glib`, `harfbuzz`, `libexif`, `libffi`, `libiconv`, `libjpeg-turbo`, `libpng`, `libwebp`, `pcre`, `pixman`, `zlib` |
-| DALi sources | `dali-core`, `dali-adaptor`, `dali-ui` from dalihub. By default only the commits pinned in the runner, verified to build together (`--depth 1`); `--latest` takes each branch tip |
-| DALi build | CMake + Ninja with `CMAKE_BUILD_TYPE=Debug`, installed into `~/dali-workspace/dali-env` |
-| `setenv` | Environment file for building by hand in a terminal (`source ~/dali-workspace/setenv`) |
+| DALi sources        | `dali-core`, `dali-adaptor`, `dali-ui` from dalihub. By default only the commits pinned in the runner, verified to build together (`--depth 1`); `--latest` takes each branch tip                                         |
+| DALi build          | CMake + Ninja with `CMAKE_BUILD_TYPE=Debug`, installed into `~/dali-workspace/dali-env`                                                                                                                                   |
+| `setenv`            | Environment file for building by hand in a terminal (`source ~/dali-workspace/setenv`)                                                                                                                                    |
 
 ### Ubuntu
 
@@ -64,11 +64,11 @@ holding the `sudo apt-get install -y …` line for you to run. Run `setup` again
 
 ### Windows
 
-| Item | Details |
-|---|---|
+| Item        | Details                                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Build tools | Only the missing ones, with `winget`: Visual Studio 2022 Build Tools (C++ workload `Microsoft.VisualStudio.Workload.VCTools`), CMake (`Kitware.CMake`), Ninja (`Ninja-build.Ninja`), Git (`Git.Git`) |
-| Libraries | `install.ps1` of [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies) |
-| DALi build | `build\windows\build.ps1` of each repository |
+| Libraries   | `install.ps1` of [dalihub/windows-dependencies](https://github.com/dalihub/windows-dependencies)                                                                                                     |
+| DALi build  | `build\windows\build.ps1` of each repository                                                                                                                                                         |
 
 `winget` (App Installer) and PowerShell must be there first. Tools installed for the whole
 system (Visual Studio Build Tools, CMake, Git) may show a Windows administrator prompt (UAC):
@@ -78,28 +78,28 @@ several GB and takes the longest. Tools already installed are skipped.
 
 ### Disk use (macOS, measured)
 
-| Folder | Size | Notes |
-|---|---|---|
-| `vcpkg/` | 4.6 GB | of which `buildtrees/` (intermediate build files) 3.3 GB, `installed/` 929 MB, `downloads/` 336 MB |
-| `build/` | 1.1 GB | CMake build folders of the three DALi repositories (Debug) |
-| `dali-env/` | 107 MB | Installed DALi libraries and headers |
-| Sources | about 145 MB | `dali-core` 19 MB, `dali-adaptor` 25 MB, `dali-ui` 100 MB |
+| Folder      | Size         | Notes                                                                                              |
+| ----------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| `vcpkg/`    | 4.6 GB       | of which `buildtrees/` (intermediate build files) 3.3 GB, `installed/` 929 MB, `downloads/` 336 MB |
+| `build/`    | 1.1 GB       | CMake build folders of the three DALi repositories (Debug)                                         |
+| `dali-env/` | 107 MB       | Installed DALi libraries and headers                                                               |
+| Sources     | about 145 MB | `dali-core` 19 MB, `dali-adaptor` 25 MB, `dali-ui` 100 MB                                          |
 
 About 6 GB in all, plus the Homebrew packages.
 
 ## 3. How long it takes
 
-| Step | Time | Notes |
-|---|---|---|
-| Homebrew packages | a few minutes | depends on what is already installed and on the network |
-| vcpkg dependency build | about 21 min | first time only |
-| Debug build of the three DALi repositories | about 8 min 30 s | `dali-core` 2 min 40 s, `dali-adaptor` 2 min 15 s, `dali-ui` 3 min 40 s |
-| **First `setup` in total** | **about 35–45 min** | expect 30–90 min on slower machines |
-| `setup` again | minutes | incremental: only what changed is rebuilt |
-| `create` | 0.04 s | |
-| First `run` (configure + build + window) | 6.6 s | includes the 2 s check that the app stays alive after its window is up |
-| `run` after an edit | 5.2 s | includes the same 2 s check |
-| `debug` up to a breakpoint | 8.3 s | build + lldb start + breakpoint + report |
+| Step                                       | Time                | Notes                                                                   |
+| ------------------------------------------ | ------------------- | ----------------------------------------------------------------------- |
+| Homebrew packages                          | a few minutes       | depends on what is already installed and on the network                 |
+| vcpkg dependency build                     | about 21 min        | first time only                                                         |
+| Debug build of the three DALi repositories | about 8 min 30 s    | `dali-core` 2 min 40 s, `dali-adaptor` 2 min 15 s, `dali-ui` 3 min 40 s |
+| **First `setup` in total**                 | **about 35–45 min** | expect 30–90 min on slower machines                                     |
+| `setup` again                              | minutes             | incremental: only what changed is rebuilt                               |
+| `create`                                   | 0.04 s              |                                                                         |
+| First `run` (configure + build + window)   | 6.6 s               | includes the 2 s check that the app stays alive after its window is up  |
+| `run` after an edit                        | 5.2 s               | includes the same 2 s check                                             |
+| `debug` up to a breakpoint                 | 8.3 s               | build + lldb start + breakpoint + report                                |
 
 `setup` is long, so Claude Code runs it in the background. If it is interrupted, run the same command
 again: it continues incrementally.
@@ -108,13 +108,13 @@ again: it continues incrementally.
 
 Each action is available in three ways.
 
-| Action | Prompt example | CLI | VS Code palette (Tizen AI:) |
-|---|---|---|---|
-| Check | "Check my DALi development environment" | `tizen-sdk dali-desktop --action check` | DALi Desktop: Check Environment |
-| Set up | "Set up DALi development on my Mac" | `--action setup` | DALi Desktop: Set Up |
-| Create | "Make a DALi app called HelloDali" | `--action create --name HelloDali --parent-path <dir>` | DALi Desktop: Create App |
-| Run | "Run this app on the desktop" | `--action run --project <app dir>` | DALi Desktop: Run App |
-| Debug | "Stop at line 39 and show mTarget" | `--action debug --project <app dir> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App |
+| Action | Prompt example                          | CLI                                                                      | VS Code palette (Tizen AI:)     |
+| ------ | --------------------------------------- | ------------------------------------------------------------------------ | ------------------------------- |
+| Check  | "Check my DALi development environment" | `tizen-sdk dali-desktop --action check`                                  | DALi Desktop: Check Environment |
+| Set up | "Set up DALi development on my Mac"     | `--action setup`                                                         | DALi Desktop: Set Up            |
+| Create | "Make a DALi app called HelloDali"      | `--action create --name HelloDali --parent-path <dir>`                   | DALi Desktop: Create App        |
+| Run    | "Run this app on the desktop"           | `--action run --project <app dir>`                                       | DALi Desktop: Run App           |
+| Debug  | "Stop at line 39 and show mTarget"      | `--action debug --project <app dir> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 
 The runner inside the plugin works too: `node <plugin>/lib/cli/dali-desktop-cli.js <action> …`.
 
@@ -192,7 +192,8 @@ stops with an assert when the window is created.
 tizen-sdk dali-desktop --action run --project ~/dali-apps/HelloDali
 ```
 
-A 1920×1080 window opens (`--width`, `--height` to change it). Clicking the red button turns the blue
+A 1920×1080 window (the TV emulator resolution) opens. If it is larger than your screen, shrink it
+at the same 16:9 ratio, for example `--width 1280 --height 720`. Clicking the red button turns the blue
 square green. `run` waits for DALi's start-up log and succeeds only when the app is still alive two
 seconds later. The result carries the `pid`, the log (`build/run.log`) and `stop_command`. The app
 keeps running, so stop it before the next `run`.
@@ -202,12 +203,12 @@ keeps running, so stop it before the next `run`.
 Code from DALi2 samples often does not compile against DALi3. The headers in
 `<workspace>/dali-env/include/dali3` are the reference.
 
-| DALi2 habit | DALi3 |
-|---|---|
-| `Color` as a type | `Color` is a namespace of `Vector4` constants (`Color::WHITE`); use `Vector4` for a color value |
-| `view.SetPosition()`, `view.SetSize()` | Deleted on `View`, as the layout owns geometry. Size: `SetRequestedWidth`/`SetRequestedHeight`. Position: `SetRequestedX`/`SetRequestedY` with `LayoutMode::STANDALONE` |
-| `animation.SetLooping(true)` | `SetLoopCount(Animation::INFINITE_LOOP)` and `SetLoopingMode(Animation::LoopingMode::RESTART)` (or `AUTO_REVERSE`) |
-| `Timer::TickSignal` callback returning `void` | The signal is `bool()`: return `true` to keep ticking, `false` to stop |
+| DALi2 habit                                   | DALi3                                                                                                                                                                   |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Color` as a type                             | `Color` is a namespace of `Vector4` constants (`Color::WHITE`); use `Vector4` for a color value                                                                         |
+| `view.SetPosition()`, `view.SetSize()`        | Deleted on `View`, as the layout owns geometry. Size: `SetRequestedWidth`/`SetRequestedHeight`. Position: `SetRequestedX`/`SetRequestedY` with `LayoutMode::STANDALONE` |
+| `animation.SetLooping(true)`                  | `SetLoopCount(Animation::INFINITE_LOOP)` and `SetLoopingMode(Animation::LoopingMode::RESTART)` (or `AUTO_REVERSE`)                                                      |
+| `Timer::TickSignal` callback returning `void` | The signal is `bool()`: return `true` to keep ticking, `false` to stop                                                                                                  |
 
 On Windows the app is compiled with `/vmg`, so member function callbacks work as on other hosts.
 
@@ -216,11 +217,11 @@ On Windows the app is compiled with `/vmg`, so member function callbacks work as
 The app and the DALi libraries are Debug builds, so the debugger shows your code and DALi's sources
 together. There are three ways.
 
-| Way | Best for |
-|---|---|
-| A. VS Code (CodeLLDB) | Stepping line by line, the Variables view, several stops — interactive debugging |
+| Way                               | Best for                                                                                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| A. VS Code (CodeLLDB)             | Stepping line by line, the Variables view, several stops — interactive debugging         |
 | B. Prompt or CLI (`debug` action) | "Why does it crash", "what is this value here" in one go — the answer comes back as JSON |
-| C. lldb in a terminal | By hand, without the skill |
+| C. lldb in a terminal             | By hand, without the skill                                                               |
 
 ### A. Debugging in VS Code
 
@@ -273,18 +274,18 @@ tizen-sdk dali-desktop --action debug --project <app dir> \
   [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
 ```
 
-| Option | Meaning |
-|---|---|
-| `--break` | `main.cpp:39` or `AppController::Create`, comma-separated. Without it, `debug` waits for a crash |
-| `--print` | C++ expressions evaluated at the stop, separated by `;` |
+| Option      | Meaning                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| `--break`   | `main.cpp:39` or `AppController::Create`, comma-separated. Without it, `debug` waits for a crash      |
+| `--print`   | C++ expressions evaluated at the stop, separated by `;`                                               |
 | `--timeout` | How long to wait for a stop (default 60 s); after that the app is stopped and the result is `timeout` |
 
-| `result.status` | Meaning | Comes with |
-|---|---|---|
-| `stopped` | Stopped at a breakpoint | `frames`, `variables`, `prints` |
-| `crashed` | A crash (`EXC_BAD_ACCESS`, a signal, …) | `stop_reason`, `frames`, `variables`, `prints` |
-| `exited` | Ended without a stop | `exit_code` |
-| `timeout` | No stop in time | a warning (check whether the code needs a click) |
+| `result.status` | Meaning                                 | Comes with                                       |
+| --------------- | --------------------------------------- | ------------------------------------------------ |
+| `stopped`       | Stopped at a breakpoint                 | `frames`, `variables`, `prints`                  |
+| `crashed`       | A crash (`EXC_BAD_ACCESS`, a signal, …) | `stop_reason`, `frames`, `variables`, `prints`   |
+| `exited`        | Ended without a stop                    | `exit_code`                                      |
+| `timeout`       | No stop in time                         | a warning (check whether the code needs a click) |
 
 **Scene 1 — "Stop at line 39 and show mTarget"**
 
@@ -305,12 +306,27 @@ Result (excerpt):
     "status": "stopped",
     "stop_reason": "breakpoint 1.1",
     "frames": [
-      { "index": 0, "function": "HelloDali`AppController::Create(...)::'lambda'(Dali::Ui::View, Dali::Ui::InputEvent)::operator()(...) const", "location": "main.cpp:39" },
-      { "index": 8, "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnClicked(...)", "location": "interactive-trait-impl.cpp:471" },
-      { "index": 9, "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnTap(...)", "location": "interactive-trait-impl.cpp:459" }
+      {
+        "index": 0,
+        "function": "HelloDali`AppController::Create(...)::'lambda'(Dali::Ui::View, Dali::Ui::InputEvent)::operator()(...) const",
+        "location": "main.cpp:39"
+      },
+      {
+        "index": 8,
+        "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnClicked(...)",
+        "location": "interactive-trait-impl.cpp:471"
+      },
+      {
+        "index": 9,
+        "function": "libdali3-ui-foundation.3.dylib`Dali::Ui::Internal::InteractiveTraitImpl::OnTap(...)",
+        "location": "interactive-trait-impl.cpp:459"
+      }
     ],
     "prints": [
-      { "expression": "mTarget", "value": "(Dali::Ui::View) $0 = { Dali::CustomActor = { Dali::Actor = { Dali::Handle = { Dali::BaseHandle ={...} } } } }" }
+      {
+        "expression": "mTarget",
+        "value": "(Dali::Ui::View) $0 = { Dali::CustomActor = { Dali::Actor = { Dali::Handle = { Dali::BaseHandle ={...} } } } }"
+      }
     ],
     "log": "<app dir>/build/debug.log"
   }
@@ -332,7 +348,11 @@ tizen-sdk dali-desktop --action debug --project ~/dali-apps/CrashApp
     "status": "crashed",
     "stop_reason": "EXC_BAD_ACCESS (code=1, address=0x0)",
     "frames": [
-      { "index": 0, "function": "CrashApp`AppController::Create(...)", "location": "main.cpp:23" }
+      {
+        "index": 0,
+        "function": "CrashApp`AppController::Create(...)",
+        "location": "main.cpp:23"
+      }
     ],
     "variables": ["(int *) bad = 0x0000000000000000", "(int) depth = 3"]
   }
@@ -369,20 +389,20 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 
 ## 6. Troubleshooting
 
-| Symptom | Cause and fix |
-|---|---|
-| The app stops with `Assert (gCurrentConfig && UICONFIG_NOT_APPLIED_MESSAGE)` | No `UiConfig::New().Apply()` before the window is created. The `create` template has it |
-| The build comes out x86_64 or fails to link | Built by hand from a Rosetta shell. Use the runner or prefix `arch -arm64` |
-| DALi frames in the call stack have no source lines | `dali-env` was built before debug builds. Rebuild with `setup --skip-deps` |
-| Windows: the app stops with an access violation (`0xC0000005`) in a callback such as `InitSignal` | The app is compiled without `/vmg`, unlike DALi. Add `target_compile_options(<app> PRIVATE /vmg /utf-8)` after `add_executable()`. After configuring and before compiling, the runner refuses a Windows app whose generated `build\<app>.vcxproj` has no `/vmg`, wherever the flag was set (subdirectories, included files, presets, `CXXFLAGS`) |
-| Windows: `Does not match the generator used previously` (or `platform used previously`) | A `build` folder made with Ninja by an older plugin, or configured by hand for another platform such as `-A Win32`. When the generator or platform differs, the runner removes only the CMake cache and configures again |
-| Windows: `setup` says `Installed but still not found: visual-studio-cpp` | Visual Studio 2022 Build Tools is installed without the C++ tools, so `winget` skips it. Open Visual Studio Installer, choose Modify, add "Desktop development with C++" (Build Tools: "C++ build tools"), then re-run `setup`. When the message asks for a restart, restart Windows first. Only Visual Studio 2022 counts, as the app build uses the `Visual Studio 17 2022` generator |
-| Debugging does not start in VS Code (Apple Silicon) | The x64 build of CodeLLDB is installed. Run Debug App to replace it with the arm64 build |
-| No DALi entries in the palette | The extension was installed or updated without a window reload. **Developer: Reload Window** |
-| `debug` ends with `timeout` | The code needs a click, or the breakpoint is in the wrong place. Read the warning and `build/debug.log` |
-| Warning `A breakpoint matched no code` | Check the file name, line number or function name |
-| DALi ERROR lines such as `gpu-environment-gles.conf` | Messages about DALi's cache files; they do not affect the app |
-| `needs_action` on Ubuntu | Run the `sudo apt-get install -y …` line it gives, then `setup` again |
+| Symptom                                                                                           | Cause and fix                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app stops with `Assert (gCurrentConfig && UICONFIG_NOT_APPLIED_MESSAGE)`                      | No `UiConfig::New().Apply()` before the window is created. The `create` template has it                                                                                                                                                                                                                                                                                                 |
+| The build comes out x86_64 or fails to link                                                       | Built by hand from a Rosetta shell. Use the runner or prefix `arch -arm64`                                                                                                                                                                                                                                                                                                              |
+| DALi frames in the call stack have no source lines                                                | `dali-env` was built before debug builds. Rebuild with `setup --skip-deps`                                                                                                                                                                                                                                                                                                              |
+| Windows: the app stops with an access violation (`0xC0000005`) in a callback such as `InitSignal` | The app is compiled without `/vmg`, unlike DALi. Add `target_compile_options(<app> PRIVATE /vmg /utf-8)` after `add_executable()`. After configuring and before compiling, the runner refuses a Windows app whose generated `build\<app>.vcxproj` has no `/vmg`, wherever the flag was set (subdirectories, included files, presets, `CXXFLAGS`)                                        |
+| Windows: `Does not match the generator used previously` (or `platform used previously`)           | A `build` folder made with Ninja by an older plugin, or configured by hand for another platform such as `-A Win32`. When the generator or platform differs, the runner removes only the CMake cache and configures again                                                                                                                                                                |
+| Windows: `setup` says `Installed but still not found: visual-studio-cpp`                          | Visual Studio 2022 Build Tools is installed without the C++ tools, so `winget` skips it. Open Visual Studio Installer, choose Modify, add "Desktop development with C++" (Build Tools: "C++ build tools"), then re-run `setup`. When the message asks for a restart, restart Windows first. Only Visual Studio 2022 counts, as the app build uses the `Visual Studio 17 2022` generator |
+| Debugging does not start in VS Code (Apple Silicon)                                               | The x64 build of CodeLLDB is installed. Run Debug App to replace it with the arm64 build                                                                                                                                                                                                                                                                                                |
+| No DALi entries in the palette                                                                    | The extension was installed or updated without a window reload. **Developer: Reload Window**                                                                                                                                                                                                                                                                                            |
+| `debug` ends with `timeout`                                                                       | The code needs a click, or the breakpoint is in the wrong place. Read the warning and `build/debug.log`                                                                                                                                                                                                                                                                                 |
+| Warning `A breakpoint matched no code`                                                            | Check the file name, line number or function name                                                                                                                                                                                                                                                                                                                                       |
+| DALi ERROR lines such as `gpu-environment-gles.conf`                                              | Messages about DALi's cache files; they do not affect the app                                                                                                                                                                                                                                                                                                                           |
+| `needs_action` on Ubuntu                                                                          | Run the `sudo apt-get install -y …` line it gives, then `setup` again                                                                                                                                                                                                                                                                                                                   |
 
 ## 7. Related documents
 
