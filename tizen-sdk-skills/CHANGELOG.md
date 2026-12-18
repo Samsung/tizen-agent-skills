@@ -80,8 +80,9 @@ below use those release tags.
   `CMakeLists.txt` registers the test with CTest. Each control in `main.cpp` has an automation
   ID and an accessible name and role. The default template (`basic`) is unchanged. The new
   `test` action builds the app and runs its CTest tests: it returns `total` and `passed`, or
-  `test_failed` with the names of the failed tests and the end of the log, which shows each
-  failed check as `file:line`. A project without `enable_testing()` is refused with a pointer
+  `test_failed` with the names of the failed tests and every failed check as `file:line`.
+  It deletes the `CTestTestfile.cmake` files a previous build left, so tests taken out of the
+  project are not run. A project without `enable_testing()` is refused with a pointer
   to the template. It reads the summary of CMake 3 and of CMake 4, which leaves out
   "0 tests failed".
 - **DALi desktop development guide** (`docs/dali-desktop/dali-desktop-guide.en.md`, Korean

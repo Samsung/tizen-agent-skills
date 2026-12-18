@@ -257,6 +257,51 @@ test("ctest summaries: all passed (CMake 3 and 4), failures and no summary", () 
   assert.strictEqual(dali.parseCtestOutput("No tests were found!!!\n"), null);
 });
 
+test("ctest summaries: test output that looks like a summary is not read", () => {
+  const out = dali.parseCtestOutput(
+    [
+      "1/2 Test #1: model with space ....***Failed    0.01 sec",
+      "100% tests passed out of 1",
+      "  7 - fixture (setup)",
+      "/home/u/App/tests/a.cpp:40: CHECK failed: x == 2",
+      "50% tests passed, 1 tests failed out of 2",
+      "The following tests FAILED:",
+      "\t  1 - model with space (Failed)",
+    ].join("\n"),
+  );
+  assert.deepStrictEqual(out, {
+    total: 2,
+    passed: 1,
+    failed: 1,
+    failed_tests: [{ name: "model with space", reason: "Failed" }],
+  });
+});
+
+test("failed checks: every CHECK line, not only the log tail", () => {
+  const lines = Array.from(
+    { length: 50 },
+    (_, i) => `/p/tests/t.cpp:${i}: CHECK failed: v == ${i}`,
+  );
+  const text = ["Test project /p/build", ...lines, "0% tests passed"].join(
+    "\r\n",
+  );
+  assert.deepStrictEqual(dali.failedChecks(text), lines);
+});
+
+test("stale CTestTestfile.cmake files are removed from the whole build tree", () => {
+  const bld = fs.mkdtempSync(path.join(os.tmpdir(), "dali-ctest-"));
+  fs.mkdirSync(path.join(bld, "tests"));
+  fs.writeFileSync(path.join(bld, "CTestTestfile.cmake"), "");
+  fs.writeFileSync(path.join(bld, "tests", "CTestTestfile.cmake"), "");
+  fs.writeFileSync(path.join(bld, "keep.txt"), "");
+  dali.removeCtestFiles(bld);
+  assert.ok(!fs.existsSync(path.join(bld, "CTestTestfile.cmake")));
+  assert.ok(!fs.existsSync(path.join(bld, "tests", "CTestTestfile.cmake")));
+  assert.ok(fs.existsSync(path.join(bld, "keep.txt")));
+  dali.removeCtestFiles(path.join(bld, "missing"));
+  fs.rmSync(bld, { recursive: true, force: true });
+});
+
 test("VS Code files: CodeLLDB launch with the DALi env and a Debug build task", () => {
   const paths = dali.workspacePaths("/ws");
   const files = dali.vscodeFileContents("HelloDali", paths, ARM_MAC);

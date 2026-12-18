@@ -1692,22 +1692,54 @@ async function build({ project, workspace } = {}) {
 // ---------------------------------------------------------------- test ----
 
 /**
- * Counts from ctest's summary line and the names under "The following tests
- * FAILED:", or null when the output has no summary (ctest did not run tests).
+ * Counts from ctest's last summary line and the names under "The following
+ * tests FAILED:", or null when the output has no summary (ctest did not run
+ * tests). Test output (--output-on-failure) comes before the summary, so only
+ * the last summary line and the block after it are read.
  * CMake 4 leaves out "0 tests failed" when every test passed:
  * "100% tests passed out of 1".
  */
 function parseCtestOutput(text) {
-  const m = text.match(
-    /\d+% tests passed(?:, (\d+) tests? failed)? out of (\d+)/,
-  );
+  const all = [
+    ...text.matchAll(
+      /^\d+% tests passed(?:, (\d+) tests? failed)? out of (\d+)\r?$/gm,
+    ),
+  ];
+  const m = all[all.length - 1];
   if (!m) return null;
   const failed = Number(m[1] || 0);
   const total = Number(m[2]);
+  const after = text.slice(m.index + m[0].length);
+  const marker = after.indexOf("The following tests FAILED:");
+  const block = marker < 0 ? "" : after.slice(marker);
   const failedTests = [
-    ...text.matchAll(/^\s*\d+ - (\S+) \(([^)]+)\)\s*$/gm),
+    ...block.matchAll(/^\s*\d+ - (.+) \(([^)]+)\)\r?$/gm),
   ].map((x) => ({ name: x[1], reason: x[2] }));
   return { total, passed: total - failed, failed, failed_tests: failedTests };
+}
+
+/** Every "file:line: CHECK failed: …" line the tests printed. */
+function failedChecks(text) {
+  return text.split(/\r?\n/).filter((l) => l.includes(": CHECK failed: "));
+}
+
+/**
+ * Deletes the CTestTestfile.cmake files a previous configure left in the
+ * build tree: CMake does not remove them when enable_testing() or add_test()
+ * is taken out, so ctest would run tests the project no longer defines.
+ */
+function removeCtestFiles(dir) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const e of entries) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) removeCtestFiles(p);
+    else if (e.name === "CTestTestfile.cmake") fs.rmSync(p, { force: true });
+  }
 }
 
 async function test({ project, workspace } = {}) {
@@ -1715,20 +1747,10 @@ async function test({ project, workspace } = {}) {
   const host = detectHost();
   const paths = workspacePaths(resolveWorkspace(workspace));
   const projectDir = path.resolve(project || process.cwd());
+  const bld = path.join(projectDir, "build");
+  removeCtestFiles(bld);
   const built = buildApp(env, projectDir, paths, host);
   if (built.failure) return built.failure;
-  const bld = path.join(projectDir, "build");
-  // CMake writes CTestTestfile.cmake only for a project that calls
-  // enable_testing().
-  if (!fs.existsSync(path.join(bld, "CTestTestfile.cmake"))) {
-    return formatError(
-      COMMAND,
-      "invalid_parameters",
-      `${projectDir} defines no tests: add enable_testing() and add_test() to CMakeLists.txt (create --template counter writes an example).`,
-      null,
-      env.startTime,
-    );
-  }
   // One run per log, so the summary read below is this run's.
   fs.rmSync(path.join(bld, "test.log"), { force: true });
   const res = runStep(
@@ -1736,7 +1758,6 @@ async function test({ project, workspace } = {}) {
     "ctest",
     [
       "--output-on-failure",
-      "--no-tests=error",
       ...(host.platform === "win32" ? ["-C", BUILD_TYPE] : []),
     ],
     {
@@ -1755,13 +1776,29 @@ async function test({ project, workspace } = {}) {
   const summary = parseCtestOutput(text);
   if (summary && summary.failed) {
     const names = summary.failed_tests.map((t) => t.name).join(", ");
+    const checks = failedChecks(text);
     return formatError(
       COMMAND,
       "test_failed",
       `${summary.failed} of ${summary.total} test(s) failed${names ? `: ${names}` : ""}. Full log: ${res.log}`,
       null,
       env.startTime,
-      tailFile(res.log, 40),
+      checks.length ? checks : tailFile(res.log, 40),
+    );
+  }
+  // Without enable_testing() ctest finds no CTestTestfile.cmake; with it but
+  // no add_test() it finds no tests. Both exit 0 before CMake 3.17, which has
+  // no --no-tests=error.
+  if (
+    !summary &&
+    /No tests were found|No test configuration file found/.test(text)
+  ) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      `${projectDir} defines no tests: add enable_testing() and add_test() to CMakeLists.txt (create --template counter writes an example).`,
+      null,
+      env.startTime,
     );
   }
   if (!res.ok || !summary) {
@@ -2406,6 +2443,8 @@ module.exports = {
   debug,
   // exported for tests
   parseCtestOutput,
+  failedChecks,
+  removeCtestFiles,
   appTargetName,
   templateFiles,
   TEMPLATES,

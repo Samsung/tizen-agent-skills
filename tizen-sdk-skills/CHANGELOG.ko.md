@@ -74,7 +74,8 @@
   `CMakeLists.txt`가 이 테스트를 CTest에 등록합니다. `main.cpp`의 컨트롤마다 automation ID와
   접근성 이름·역할을 붙였습니다. 기본 템플릿(`basic`)은 그대로입니다. 새 `test` 동작은 앱을
   빌드하고 CTest 테스트를 실행해 `total`과 `passed`를 돌려주고, 실패하면 실패한 테스트 이름과
-  로그 끝부분(실패한 검사마다 `file:line`)을 담아 `test_failed`를 돌려줍니다.
+  실패한 모든 검사(`file:line`)를 담아 `test_failed`를 돌려줍니다. 이전 빌드가 남긴
+  `CTestTestfile.cmake`는 지우고 실행해, 프로젝트에서 뺀 테스트는 돌리지 않습니다.
   `enable_testing()`이 없는 프로젝트는 템플릿을 안내하며 거부합니다. CMake 3의 요약과,
   "0 tests failed"를 생략하는 CMake 4의 요약을 모두 읽습니다.
 - **DALi 데스크톱 개발 가이드** (`docs/dali-desktop/dali-desktop-guide.md`, 영문판 포함): 설치되는

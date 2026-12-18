@@ -39,7 +39,7 @@ Say which status applies when you report a result on Ubuntu or Windows.
 | `setup` | Host dependencies → clone `dali-core`, `dali-adaptor`, `dali-ui` → CMake/Ninja Debug build into `<workspace>/dali-env` → write `setenv` | 30–90 min first time, minutes after |
 | `create` | New app folder: `CMakeLists.txt` + `src/main.cpp` (dali-ui sample) + `.vscode/launch.json`/`tasks.json`; `--template counter` adds `src/counter_model.h` (logic without DALi) and its unit test `tests/counter_model_test.cpp` | seconds |
 | `build` | CMake build of an app against `dali-env` | seconds–minutes |
-| `test` | Build, then run the app's CTest tests; return `total`/`passed`, or `test_failed` with the failed tests and the log tail | seconds–minutes |
+| `test` | Build, then run the app's CTest tests; return `total`/`passed`, or `test_failed` with the failed tests and every failed check | seconds–minutes |
 | `run` | Build, start the app detached, wait for DALi start-up, return `pid` and `log` | seconds |
 | `debug` | Debug build, run under lldb until a breakpoint, a crash or `--timeout`; return `stop_reason`, `frames`, `variables` and the `--print` values, then stop the app | seconds–`--timeout` |
 | `vscode` | Write the missing `.vscode/launch.json` ("DALi: Debug", CodeLLDB) and `tasks.json` ("DALi: Build") of an app; never overwrites | seconds |

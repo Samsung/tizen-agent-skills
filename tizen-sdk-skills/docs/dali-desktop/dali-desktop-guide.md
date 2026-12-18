@@ -236,8 +236,9 @@ tizen-sdk dali-desktop --action test --project ~/dali-apps/CounterApp
 
 `test`는 앱과 테스트를 빌드한 뒤 CTest로 실행합니다. 창은 뜨지 않습니다. 결과로 `total`과
 `passed`를 돌려줍니다. 검사가 실패하면 실패한 테스트 이름과 함께 `test_failed`를 돌려주고,
-`errors[0].details`의 로그 끝부분에 실패한 검사마다
-`tests/counter_model_test.cpp:40: CHECK failed: model.Value() == 2` 같은 줄이 있습니다.
+`errors[0].details`에 실패한 검사마다
+`/Users/me/dali-apps/CounterApp/tests/counter_model_test.cpp:40: CHECK failed: model.Value() == 2`
+같은 줄이 있습니다(소스 경로는 절대 경로).
 
 창이 필요 없는 로직은 `src/counter_model.h`처럼 DALi를 include하지 않는 헤더에 두고 `tests/`에서
 검사합니다. 테스트 파일을 더 만들면 앱의 `add_executable()` 뒤에 `add_executable()`과 `add_test()`를

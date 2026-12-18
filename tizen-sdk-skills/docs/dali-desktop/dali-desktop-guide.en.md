@@ -237,8 +237,9 @@ tizen-sdk dali-desktop --action test --project ~/dali-apps/CounterApp
 
 `test` builds the app and its tests, then runs them with CTest. No window opens. It returns
 `total` and `passed`. When a check fails it returns `test_failed` with the names of the failed
-tests; `errors[0].details` holds the end of the log, where each failed check is a line such as
-`tests/counter_model_test.cpp:40: CHECK failed: model.Value() == 2`.
+tests; `errors[0].details` holds each failed check as a line such as
+`/Users/me/dali-apps/CounterApp/tests/counter_model_test.cpp:40: CHECK failed: model.Value() == 2`
+(the source path is absolute).
 
 Keep logic that needs no window in headers that do not include DALi, like
 `src/counter_model.h`, and check it in `tests/`. For another test file, add its own
