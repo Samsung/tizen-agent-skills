@@ -2,7 +2,7 @@
 
 English | [한국어](README.ko.md)
 
-As of v1.13.0 · 2026-12-17 · one-page summary. The full documentation — every host's setup, all commands, architecture, troubleshooting and development — is in **[README_FULL.md](README_FULL.md)**.
+As of v1.14.0 · 2026-12-18 · one-page summary. The full documentation — every host's setup, all commands, architecture, troubleshooting and development — is in **[README_FULL.md](README_FULL.md)**.
 
 ## 1. What is tizen-sdk-skills
 

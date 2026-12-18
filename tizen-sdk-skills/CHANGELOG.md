@@ -14,6 +14,8 @@ below use those release tags.
 
 ## [Unreleased]
 
+## [1.14.0] — 2026-12-18
+
 ### Added
 
 - **DALi desktop development (`tizen-dali-desktop`).** A new skill and runner
@@ -2904,7 +2906,8 @@ Fixes for the Codex CLI host and for Windows 11 24H2.
 - Initial release of the VS Code extension (`vscode/CHANGELOG.md`) and the Claude Code / Cline /
   tizen-cli harnesses.
 
-[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.10.0...HEAD
+[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.11.0...HEAD
+[1.14.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.10.0...tizen-agent-skills-v1.11.0
 [1.13.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.9.0...tizen-agent-skills-v1.10.0
 [1.12.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.8.0...tizen-agent-skills-v1.9.0
 [1.11.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.7.0...tizen-agent-skills-v1.8.0
