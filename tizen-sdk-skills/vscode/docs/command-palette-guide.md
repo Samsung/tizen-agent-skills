@@ -334,7 +334,7 @@ create it in, then runs `dali-desktop --action create`. The app holds `CMakeList
 ### DALi Desktop: Run App
 
 Asks for the app folder, then runs `dali-desktop --action run`: it builds the app and opens a
-1920×1080 window. The result gives the `pid` and the command that stops the app.
+1280×720 window (pass `--width 1920 --height 1080` for the TV emulator resolution). The result gives the `pid` and the command that stops the app.
 
 ### DALi Desktop: Run Tests
 
