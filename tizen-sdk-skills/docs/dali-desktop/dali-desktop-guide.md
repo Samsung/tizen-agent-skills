@@ -120,6 +120,7 @@ C# NUI 앱은 다루지 않습니다.
 | 앱 생성   | "HelloDali라는 DALi 앱 만들어줘"    | `--action create --name HelloDali --parent-path <폴더>`                  | DALi Desktop: Create App        |
 | 실행      | "이 앱 데스크톱에서 실행해줘"       | `--action run --project <앱 폴더>`                                       | DALi Desktop: Run App           |
 | 테스트    | "이 DALi 앱 테스트 돌려줘"          | `--action test --project <앱 폴더>`                                      | —                               |
+| UI 테스트 | "이 DALi 앱 UI 테스트 돌려줘"       | `--action uitest --project <앱 폴더>`                                    | —                               |
 | 디버깅    | "39번 줄에서 멈추고 mTarget 보여줘" | `--action debug --project <앱 폴더> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 
 플러그인 안의 runner를 직접 쓸 수도 있습니다: `node <plugin>/lib/cli/dali-desktop-cli.js <동작> …`.
@@ -229,6 +230,7 @@ DALi2 샘플 코드는 DALi3에서 컴파일되지 않는 경우가 많습니다
 | `view.SetPosition()`, `view.SetSize()`     | 레이아웃이 위치와 크기를 관리하므로 `View`에서 삭제됨. 크기는 `SetRequestedWidth`/`SetRequestedHeight`, 위치는 `LayoutMode::STANDALONE`과 함께 `SetRequestedX`/`SetRequestedY` |
 | `animation.SetLooping(true)`               | `SetLoopCount(Animation::INFINITE_LOOP)`와 `SetLoopingMode(Animation::LoopingMode::RESTART)`(또는 `AUTO_REVERSE`)                                                              |
 | `void`를 반환하는 `Timer::TickSignal` 콜백 | 시그널이 `bool()`이므로 계속하려면 `true`, 멈추려면 `false`를 반환                                                                                                             |
+| macOS의 `Dali::Timer`                      | 울리지 않습니다. adaptor의 `TimerMac::Start()`가 새 타이머를 건너뜁니다. 반복 작업은 `src/dali-uitest.h`처럼 작업 스레드에서 `EventThreadCallback`으로 처리하세요              |
 
 Windows에서도 앱을 `/vmg`로 컴파일하므로 멤버 함수 콜백을 다른 호스트와 똑같이 쓸 수 있습니다.
 
@@ -249,6 +251,48 @@ tizen-sdk dali-desktop --action test --project ~/dali-apps/CounterApp
 추가합니다. `build`, `run`, `debug`가 첫 번째 `add_executable()`을 앱으로 읽으므로 앱이 맨 앞에
 있어야 합니다. `enable_testing()`과 `add_test()`가 없는 프로젝트는 거부합니다. Windows에서 앱의 첫 `test`는 첫
 빌드처럼 2분쯤 걸립니다.
+
+### 4.6 UI 테스트
+
+```bash
+tizen-sdk dali-desktop --action uitest --project ~/dali-apps/CounterApp
+```
+
+`uitest`는 실제 창에서 UI를 확인합니다. View를 누르고 화면에 보이는 값을 읽습니다.
+`uitests/*.txt` 스크립트마다 한 줄에 한 단계씩 씁니다.
+
+```
+# uitests/counter.txt
+expect counter-value Count: 0
+click  counter-increment
+click  counter-increment
+expect counter-value Count: 2
+```
+
+| 단계                            | 하는 일                                          |
+| ------------------------------- | ------------------------------------------------ |
+| `click <automation-id>`         | 그 automation ID를 가진 View의 가운데를 누릅니다 |
+| `expect <automation-id> <text>` | 그 `Label`의 글자가 `<text>`와 같으면 통과합니다 |
+| `wait <ms>`                     | 애니메이션이나 이미지 로딩 등을 기다립니다       |
+
+View는 automation ID로 찾으므로, 테스트에서 누르거나 읽는 View에는 ID를 붙이세요
+(`button.SetAutomationId("counter-increment")`). 앱은 작은 훅으로 스크립트를 실행합니다.
+
+- `main()`이 있는 파일에서 `src/dali-uitest.h`를 include
+- `main()`에서 앱 컨트롤러를 만든 뒤 `DALI_UITEST_ENABLE(application);`
+- `CMakeLists.txt`에 앱에 `DALI_UITEST`를 정의하는 `DALI_UITEST` 옵션(기본 꺼짐)
+
+`create --template counter`는 이 셋과 `uitests/counter.txt`를 모두 만듭니다. 다른 앱은 `uitest`가
+없는 `src/dali-uitest.h`를 써 주고, 나머지는 추가할 줄을 알려 줍니다.
+
+`uitest`는 `build-uitest/`에서 `-DDALI_UITEST=ON`으로 빌드한 뒤 스크립트마다 앱을 한 번씩 실행합니다.
+창이 뜨고, 단계가 1초에 5개쯤 진행되고, 끝나면 앱이 스스로 종료합니다. 결과로 `total`, `passed`와
+스크립트별 `steps`를 돌려줍니다. 실패한 단계가 있으면 `test_failed`를 돌려주며, `errors[0].details`에
+`counter.txt: step 4: expect counter-value "Count: 2", got "Count: 1"`처럼 실패한 단계가 들어
+있습니다. 스크립트별 전체 출력은 `build-uitest/uitest-<스크립트>.log`에 있습니다.
+
+`build`, `run`, `debug`와 패키지 빌드는 `DALI_UITEST`를 정의하지 않으므로 매크로가 빈 코드가 되어,
+테스트 코드가 그 바이너리에 들어가지 않습니다.
 
 ## 5. 디버깅
 

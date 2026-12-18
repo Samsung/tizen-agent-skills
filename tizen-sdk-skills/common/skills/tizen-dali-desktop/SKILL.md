@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, run DALi app on desktop, build dali-core dali-adaptor dali-ui. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui, master) on the developer's own macOS, Ubuntu or Windows machine, then create, build, unit-test (CTest), run and debug (lldb) DALi C++ apps in a desktop window — no emulator or device. For a Tizen package (.tpk/.rpm) or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi 통합 테스트, DALi UI test, run DALi app on desktop, build dali-core dali-adaptor dali-ui. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui, master) on the developer's own macOS, Ubuntu or Windows machine, then create, build, unit-test (CTest), UI-test (click and check in the real window), run and debug (lldb) DALi C++ apps in a desktop window — no emulator or device. For a Tizen package (.tpk/.rpm) or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 metadata:
   author: Samsung Electronics
   last-updated: "2026-12-18"
@@ -40,6 +40,7 @@ Say which status applies when you report a result on Ubuntu or Windows.
 | `create` | New app folder: `CMakeLists.txt` + `src/main.cpp` (dali-ui sample) + `.vscode/launch.json`/`tasks.json`; `--template counter` adds `src/counter_model.h` (logic without DALi) and its unit test `tests/counter_model_test.cpp` | seconds |
 | `build` | CMake build of an app against `dali-env` | seconds–minutes |
 | `test` | Build, then run the app's CTest tests; return `total`/`passed`, or `test_failed` with the failed tests and every failed check | seconds–minutes |
+| `uitest` | Build with the UI test hook in `build-uitest/`, run each `uitests/*.txt` in the app window (click and check views by automation ID); return `total`/`passed`, or `test_failed` with every failed step | seconds per script |
 | `run` | Build, start the app detached, wait for DALi start-up, return `pid` and `log` | seconds |
 | `debug` | Debug build, run under lldb until a breakpoint, a crash or `--timeout`; return `stop_reason`, `frames`, `variables` and the `--print` values, then stop the app | seconds–`--timeout` |
 | `vscode` | Write the missing `.vscode/launch.json` ("DALi: Debug", CodeLLDB) and `tasks.json` ("DALi: Build") of an app; never overwrites | seconds |
@@ -104,6 +105,7 @@ setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]
 create --name <AppName> [--parent-path <dir>] [--template basic|counter]
 build  --project <dir> [--workspace <dir>]
 test   --project <dir> [--workspace <dir>]
+uitest --project <dir> [--script <file>] [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
 run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
 vscode --project <dir> [--workspace <dir>]
 debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>] [--workspace <dir>]
@@ -113,8 +115,9 @@ debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...
 - `--latest` — clone the branch tips (`dali-core`/`dali-adaptor` `master`, `dali-ui` `devel`) instead of the pinned commits verified to build together. Use it only when the user asks for the latest DALi; the tips can fail to build together.
 - `--name` — a letter, then letters, digits, `-` or `_`.
 - `--parent-path` — folder the app folder is created in, default `~/dali-apps` (created when missing).
-- `--template` — `basic` (default): the one-file sample the debugging guide uses. `counter`: a counter whose logic is in `src/counter_model.h` with a unit test; pick it when the user wants unit tests or a starting point that separates logic from UI.
-- `--width`/`--height` — window size, default 1280×720 (use 1920×1080 for the TV emulator resolution). `--timeout` — start-up wait for `run` (default 20 s), stop wait for `debug` (default 60 s).
+- `--template` — `basic` (default): the one-file sample the debugging guide uses. `counter`: a counter whose logic is in `src/counter_model.h` with a unit test, plus the UI test hook (`src/dali-uitest.h`) and a UI test (`uitests/counter.txt`); pick it when the user wants tests or a starting point that separates logic from UI.
+- `--width`/`--height` — window size, default 1280×720 (use 1920×1080 for the TV emulator resolution). `--timeout` — start-up wait for `run` (default 20 s), stop wait for `debug` (default 60 s), wait per script for `uitest` (default 60 s).
+- `--script` — one UI test script for `uitest`, relative to the app folder; default: every `uitests/*.txt`.
 - `--break` — `main.cpp:39` or `AppController::Create`, comma-separated. `--print` — C++ expressions evaluated at the stop, separated by `;`.
 
 **Long runs.** `setup` takes 30–90 minutes the first time. Claude Code: run it with
@@ -138,6 +141,17 @@ that needs no window in headers without DALi (like `src/counter_model.h`) and ch
 `add_test()` after the app's `add_executable()`, which must stay first (`build`, `run` and `debug` read it).
 On `test_failed`, answer with the failed checks (`file:line: CHECK failed: …` in `errors[0].details`).
 A project without `enable_testing()` and `add_test()` is refused: offer `create --template counter` as the example.
+
+**UI tests.** Map "UI 테스트", "통합 테스트", "버튼 눌러서 확인해줘" or "test the UI" for a DALi desktop
+app to `uitest`; "run the tests" with no kind given runs `test` and, when `uitests/` exists, `uitest`
+too. A script in `uitests/<name>.txt` has one step per line: `click <automation-id>`,
+`expect <automation-id> <text>` (a `Label`'s text) and `wait <ms>`; `#` starts a comment. The app
+must include `src/dali-uitest.h` and call `DALI_UITEST_ENABLE(application);` in `main()` after
+creating its controller, and its `CMakeLists.txt` carries the `DALI_UITEST` option (off). `uitest`
+writes a missing header itself and, for the rest, refuses with the exact lines to add. It builds in
+`build-uitest/` with `-DDALI_UITEST=ON`; `build`, `run`, `debug` and any package build leave the
+hook out, so no test code ships. The window opens for each script and closes by itself. On
+`test_failed`, answer with the failed steps in `errors[0].details` (expected and actual text).
 
 **Debugging from a prompt or the CLI.** Map "why does it crash" to `debug` without `--break`,
 and "stop at line N and show X" to `debug --break main.cpp:N --print "X"`. `result.status`:
@@ -181,7 +195,19 @@ DALi3 differs from DALi2 samples; check `<workspace>/dali-env/include/dali3` bef
   `SetRequestedWidth`/`SetRequestedHeight`, and `SetRequestedX`/`SetRequestedY` with
   `LayoutMode::STANDALONE`.
 - No `Animation::SetLooping`: use `SetLoopCount(Animation::INFINITE_LOOP)` and `SetLoopingMode`.
-- `Timer::TickSignal()` takes a `bool()` callback: return `true` to keep ticking.
+- `Timer::TickSignal()` takes a `bool()` callback: return `true` to keep ticking. On macOS a
+  `Dali::Timer` never fires (the adaptor's `TimerMac::Start()` skips a new timer): do not rely on
+  one there; drive repeated work from a worker thread through `EventThreadCallback`, as
+  `src/dali-uitest.h` does.
+
+Every new app is written with UI tests from the start:
+
+- Give each view the user touches and each view that shows a result an automation ID
+  (`SetAutomationId("counter-increment")`); show results in a `Label` so `expect` can read them.
+- Include `dali-uitest.h`, call `DALI_UITEST_ENABLE(application);` in `main()` and add the
+  `DALI_UITEST` option to `CMakeLists.txt` — `create --template counter` has all three.
+- For each behaviour you add, add steps to a `uitests/*.txt` script and run `uitest`.
+- Keep test code inside the hook: no `#ifdef DALI_UITEST` branches in the app's own code.
 - On Windows the app is built with `/vmg`, so member function callbacks work: do not rewrite them
   as free functions.
 

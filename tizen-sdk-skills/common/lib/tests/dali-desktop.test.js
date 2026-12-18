@@ -236,6 +236,147 @@ test("create --template counter adds a DALi-free model and its unit test", async
     assert.ok(main.includes(`"${id}"`), id);
 });
 
+test("create --template counter adds the UI test hook, off by default, and a script", async () => {
+  const parent = tmpDir();
+  await dali.create({ name: "Ui", parentPath: parent, template: "counter" });
+  const dir = path.join(parent, "Ui");
+  const header = fs.readFileSync(
+    path.join(dir, "src", "dali-uitest.h"),
+    "utf8",
+  );
+  assert.strictEqual(header, dali.UITEST_HEADER);
+  // Without -DDALI_UITEST the macro compiles to nothing.
+  assert.match(
+    header,
+    /#else\n\n#define DALI_UITEST_ENABLE\(application\) \(\(void\)0\)/,
+  );
+  // printf escapes reach the C++ source as \n, not as a line break.
+  assert.ok(header.includes('"UITEST RESULT %s (%zu steps, %d failed)\\n"'));
+  const cmake = fs.readFileSync(path.join(dir, "CMakeLists.txt"), "utf8");
+  assert.ok(cmake.includes('option(DALI_UITEST "Build the UI test hook" OFF)'));
+  assert.ok(
+    cmake.includes("target_compile_definitions(Ui PRIVATE DALI_UITEST)"),
+  );
+  assert.strictEqual(dali.appTargetName(dir), "Ui");
+  const main = fs.readFileSync(path.join(dir, "src", "main.cpp"), "utf8");
+  assert.ok(main.includes('#include "dali-uitest.h"'));
+  assert.ok(main.includes("DALI_UITEST_ENABLE(application);"));
+  const script = fs.readFileSync(
+    path.join(dir, "uitests", "counter.txt"),
+    "utf8",
+  );
+  // Every ID the script uses is set in main.cpp.
+  for (const m of script.matchAll(/^(?:click|expect)\s+(\S+)/gm))
+    assert.ok(main.includes(`"${m[1]}"`), m[1]);
+  assert.strictEqual(dali.uitestHookProblem(dir, "Ui"), null);
+  // The basic template stays without the hook.
+  await dali.create({ name: "Plain", parentPath: parent });
+  assert.ok(!fs.existsSync(path.join(parent, "Plain", "src", "dali-uitest.h")));
+});
+
+test("parseUitestLog reads steps, the result and errors through DALi log noise", () => {
+  const log = [
+    "\u001b[0m\u001b[1;32mINFO:\u001b[21;24m DALI: Adaptor::Start: Started",
+    "UITEST ok step 1: click counter-increment",
+    '\u001b[0mUITEST FAIL step 2: expect counter-value "Count: 5", got "Count: 1"\r',
+    "UITEST ok step 3: wait 500",
+    "UITEST RESULT FAIL (3 steps, 1 failed)",
+  ].join("\n");
+  const parsed = dali.parseUitestLog(log);
+  assert.deepStrictEqual(
+    parsed.steps.map((s) => [s.ok, s.step]),
+    [
+      [true, 1],
+      [false, 2],
+      [true, 3],
+    ],
+  );
+  assert.strictEqual(
+    parsed.steps[1].text,
+    'expect counter-value "Count: 5", got "Count: 1"',
+  );
+  assert.strictEqual(parsed.result, "FAIL");
+  assert.deepStrictEqual(parsed.errors, []);
+  const crashed = dali.parseUitestLog(
+    "UITEST ok step 1: click a\nUITEST ERROR cannot read /x.txt\n",
+  );
+  assert.strictEqual(crashed.result, null);
+  assert.deepStrictEqual(crashed.errors, ["cannot read /x.txt"]);
+});
+
+test("uitestHookProblem names the CMake switch and the macro an app lacks", async () => {
+  const parent = tmpDir();
+  await dali.create({ name: "Bare", parentPath: parent });
+  const dir = path.join(parent, "Bare");
+  const problem = dali.uitestHookProblem(dir, "Bare");
+  assert.ok(
+    problem.includes('option(DALI_UITEST "Build the UI test hook" OFF)'),
+  );
+  assert.ok(
+    problem.includes("target_compile_definitions(Bare PRIVATE DALI_UITEST)"),
+  );
+  assert.ok(problem.includes("DALI_UITEST_ENABLE(application);"));
+});
+
+test("uitestScripts lists uitests/*.txt in order, or the one --script names", () => {
+  const dir = tmpDir();
+  fs.mkdirSync(path.join(dir, "uitests"));
+  for (const n of ["b.txt", "a.txt", "notes.md"])
+    fs.writeFileSync(path.join(dir, "uitests", n), "");
+  assert.deepStrictEqual(
+    dali.uitestScripts(dir).map((f) => path.basename(f)),
+    ["a.txt", "b.txt"],
+  );
+  assert.deepStrictEqual(dali.uitestScripts(dir, "uitests/b.txt"), [
+    path.join(dir, "uitests", "b.txt"),
+  ]);
+  assert.deepStrictEqual(dali.uitestScripts(tmpDir()), []);
+});
+
+test("uitest refuses an app without the hook, without scripts or with a bad size, before building", async () => {
+  const parent = tmpDir();
+  await dali.create({ name: "NoHook", parentPath: parent });
+  const noHook = await dali.uitest({
+    project: path.join(parent, "NoHook"),
+    workspace: tmpDir(),
+  });
+  assert.strictEqual(noHook.errors[0].error_category, "invalid_parameters");
+  assert.ok(noHook.errors[0].message.includes("has no UI test hook"));
+
+  await dali.create({
+    name: "NoScripts",
+    parentPath: parent,
+    template: "counter",
+  });
+  const dir = path.join(parent, "NoScripts");
+  fs.rmSync(path.join(dir, "uitests"), { recursive: true });
+  const noScripts = await dali.uitest({ project: dir, workspace: tmpDir() });
+  assert.ok(noScripts.errors[0].message.includes("has no UI test scripts"));
+  const missing = await dali.uitest({
+    project: dir,
+    script: "uitests/none.txt",
+    workspace: tmpDir(),
+  });
+  assert.ok(missing.errors[0].message.includes("does not exist"));
+  const size = await dali.uitest({ project: dir, width: "wide" });
+  assert.ok(size.errors[0].message.includes("--width"));
+  assert.ok(!fs.existsSync(path.join(dir, "build-uitest")));
+});
+
+test("CLI: uitest is an action and takes --script", () => {
+  const { status, json } = cli([
+    "uitest",
+    "--project",
+    tmpDir(),
+    "--script",
+    "uitests/none.txt",
+  ]);
+  assert.notStrictEqual(status, 0);
+  // Reached the action (an empty folder has no CMakeLists.txt), not a usage error.
+  assert.strictEqual(json.errors[0].error_category, "invalid_parameters");
+  assert.ok(json.errors[0].message.includes("has no CMakeLists.txt"));
+});
+
 test("create refuses an unknown --template", async () => {
   const parent = tmpDir();
   const env = await dali.create({

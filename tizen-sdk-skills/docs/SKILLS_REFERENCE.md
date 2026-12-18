@@ -1602,6 +1602,7 @@ node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-dep
 node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>] [--template basic|counter]
 node <plugin>/lib/cli/dali-desktop-cli.js build  --project <dir> [--workspace <dir>]
 node <plugin>/lib/cli/dali-desktop-cli.js test   --project <dir> [--workspace <dir>]
+node <plugin>/lib/cli/dali-desktop-cli.js uitest --project <dir> [--script <file>] [--width <px>] [--height <px>] [--timeout <s>]
 node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--width <px>] [--height <px>] [--timeout <s>]
 node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir>
 node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
@@ -1611,11 +1612,12 @@ node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:
 
 1. `setup` — macOS: Homebrew 패키지(`efl` 포함) + vcpkg `arm64-osx`/`x64-osx`, Ubuntu: apt 확인(누락 시 `sudo apt-get` 명령을 담은 `needs_action`, runner는 sudo를 실행하지 않음), Windows: `windows-dependencies/install.ps1`
 2. 세 저장소를 `~/dali-workspace`에 클론하고 CMake/Ninja(Debug)로 `dali-env`에 빌드 (macOS의 adaptor는 `ENABLE_PROFILE=MACOS`). 단계별 로그는 `<workspace>/logs/<step>.log`
-3. `create` — `CMakeLists.txt`(pkg-config `dali3-ui-foundation`, `dali3-adaptor`) + dali-ui 예제 기반 `src/main.cpp` + CodeLLDB용 `.vscode/launch.json`/`tasks.json`. `--template counter`는 대신 로직을 DALi 없는 `src/counter_model.h`에 두고 CTest 단위 테스트 `tests/counter_model_test.cpp`를 갖춘 카운터 앱을 생성
+3. `create` — `CMakeLists.txt`(pkg-config `dali3-ui-foundation`, `dali3-adaptor`) + dali-ui 예제 기반 `src/main.cpp` + CodeLLDB용 `.vscode/launch.json`/`tasks.json`. `--template counter`는 대신 로직을 DALi 없는 `src/counter_model.h`에 두고 CTest 단위 테스트 `tests/counter_model_test.cpp`, UI 테스트 훅 `src/dali-uitest.h`와 `uitests/counter.txt`를 갖춘 카운터 앱을 생성
 4. `run` — 빌드 후 dali-env 실행 환경으로 앱을 분리 실행하고, DALi 시작 로그와 2초 유예를 확인한 뒤 `pid`, `log`, `stop_command` 반환
 5. `vscode` — 앱에 없는 `.vscode` 디버깅 파일("DALi: Debug" 실행 구성, "DALi: Build" 작업)을 생성. Apple Silicon에서는 CodeLLDB arm64판만 앱을 디버깅할 수 있음(`result.codelldb.vsix_url`)
 6. `debug` — Debug 빌드 후 lldb `--batch`로 실행해 중단점(`--break`), 크래시, `--timeout`(기본 60초) 중 먼저 오는 시점까지 진행. `status`(`stopped`/`crashed`/`exited`/`timeout`), `stop_reason`, `frames`, `variables`, `--print` 값을 반환하고 앱을 종료(시간 초과 시 lldb 프로세스 트리 전체 종료)
 7. `test` — 빌드 후 앱의 CTest 테스트 실행(`ctest --output-on-failure`). `total`과 `passed`를, 실패하면 실패한 테스트 이름과 실패한 모든 검사(`/절대/경로/file.cpp:line: CHECK failed: …`)를 담은 `test_failed`를 반환. `enable_testing()`과 `add_test()`가 없는 프로젝트는 거부
+8. `uitest` — `build-uitest/`에서 `-DDALI_UITEST=ON`으로 빌드(다른 빌드에는 훅이 들어가지 않음)한 뒤, `uitests/*.txt`마다 `DALI_UITEST_SCRIPT`를 주고 앱을 한 번씩 실행. `src/dali-uitest.h`의 훅이 automation ID로 View를 누르고 `Label` 글자를 확인(`click`, `expect`, `wait`)한 뒤 앱을 종료. `total`, `passed`, 스크립트별 `steps`를, 실패하면 실패한 모든 단계(기대값과 실제값)를 담은 `test_failed`를 반환. 훅이 없는 앱은 추가할 줄을 알려 주며 거부하고, `src/dali-uitest.h`가 없으면 써 줌. `--template counter`에는 훅과 `uitests/counter.txt`가 들어 있음
 
 **참고:** Apple Silicon에서는 Node가 Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. 첫 `setup`은 30~90분 걸리고 이후에는 증분 빌드입니다. 데스크톱 바이너리는 Tizen에서 실행되지 않으며, 기기나 에뮬레이터용은 Platform `dali-demo` 프로젝트를 GBS로 빌드합니다(`tizen-create-project --type platform`, `tizen-build-project`).
 
