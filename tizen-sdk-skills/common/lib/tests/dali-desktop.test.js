@@ -263,7 +263,7 @@ test("ctest summaries: test output that looks like a summary is not read", () =>
       "1/2 Test #1: model with space ....***Failed    0.01 sec",
       "100% tests passed out of 1",
       "  7 - fixture (setup)",
-      "/home/u/App/tests/a.cpp:40: CHECK failed: x == 2",
+      "/p/App/tests/a.cpp:40: CHECK failed: x == 2",
       "50% tests passed, 1 tests failed out of 2",
       "The following tests FAILED:",
       "\t  1 - model with space (Failed)",
@@ -1042,6 +1042,87 @@ test("check reports branch, tag and commit of each cloned repository", () => {
     json.result.message,
     /dali-core master@[0-9a-f]{7}, dali-ui v3\.0\.4@[0-9a-f]{7}/,
   );
+});
+
+test("test action: stale tests removed before the build, then passed, failed and no tests", async () => {
+  if (process.platform === "win32") return;
+  // Stand-ins: cmake writes CTestTestfile.cmake only when CMakeLists.txt has
+  // enable_testing(); ctest prints the output named in CTEST_OUT.
+  const bin = tmpDir();
+  fs.writeFileSync(
+    path.join(bin, "cmake"),
+    [
+      "#!/bin/sh",
+      'if [ "$1" = "-S" ]; then',
+      '  mkdir -p "$4"',
+      '  if grep -q enable_testing "$2/CMakeLists.txt"; then : > "$4/CTestTestfile.cmake"; fi',
+      "fi",
+      "exit 0",
+      "",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  fs.writeFileSync(
+    path.join(bin, "ctest"),
+    [
+      "#!/bin/sh",
+      'if [ ! -f CTestTestfile.cmake ]; then echo "No tests were found!!!"; exit 0; fi',
+      'printf "%b" "$CTEST_OUT"',
+      'exit "${CTEST_EXIT:-0}"',
+      "",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  const ws = tmpDir();
+  const paths = dali.workspacePaths(ws);
+  const marker = dali.daliEnvMarker(paths.daliEnv);
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, "");
+  const project = path.join(tmpDir(), "App");
+  fs.mkdirSync(path.join(project, "build"), { recursive: true });
+  const cmakeLists = path.join(project, "CMakeLists.txt");
+  const saved = { ...process.env };
+  process.env.PATH = bin + path.delimiter + saved.PATH;
+  const run = () => dali.test({ project, workspace: ws });
+  let passed, failed, removed;
+  try {
+    fs.writeFileSync(
+      cmakeLists,
+      "add_executable(App main.cpp)\nenable_testing()\n",
+    );
+    process.env.CTEST_OUT = "100% tests passed, 0 tests failed out of 1\n";
+    passed = await run();
+    process.env.CTEST_OUT = [
+      "/p/App/tests/t.cpp:3: CHECK failed: a",
+      "/p/App/tests/t.cpp:4: CHECK failed: b",
+      "0% tests passed, 1 tests failed out of 1",
+      "The following tests FAILED:",
+      "\t  1 - counter_model (Failed)",
+      "",
+    ].join("\n");
+    process.env.CTEST_EXIT = "8";
+    failed = await run();
+    // enable_testing() taken out: the CTestTestfile.cmake of the last run
+    // must not make ctest run the old test.
+    fs.writeFileSync(cmakeLists, "add_executable(App main.cpp)\n");
+    removed = await run();
+  } finally {
+    process.env = saved;
+  }
+  assert.strictEqual(passed.status, "success", JSON.stringify(passed));
+  assert.strictEqual(passed.result.total, 1);
+  assert.strictEqual(passed.result.status, "passed");
+  assert.strictEqual(failed.errors[0].error_category, "test_failed");
+  assert.match(
+    failed.errors[0].message,
+    /1 of 1 test\(s\) failed: counter_model/,
+  );
+  assert.deepStrictEqual(failed.errors[0].details, [
+    "/p/App/tests/t.cpp:3: CHECK failed: a",
+    "/p/App/tests/t.cpp:4: CHECK failed: b",
+  ]);
+  assert.strictEqual(removed.errors[0].error_category, "invalid_parameters");
+  assert.match(removed.errors[0].message, /defines no tests/);
 });
 
 (async () => {

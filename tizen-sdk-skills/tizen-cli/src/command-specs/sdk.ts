@@ -443,7 +443,6 @@ export const SDK_SPECS: CommandSpec[] = [
         description:
           "App template for create: basic (one-file sample, default) or counter (adds src/counter_model.h without DALi and its unit test in tests/)",
         choices: ["basic", "counter"],
-        default: "basic",
       },
       {
         flags: "--project <dir>",
