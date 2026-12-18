@@ -32,7 +32,7 @@ tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|run|vscode|d
 | `--name <name>` | create | — | App name: a letter, then letters, digits, `-` or `_` |
 | `--parent-path <dir>` | no | cwd | Folder to create the app in (create) |
 | `--project <dir>` | build, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
-| `--width <px>` / `--height <px>` | no | 480 / 800 | Window size (run, debug) |
+| `--width <px>` / `--height <px>` | no | 1920 / 1080 | Window size (run, debug) |
 | `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check, or the winget installs and `install.ps1`; rebuild DALi only (setup) |
 | `--latest` | no | off | Clone the branch tips instead of the pinned commits verified to build together (setup; new clones only) |
 | `--break <spec>` | no | — | Breakpoints for debug: `<file>:<line>` or a function name, comma-separated |

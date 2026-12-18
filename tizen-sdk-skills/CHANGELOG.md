@@ -81,6 +81,9 @@ below use those release tags.
 
 ### Changed
 
+- **The DALi desktop window opens at the TV emulator resolution.** `dali-desktop` `run`, `debug`
+  and the VS Code "DALi: Debug" launch now default to a 1920×1080 window instead of 480×800,
+  which looked like a phone. `--width` and `--height` still set another size.
 - **A DALi app request without a target is asked about first.** "달리 앱 만들어줘" went to
   `tizen-create-project`, though DALi apps are also made for a desktop window by
   `tizen-dali-desktop`. When the request does not say where the app runs, the agent now asks:

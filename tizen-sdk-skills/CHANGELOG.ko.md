@@ -75,6 +75,9 @@
 
 ### 변경
 
+- **DALi 데스크톱 창이 TV 에뮬레이터 해상도로 열립니다.** `dali-desktop` `run`, `debug`와 VS Code
+  "DALi: Debug" 실행의 기본 창 크기가 휴대폰처럼 보이던 480×800에서 1920×1080으로 바뀌었습니다.
+  다른 크기는 여전히 `--width`, `--height`로 지정합니다.
 - **실행 위치를 말하지 않은 DALi 앱 요청은 먼저 물어봅니다.** "달리 앱 만들어줘"가
   `tizen-create-project`로 갔지만, DALi 앱은 `tizen-dali-desktop`으로 데스크톱 창용으로도
   만듭니다. 이제 어디서 실행할지 말하지 않으면 데스크톱 창(`tizen-dali-desktop` `create` →
