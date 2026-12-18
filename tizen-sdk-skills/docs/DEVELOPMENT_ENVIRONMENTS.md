@@ -26,7 +26,7 @@ DALi 데스크톱만 에뮬레이터 없이 내 PC의 데스크톱 창에서 앱
 | Native 앱 | 툴체인, rootstrap, 템플릿 앱 | .tpk | 에뮬레이터, 기기 | GDB |
 | TV 앱 | TV SDK 설치, TV 웹앱 템플릿 | .wgt | TV 에뮬레이터, TV | RWI/CDP |
 | GBS (Platform) | GBS 환경 설정, 앱에 필요한 패키지 설치 | .rpm | 에뮬레이터, 기기 | — |
-| **DALi 데스크톱 (신규)** | 최신 DALi 소스 설치·빌드, 필요 라이브러리, DALi 앱 템플릿 | 데스크톱 실행 파일 | 내 PC의 데스크톱 창 | lldb, VS Code |
+| **DALi 데스크톱 (신규)** | 최신 DALi 소스 설치·빌드, 필요 라이브러리, DALi 앱 템플릿(단위 테스트 포함 `counter`) | 데스크톱 실행 파일 | 내 PC의 데스크톱 창 | lldb, VS Code, CTest |
 
 ## 환경별 소개
 
@@ -79,9 +79,12 @@ DALi3 C++ 앱을 에뮬레이터 없이 내 PC에서 개발합니다(`tizen-dali
 
 1. `check`: 빌드 도구와 `dali-env` 상태 확인
 2. `setup`: 빌드 도구 설치, DALi 소스 받기, DALi3 빌드 (처음 한 번)
-3. `create`: DALi C++ 앱 템플릿 생성
-4. `run`: 앱 빌드 후 데스크톱 창으로 실행
-5. `debug`: lldb로 중단점 디버깅, VS Code(CodeLLDB) 설정 생성
+3. `create`: DALi C++ 앱 템플릿 생성. `--template counter`를 주면 DALi 없는 로직 헤더와 그 단위
+   테스트가 함께 생김
+4. `test`: 앱과 테스트를 빌드해 CTest로 실행. 창 없이 로직만 검사
+   ([단위 테스트](dali-desktop/dali-desktop-guide.md#45-단위-테스트))
+5. `run`: 앱 빌드 후 데스크톱 창으로 실행
+6. `debug`: lldb로 중단점 디버깅, VS Code(CodeLLDB) 설정 생성
 
 ### 장점
 
@@ -93,6 +96,7 @@ DALi3 C++ 앱을 에뮬레이터 없이 내 PC에서 개발합니다(`tizen-dali
 | 빠른 수정·실행 | 코드를 고치고 `run`하면 빌드부터 창 표시까지 5.2초. 패키징, 서명, 설치, 에뮬레이터 부팅이 없음 |
 | 최신 DALi3 | dalihub의 최신 DALi3(`dali-ui` 포함)를 그대로 빌드. SDK의 Tizen 10.0 에뮬레이터는 DALi 2.4.46이라 DALi3 앱이 돌지 않음 |
 | DALi 내부까지 디버깅 | 앱과 DALi 라이브러리를 모두 Debug로 빌드해, 중단점에서 `dali-core`, `dali-ui` 소스 줄까지 따라감. 중단점까지 8.3초 |
+| 창 없는 단위 테스트 | 로직을 DALi 없는 헤더에 두고 `test`로 검사. 실패하면 실패한 검사마다 `파일:줄`을 돌려줌 |
 | 에뮬레이터가 안 되는 PC | Tizen x86_64 에뮬레이터가 안 도는 Apple Silicon Mac에서도 DALi 앱 개발 가능 |
 | 세 가지 사용 방식 | 같은 기능을 자연어 요청(Claude Code 등), `tizen-sdk` CLI, VS Code 커맨드 팔레트에서 사용 |
 
@@ -142,7 +146,7 @@ AI 호스트(Claude Code, Cline, Codex CLI, Gemini CLI, VS Code)에 tizen-sdk-sk
 | Native 앱 | "네이티브 앱 만들어줘", "이 앱 GDB로 디버깅해줘" |
 | TV 앱 | "TV SDK 설치해줘", "TV 에뮬레이터 만들어줘" |
 | GBS (Platform) | "Platform 프로젝트 만들어서 빌드해줘" |
-| DALi 데스크톱 | "DALi 개발 환경 만들어줘", "DALi 앱 만들어서 실행해줘" |
+| DALi 데스크톱 | "DALi 개발 환경 만들어줘", "DALi 앱 만들어서 실행해줘", "단위 테스트 있는 DALi 앱 만들고 테스트 돌려줘" |
 
 관련 문서:
 
