@@ -503,7 +503,7 @@ or test suite is added.
 | VS Code extension tests | 145 cases in 3 files | `cd vscode && npm test` |
 | Hook tests | 261 cases | `bash common/hooks/hooks.test.sh` |
 | Integration TCs (`tests/tc/`) | 301 TCs in 294 YAML files — safe 76 / mutating 79 / device 146; approved 291 | `cd tests && node scripts/verify-doc-stats.mjs` |
-| Documentation | 238 Markdown files (`docs/` 101 in en/ko pairs), 68 SKILL.md | `git ls-files \| grep -c '\.md$'` |
+| Documentation | 238 Markdown files (`docs/` 101, mostly en/ko pairs), 68 SKILL.md | `git ls-files \| grep -c '\.md$'` |
 
 ### Releases
 

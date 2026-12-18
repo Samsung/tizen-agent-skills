@@ -481,7 +481,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 | VS Code 확장 테스트 | 3 파일, 145 케이스 | `cd vscode && npm test` |
 | 훅 테스트 | 261 케이스 | `bash common/hooks/hooks.test.sh` |
 | 통합 TC (`tests/tc/`) | 301 TC / 294 YAML — safe 76 / mutating 79 / device 146; approved 291 | `cd tests && node scripts/verify-doc-stats.mjs` |
-| 문서 | Markdown 238개 (`docs/` 101개, en/ko 쌍), SKILL.md 68개 | `git ls-files \| grep -c '\.md$'` |
+| 문서 | Markdown 238개 (`docs/` 101개, 대부분 en/ko 쌍), SKILL.md 68개 | `git ls-files \| grep -c '\.md$'` |
 
 ### 릴리즈
 

@@ -23,6 +23,24 @@ The extension ships the skill and agent asset tree, so entries below cover both 
   debugging (`dali-desktop` actions `check`, `setup`, `create`, `build`, `run`, `vscode`,
   `debug`).
 
+- **(skills) Emulator Control Panel guide.** `docs/emulator/ecp-guide.en.md` (and a Korean
+  version) shows how to use `tizen-ecp` on a running emulator.
+
+### Changed
+
+- **(skills) The DALi desktop window opens at 1920×1080**, the TV emulator resolution, instead of
+  the DALi default. The `launch.json` that **Debug App** writes sets `DALI_WINDOW_WIDTH` /
+  `DALI_WINDOW_HEIGHT` to the same size; `run` and `debug` take `--width` / `--height`.
+
+### Fixed
+
+- **(skills) Tizen 11 DALi apps.** The `dali-demo` Platform template no longer stays black on
+  Tizen 11, and `tizen-build-project` points Tizen 11 DALi apps at GBS.
+- **(skills) `DISPLAY is not set` names the X server to use** when an emulator launch from a
+  background service fails.
+- **(skills) A nearly silent playback is diagnosed.** The bundled analyzer rule
+  `audio_volume_low` flags a sink volume of 9 % or less for sound symptoms.
+
 ## [1.13.0] — 2026-12-14
 
 ### Added
