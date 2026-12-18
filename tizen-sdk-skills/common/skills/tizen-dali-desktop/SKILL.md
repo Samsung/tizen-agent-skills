@@ -1,9 +1,9 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, run DALi app on desktop, build dali-core dali-adaptor dali-ui. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui, master) on the developer's own macOS, Ubuntu or Windows machine, then create, build, run and debug (lldb) DALi C++ apps in a desktop window — no emulator or device. For a Tizen package (.tpk/.rpm) or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, run DALi app on desktop, build dali-core dali-adaptor dali-ui. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui, master) on the developer's own macOS, Ubuntu or Windows machine, then create, build, unit-test (CTest), run and debug (lldb) DALi C++ apps in a desktop window — no emulator or device. For a Tizen package (.tpk/.rpm) or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 metadata:
   author: Samsung Electronics
-  last-updated: "2026-12-17"
+  last-updated: "2026-12-18"
   keywords:
     - DALi
     - DALi3
@@ -37,8 +37,9 @@ Say which status applies when you report a result on Ubuntu or Windows.
 |---|---|---|
 | `check` | Host tools, workspace and `dali-env` state; `result.next_step` says what to run | seconds |
 | `setup` | Host dependencies → clone `dali-core`, `dali-adaptor`, `dali-ui` → CMake/Ninja Debug build into `<workspace>/dali-env` → write `setenv` | 30–90 min first time, minutes after |
-| `create` | New app folder: `CMakeLists.txt` + `src/main.cpp` (dali-ui sample) + `.vscode/launch.json`/`tasks.json` | seconds |
+| `create` | New app folder: `CMakeLists.txt` + `src/main.cpp` (dali-ui sample) + `.vscode/launch.json`/`tasks.json`; `--template counter` adds `src/counter_model.h` (logic without DALi) and its unit test `tests/counter_model_test.cpp` | seconds |
 | `build` | CMake build of an app against `dali-env` | seconds–minutes |
+| `test` | Build, then run the app's CTest tests; return `total`/`passed`, or `test_failed` with the failed tests and every failed check | seconds–minutes |
 | `run` | Build, start the app detached, wait for DALi start-up, return `pid` and `log` | seconds |
 | `debug` | Debug build, run under lldb until a breakpoint, a crash or `--timeout`; return `stop_reason`, `frames`, `variables` and the `--print` values, then stop the app | seconds–`--timeout` |
 | `vscode` | Write the missing `.vscode/launch.json` ("DALi: Debug", CodeLLDB) and `tasks.json` ("DALi: Build") of an app; never overwrites | seconds |
@@ -100,8 +101,9 @@ node "<found-path>" check
 ```
 check  [--workspace <dir>]
 setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]
-create --name <AppName> [--parent-path <dir>]
+create --name <AppName> [--parent-path <dir>] [--template basic|counter]
 build  --project <dir> [--workspace <dir>]
+test   --project <dir> [--workspace <dir>]
 run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
 vscode --project <dir> [--workspace <dir>]
 debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>] [--workspace <dir>]
@@ -110,6 +112,7 @@ debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...
 - `--skip-deps` — skip Homebrew/vcpkg (macOS), apt check (Ubuntu) or the winget installs and `install.ps1` (Windows); rebuild DALi only.
 - `--latest` — clone the branch tips (`dali-core`/`dali-adaptor` `master`, `dali-ui` `devel`) instead of the pinned commits verified to build together. Use it only when the user asks for the latest DALi; the tips can fail to build together.
 - `--name` — a letter, then letters, digits, `-` or `_`.
+- `--template` — `basic` (default): the one-file sample the debugging guide uses. `counter`: a counter whose logic is in `src/counter_model.h` with a unit test; pick it when the user wants unit tests or a starting point that separates logic from UI.
 - `--width`/`--height` — window size, default 1920×1080 (TV emulator resolution). `--timeout` — start-up wait for `run` (default 20 s), stop wait for `debug` (default 60 s).
 - `--break` — `main.cpp:39` or `AppController::Create`, comma-separated. `--print` — C++ expressions evaluated at the stop, separated by `;`.
 
@@ -127,6 +130,13 @@ every build tool with `arch -arm64`. Do not build by hand with an x86_64 shell.
 **Running apps.** `run` returns as soon as the window is up; the app keeps running. Stop it with
 `result.stop_command`. A failure envelope carries the last log lines in `errors[0].details`.
 Do not run the binary or `cmake` yourself — re-run the action instead.
+
+**Unit tests.** Map "run the tests" / "테스트 돌려줘" for a DALi desktop app to `test`. Keep app logic
+that needs no window in headers without DALi (like `src/counter_model.h`) and check it in
+`tests/`; the test target must not link DALi. Add a new test file with its own `add_executable()` +
+`add_test()` after the app's `add_executable()`, which must stay first (`build`, `run` and `debug` read it).
+On `test_failed`, answer with the failed checks (`file:line: CHECK failed: …` in `errors[0].details`).
+A project without `enable_testing()` and `add_test()` is refused: offer `create --template counter` as the example.
 
 **Debugging from a prompt or the CLI.** Map "why does it crash" to `debug` without `--break`,
 and "stop at line N and show X" to `debug --break main.cpp:N --print "X"`. `result.status`:

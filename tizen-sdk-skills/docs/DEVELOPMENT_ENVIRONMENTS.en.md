@@ -27,7 +27,7 @@ machine instead of on an emulator.
 | Native app | Toolchain, rootstrap, template apps | .tpk | Emulator, device | GDB |
 | TV app | TV SDK, TV web app templates | .wgt | TV emulator, TV | RWI/CDP |
 | GBS (Platform) | GBS environment and the packages the app needs | .rpm | Emulator, device | — |
-| **DALi desktop (new)** | Latest DALi sources built on the host, required libraries, DALi app template | Desktop executable | A desktop window on your machine | lldb, VS Code |
+| **DALi desktop (new)** | Latest DALi sources built on the host, required libraries, DALi app templates (`counter` with unit tests) | Desktop executable | A desktop window on your machine | lldb, VS Code, CTest |
 
 ## The environments
 
@@ -82,9 +82,12 @@ One `setup` prepares the build tools, the DALi sources and the built DALi librar
 
 1. `check`: check the build tools and `dali-env`
 2. `setup`: install the build tools, fetch the DALi sources and build DALi3 (once)
-3. `create`: create a DALi C++ app from the template
-4. `run`: build the app and open it in a desktop window
-5. `debug`: stop at breakpoints with lldb, or write VS Code (CodeLLDB) files
+3. `create`: create a DALi C++ app from the template. With `--template counter`, it also writes
+   a logic header without DALi and its unit test
+4. `test`: build the app and its tests and run them with CTest. Checks the logic with no window
+   ([Unit tests](dali-desktop/dali-desktop-guide.en.md#45-unit-tests))
+5. `run`: build the app and open it in a desktop window
+6. `debug`: stop at breakpoints with lldb, or write VS Code (CodeLLDB) files
 
 ### Benefits
 
@@ -96,6 +99,7 @@ goes through packaging, signing, installing and launching.
 | Fast edit and run | After a code change, `run` builds and shows the window in 5.2 s. No packaging, signing, installing or emulator boot |
 | Latest DALi3 | Builds the latest DALi3 from dalihub, `dali-ui` included. The SDK's Tizen 10.0 emulator ships DALi 2.4.46, so DALi3 apps do not run there |
 | Debugging into DALi | The app and the DALi libraries are Debug builds, so a breakpoint steps into the `dali-core` and `dali-ui` sources. 8.3 s to the first breakpoint |
+| Unit tests without a window | Keep logic in headers without DALi and check it with `test`. A failure returns each failed check as `file:line` |
 | No emulator needed | Works on Apple Silicon Macs, where the Tizen x86_64 emulator does not run |
 | Three ways to use it | The same actions from a natural-language request (Claude Code and others), the `tizen-sdk` CLI and the VS Code Command Palette |
 
@@ -144,7 +148,7 @@ and ask in plain language. Except for DALi desktop, the first step is "Install t
 | Native app | "Create a native app", "Debug this app with GDB" |
 | TV app | "Install the TV SDK", "Create a TV emulator" |
 | GBS (Platform) | "Create a Platform project and build it" |
-| DALi desktop | "Set up a DALi development environment", "Create a DALi app and run it" |
+| DALi desktop | "Set up a DALi development environment", "Create a DALi app and run it", "Create a DALi app with unit tests and run the tests" |
 
 Related documents:
 

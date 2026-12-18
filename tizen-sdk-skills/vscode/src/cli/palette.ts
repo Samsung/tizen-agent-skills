@@ -96,6 +96,18 @@ const SHORTCUTS: readonly Shortcut[] = [
     },
     askOptional: false,
   },
+  {
+    id: "tizenAiExtension.cli.daliTest",
+    command: "dali-desktop",
+    presets: async () => {
+      const project = await pickFolder(
+        "DALi app to test (folder with CMakeLists.txt)",
+      );
+      return project ? { "--action": "test", "--project": project } : undefined;
+    },
+    askOptional: false,
+    showResult: true,
+  },
 ];
 
 export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
@@ -518,7 +530,10 @@ async function pickFolder(title: string): Promise<string | undefined> {
   return uris?.[0]?.fsPath;
 }
 
-/** DALi Desktop: Create App — the app name, then the folder to create it in. */
+/**
+ * DALi Desktop: Create App — the app name, the template, then the folder to
+ * create it in.
+ */
 async function pickDaliApp(): Promise<OptionValues | undefined> {
   const name = await vscode.window.showInputBox({
     title: "--name — DALi app name",
@@ -526,6 +541,17 @@ async function pickDaliApp(): Promise<OptionValues | undefined> {
     validateInput: (v) => daliAppNameProblem(v),
   });
   if (!name) return undefined;
+  const template = await vscode.window.showQuickPick(
+    [
+      { label: "basic", description: "One-file sample (default)" },
+      {
+        label: "counter",
+        description: "Counter app with its logic in a header and a unit test",
+      },
+    ],
+    { title: "--template — app template", ignoreFocusOut: true },
+  );
+  if (!template) return undefined;
   const uris = await vscode.window.showOpenDialog({
     title: "--parent-path — folder to create the app in",
     canSelectFolders: true,
@@ -534,7 +560,12 @@ async function pickDaliApp(): Promise<OptionValues | undefined> {
   });
   const parent = uris?.[0]?.fsPath;
   if (!parent) return undefined;
-  return { "--action": "create", "--name": name, "--parent-path": parent };
+  return {
+    "--action": "create",
+    "--name": name,
+    "--template": template.label,
+    "--parent-path": parent,
+  };
 }
 
 interface CodelldbInfo {

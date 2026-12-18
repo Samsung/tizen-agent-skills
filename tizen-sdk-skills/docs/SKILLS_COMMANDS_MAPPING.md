@@ -65,7 +65,7 @@
 | `check-node` | `tizen-check-node` | 1:1 |
 | `check-disk-space` | `tizen-check-disk-space` | 1:1 |
 | `dotnet-setup` | `tizen-dotnet-setup` | 1:1 |
-| `dali-desktop` | `tizen-dali-desktop` | 1:1 (check/setup/create/build/run/vscode/debug 동작 내장) |
+| `dali-desktop` | `tizen-dali-desktop` | 1:1 (check/setup/create/build/test/run/vscode/debug 동작 내장) |
 
 ### 프로젝트 (커맨드 5 → 스킬 2)
 

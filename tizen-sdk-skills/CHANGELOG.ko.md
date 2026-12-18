@@ -68,6 +68,16 @@
   `PATH`에 추가하지 않는 위치)에서 찾아 씁니다(없으면 오류가
   `winget install --id LLVM.LLVM --exact`를 알려 줍니다). 앱은 DALi와 vcpkg DLL 폴더가 들어간
   `Path`를 lldb에서 물려받고, 시간 초과 시 `taskkill /T`로 lldb 프로세스 트리를 종료합니다.
+- **단위 테스트가 있는 DALi 앱 템플릿(`create --template counter`)과 `dali-desktop test`.**
+  `create --template counter`는 카운터 앱을 만듭니다. 로직은 DALi를 include하지 않는
+  `src/counter_model.h`에 두고, 단위 테스트를 `tests/counter_model_test.cpp`에 두며,
+  `CMakeLists.txt`가 이 테스트를 CTest에 등록합니다. `main.cpp`의 컨트롤마다 automation ID와
+  접근성 이름·역할을 붙였습니다. 기본 템플릿(`basic`)은 그대로입니다. 새 `test` 동작은 앱을
+  빌드하고 CTest 테스트를 실행해 `total`과 `passed`를 돌려주고, 실패하면 실패한 테스트 이름과
+  실패한 모든 검사(`file:line`)를 담아 `test_failed`를 돌려줍니다. 이전 빌드가 남긴
+  `CTestTestfile.cmake`는 지우고 실행해, 프로젝트에서 뺀 테스트는 돌리지 않습니다.
+  `enable_testing()`과 `add_test()`가 없는 프로젝트는 템플릿을 안내하며 거부합니다. CMake 3의 요약과,
+  "0 tests failed"를 생략하는 CMake 4의 요약을 모두 읽습니다.
 - **DALi 데스크톱 개발 가이드** (`docs/dali-desktop/dali-desktop-guide.md`, 영문판 포함): 설치되는
   것, 디스크 사용량과 소요 시간, 장점, 앱 생성·실행, VS Code와
   프롬프트·CLI 디버깅 장면을 담았습니다. VS Code 커맨드 팔레트 가이드에 DALi 데스크톱 절을

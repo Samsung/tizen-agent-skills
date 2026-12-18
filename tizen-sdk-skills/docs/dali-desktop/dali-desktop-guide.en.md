@@ -114,6 +114,7 @@ Each action is available in three ways.
 | Set up | "Set up DALi development on my Mac"     | `--action setup`                                                         | DALi Desktop: Set Up            |
 | Create | "Make a DALi app called HelloDali"      | `--action create --name HelloDali --parent-path <dir>`                   | DALi Desktop: Create App        |
 | Run    | "Run this app on the desktop"           | `--action run --project <app dir>`                                       | DALi Desktop: Run App           |
+| Test   | "Run the tests of this DALi app"        | `--action test --project <app dir>`                                      | —                               |
 | Debug  | "Stop at line 39 and show mTarget"      | `--action debug --project <app dir> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 
 The runner inside the plugin works too: `node <plugin>/lib/cli/dali-desktop-cli.js <action> …`.
@@ -186,6 +187,22 @@ HelloDali/
 `main.cpp` calls `UiConfig::New().Apply()` before the window is created. Without it `dali-ui`
 stops with an assert when the window is created.
 
+For an app with unit tests, add `--template counter`. The app is a counter from 0 to 10 with
+"-", "+" and "Reset" buttons; its logic is kept out of `main.cpp`:
+
+```text
+CounterApp/
+├── CMakeLists.txt                 the app, plus a test target that does not link DALi (CTest)
+├── src/main.cpp                   the window: shows the model's state, nothing else
+├── src/counter_model.h            the logic, without DALi
+├── tests/counter_model_test.cpp   checks of the logic, run by the test action
+└── .vscode/                       as above
+```
+
+Every control in this `main.cpp` has an automation ID (`counter-increment`, …) and an accessible
+name and role. The default template stays the one-file sample above, which the debugging scenes
+in section 5 use.
+
 ### 4.3 Run
 
 ```bash
@@ -211,6 +228,24 @@ Code from DALi2 samples often does not compile against DALi3. The headers in
 | `Timer::TickSignal` callback returning `void` | The signal is `bool()`: return `true` to keep ticking, `false` to stop                                                                                                  |
 
 On Windows the app is compiled with `/vmg`, so member function callbacks work as on other hosts.
+
+### 4.5 Unit tests
+
+```bash
+tizen-sdk dali-desktop --action test --project ~/dali-apps/CounterApp
+```
+
+`test` builds the app and its tests, then runs them with CTest. No window opens. It returns
+`total` and `passed`. When a check fails it returns `test_failed` with the names of the failed
+tests; `errors[0].details` holds each failed check as a line such as
+`/Users/me/dali-apps/CounterApp/tests/counter_model_test.cpp:40: CHECK failed: model.Value() == 2`
+(the source path is absolute).
+
+Keep logic that needs no window in headers that do not include DALi, like
+`src/counter_model.h`, and check it in `tests/`. For another test file, add its own
+`add_executable()` and `add_test()` after the app's `add_executable()`; the app must stay the first
+one, because `build`, `run` and `debug` read it. A project without `enable_testing()` and `add_test()` is refused.
+On Windows the first `test` of an app takes about two minutes, like its first build.
 
 ## 5. Debugging
 

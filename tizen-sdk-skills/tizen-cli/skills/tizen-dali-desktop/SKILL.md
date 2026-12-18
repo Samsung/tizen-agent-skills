@@ -1,15 +1,16 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, run and debug DALi C++ apps in a desktop window — no emulator or device. For a Tizen package or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, unit-test (CTest), run and debug DALi C++ apps in a desktop window — no emulator or device. For a Tizen package or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 metadata:
   author: Samsung Electronics
-  last-updated: "2026-12-17"
+  last-updated: "2026-12-18"
   keywords:
     - DALi desktop
     - dali-env
     - DALi3
     - DALi 데스크톱
     - DALi 디버깅
+    - DALi unit test
 ---
 
 # Tizen DALi Desktop
@@ -22,16 +23,17 @@ A desktop binary does not run on Tizen. When a DALi (달리) app request does no
 ## Command
 
 ```
-tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|run|vscode|debug>
+tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|test|run|vscode|debug>
 ```
 
 | Option | Required | Default | Description |
 |---|---|---|---|
-| `--action <action>` | no | `check` | `check`, `setup`, `create`, `build`, `run`, `vscode` or `debug` |
+| `--action <action>` | no | `check` | `check`, `setup`, `create`, `build`, `test`, `run`, `vscode` or `debug` |
 | `--workspace <dir>` | no | `~/dali-workspace` | DALi workspace (`dali-env`, sources, vcpkg, logs) |
 | `--name <name>` | create | — | App name: a letter, then letters, digits, `-` or `_` |
 | `--parent-path <dir>` | no | cwd | Folder to create the app in (create) |
-| `--project <dir>` | build, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
+| `--template <name>` | no | `basic` | App template (create): `basic` (one-file sample) or `counter` (adds `src/counter_model.h` without DALi and its unit test in `tests/`) |
+| `--project <dir>` | build, test, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
 | `--width <px>` / `--height <px>` | no | 1920 / 1080 | Window size (run, debug) |
 | `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check, or the winget installs and `install.ps1`; rebuild DALi only (setup) |
 | `--latest` | no | off | Clone the branch tips instead of the pinned commits verified to build together (setup; new clones only) |
@@ -43,6 +45,10 @@ Flow: `check` → `setup` when `result.dali_env_ready` is `false` → `create --
 `run --project <dir>`. The first `setup` takes 30–90 minutes: set the Bash tool timeout to
 600000 ms and re-run the same command after a timeout — it is incremental.
 
+"Run the tests" for a DALi desktop app maps to `test` (not `tizen-gtest`). Add
+`--template counter` to `create` when the user wants unit tests. A project without
+`enable_testing()` and `add_test()` is refused: offer `create --template counter` as the example.
+
 Debug requests map to `debug`: "why does it crash" → no `--break`; "stop at line N and show X" →
 `--break main.cpp:N --print "X"`. A breakpoint in code that runs on a click needs the user to
 click in the app window before `--timeout`: tell them before running.
@@ -53,7 +59,9 @@ click in the app window before `--timeout`: tell them before running.
   `url`, `branch` (`null` on a checked-out tag), `tag`, `commit`, `date` and `subject`; report them. On Ubuntu, missing apt packages come back as
   `needs_action` with the `sudo apt-get install` line in `suggested_fix.command` for the user —
   never run sudo yourself.
-- `create`: `project_path`, `files` (with `.vscode/launch.json`/`tasks.json`).
+- `create`: `project_path`, `template`, `files` (with `.vscode/launch.json`/`tasks.json`).
+- `test`: `total`, `passed`, `log`; on `test_failed`, `errors[0].details` holds every failed
+  check (`/abs/path/file.cpp:line: CHECK failed: …`): report them.
 - `run`: `pid`, `log`, `window`, `stop_command`; the app keeps running.
 - `vscode`: `written`, `skipped`, `launch_configuration`, `codelldb` (extension, pinned VSIX and its SHA-256).
 - `debug`: `status` `stopped`, `crashed`, `exited` or `timeout`; `stop_reason`, `frames`,
@@ -109,5 +117,6 @@ therefore follow this format:
 
 ## Follow-ups
 - `tizen-cli tizen-sdk dali-desktop --action run --project <dir>`
+- `tizen-cli tizen-sdk dali-desktop --action test --project <dir>`
 - `tizen-cli tizen-sdk dali-desktop --action debug --project <dir> --break main.cpp:<line>`
 - Guide: `docs/dali-desktop/dali-desktop-guide.en.md` in the tizen-sdk-skills repository

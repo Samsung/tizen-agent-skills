@@ -65,7 +65,7 @@ Grouping matches the [routing table in the tizen-cli umbrella skill](../tizen-cl
 | `check-node` | `tizen-check-node` | 1:1 |
 | `check-disk-space` | `tizen-check-disk-space` | 1:1 |
 | `dotnet-setup` | `tizen-dotnet-setup` | 1:1 |
-| `dali-desktop` | `tizen-dali-desktop` | 1:1 (check/setup/create/build/run/vscode/debug actions built in) |
+| `dali-desktop` | `tizen-dali-desktop` | 1:1 (check/setup/create/build/test/run/vscode/debug actions built in) |
 
 ### Project (5 commands → 2 skills)
 
