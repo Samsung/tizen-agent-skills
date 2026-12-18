@@ -644,15 +644,8 @@ try_host_xwd() {
 
   local DISPLAY_VAR="${DISPLAY:-:0}"
 
-  # Find the emulator window by its title: "Tizen Emulator", "emulator-x86_64",
-  # or the emulator's "<vm>:<port>" title for the VM sdb lists for this serial.
-  local PATTERN='"Tizen Emulator"|"emulator-x86_64"' VM WIN_ID
-  VM=$(emulator_vm_name)
-  [ -n "$VM" ] && PATTERN="$PATTERN|\"$(regex_escape "$VM")(:[0-9]+)?\""
-  WIN_ID=$(DISPLAY="$DISPLAY_VAR" xwininfo -root -tree 2>/dev/null | \
-    grep -iE "$PATTERN" | \
-    head -1 | \
-    grep -oE '0x[0-9a-fA-F]+' | head -1)
+  local WIN_ID
+  WIN_ID=$(DISPLAY="$DISPLAY_VAR" xwininfo -root -tree 2>/dev/null | pick_x11_emulator_window "$(emulator_vm_name)")
 
   if [ -z "$WIN_ID" ]; then
     echo "  No emulator X11 window found — skipping"
@@ -722,24 +715,24 @@ try_host_macos() {
     return 1
   fi
 
-  # A window qualifies by its title — "Tizen Emulator" or the emulator's
-  # "<vm>:<port>" for this serial's VM, preferred so another running VM is not
-  # picked — or by its owning process being the emulator binary. Free text such
-  # as "tizen" is not matched: an IDE or terminal title can contain it.
-  local TITLE_RE='^Tizen Emulator$' VM INFO
-  VM=$(emulator_vm_name)
-  [ -n "$VM" ] && TITLE_RE="^(Tizen Emulator|$(regex_escape "$VM")(:[0-9]+)?)$"
-  INFO=$(osascript -l JavaScript - "$TITLE_RE" "$MACOS_EMULATOR_OWNER_RE" 2>/dev/null <<'JSEOF'
+  # Only windows of the emulator process qualify (or one titled exactly
+  # "Tizen Emulator"); free text such as "tizen" is not matched, since IDE and
+  # terminal titles carry it. Among them a title that mentions this serial's VM
+  # wins, so another running VM is not picked. The title format itself is not
+  # relied on.
+  local INFO
+  INFO=$(osascript -l JavaScript - "$(emulator_vm_name)" "$MACOS_EMULATOR_OWNER_RE" 2>/dev/null <<'JSEOF'
 ObjC.import('CoreGraphics');
 function run(argv) {
-  var titleRe = new RegExp(argv[0], 'i'), ownerRe = new RegExp(argv[1], 'i');
+  var vm = (argv[0] || '').toLowerCase(), ownerRe = new RegExp(argv[1], 'i');
   var list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(
     $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)));
   var best = null;
   (list || []).forEach(function (w) {
     if (w.kCGWindowLayer !== 0) return;
-    var rank = titleRe.test(w.kCGWindowName || '') ? 2 : ownerRe.test(w.kCGWindowOwnerName || '') ? 1 : 0;
-    if (!rank) return;
+    var title = w.kCGWindowName || '';
+    if (!ownerRe.test(w.kCGWindowOwnerName || '') && title !== 'Tizen Emulator') return;
+    var rank = vm && title.toLowerCase().indexOf(vm) !== -1 ? 2 : 1;
     var b = w.kCGWindowBounds, area = b.Width * b.Height;
     if (!best || rank > best.rank || (rank === best.rank && area > best.area)) {
       best = { id: w.kCGWindowNumber, b: b, area: area, rank: rank };
@@ -801,9 +794,21 @@ emulator_vm_name() {
   "$SDB" devices 2>/dev/null | tr -d '\r' | awk -v s="$SERIAL" '$1 == s && NF >= 3 {print $3; exit}'
 }
 
-# --- Helper: escape a string for use inside an extended regex ---
-regex_escape() {
-  printf '%s' "$1" | sed 's/[][\\.*^$+?(){}|/]/\\&/g'
+# --- Helper: pick the emulator window from `xwininfo -root -tree` (stdin) ---
+# $1 = VM name (may be empty). A line qualifies when its WM_CLASS or name is
+# "Tizen Emulator" or "emulator-x86_64" — the emulator's own windows. Among
+# them the first whose name (the first quoted field) mentions the VM wins, so
+# another running VM is not picked; otherwise the first match. Prints the id.
+pick_x11_emulator_window() {
+  awk -v vm="$1" '
+    tolower($0) ~ /"tizen emulator"|"emulator-x86_64"/ {
+      name = $0
+      sub(/^[^"]*"/, "", name)
+      sub(/".*/, "", name)
+      if (vm != "" && index(tolower(name), tolower(vm))) { print $1; found = 1; exit }
+      if (first == "") first = $1
+    }
+    END { if (!found && first != "") print first }'
 }
 
 # --- Helper: window capture → PNG without the emulator control panel ---

@@ -324,6 +324,20 @@ public class Win32Capture {
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT {
         public int Left;
@@ -333,20 +347,33 @@ public class Win32Capture {
     }
 
     private static IntPtr FoundWindow = IntPtr.Zero;
+    private static IntPtr FirstCandidate = IntPtr.Zero;
     private static string VmName = "";
 
-    // The emulator titles its window "<vm>:<port>"; match only that form so a
-    // file-manager or terminal window that merely mentions the VM is skipped.
-    private static bool IsVmTitle(string title) {
-        if (VmName.Length == 0) return false;
-        if (title.Equals(VmName, StringComparison.OrdinalIgnoreCase)) return true;
-        if (!title.StartsWith(VmName + ":", StringComparison.OrdinalIgnoreCase)) return false;
-        string port = title.Substring(VmName.Length + 1);
-        if (port.Length == 0) return false;
-        foreach (char c in port) { if (!char.IsDigit(c)) return false; }
-        return true;
+    // The emulator's own process (emulator-x86_64, qemu-system-*). Not the bare
+    // "emulator-" prefix: the Emulator Control Panel and Manager share it.
+    private static bool IsEmulatorProcess(IntPtr hWnd) {
+        uint pid;
+        GetWindowThreadProcessId(hWnd, out pid);
+        IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return false;
+        StringBuilder path = new StringBuilder(1024);
+        uint size = (uint)path.Capacity;
+        bool ok = QueryFullProcessImageName(h, 0, path, ref size);
+        CloseHandle(h);
+        if (!ok) return false;
+        string exe = path.ToString();
+        string name = exe.Substring(exe.LastIndexOfAny(new char[] { '\\', '/' }) + 1).ToLowerInvariant();
+        if (name.EndsWith(".exe")) name = name.Substring(0, name.Length - 4);
+        return name == "emulator-x86_64" || name == "emulator-i386" ||
+            name == "emulator-arm" || name == "emulator-aarch64" ||
+            name.StartsWith("qemu-system-");
     }
 
+    // A window qualifies by a known emulator title or by belonging to the
+    // emulator process. Among candidates, one whose title mentions this
+    // serial's VM wins so another running VM is not picked; the title format
+    // itself is not relied on.
     private static bool EnumCallback(IntPtr hWnd, IntPtr lParam) {
         if (!IsWindowVisible(hWnd)) return true;
 
@@ -354,13 +381,17 @@ public class Win32Capture {
         GetWindowText(hWnd, sb, 256);
         string title = sb.ToString();
 
-        if (title.Contains("Tizen Emulator") || title.Contains("emulator-x86") ||
+        bool candidate = title.Contains("Tizen Emulator") || title.Contains("emulator-x86") ||
             title.Contains("Tizen VM") || title.Contains("Tizen Mobile") ||
             title.Contains("Tizen Wearable") || title.Contains("Tizen TV") ||
-            IsVmTitle(title)) {
+            IsEmulatorProcess(hWnd);
+        if (!candidate) return true;
+
+        if (VmName.Length > 0 && title.IndexOf(VmName, StringComparison.OrdinalIgnoreCase) >= 0) {
             FoundWindow = hWnd;
             return false;
         }
+        if (FirstCandidate == IntPtr.Zero) FirstCandidate = hWnd;
         return true;
     }
 
@@ -371,8 +402,10 @@ public class Win32Capture {
         try { SetProcessDPIAware(); } catch { }
 
         FoundWindow = IntPtr.Zero;
+        FirstCandidate = IntPtr.Zero;
         VmName = vmName ?? "";
         EnumWindows(new EnumWindowsProc(EnumCallback), IntPtr.Zero);
+        if (FoundWindow == IntPtr.Zero) FoundWindow = FirstCandidate;
 
         if (FoundWindow == IntPtr.Zero) return null;
 
@@ -407,8 +440,8 @@ public class Win32Capture {
         }
     }
 
-    # The emulator titles its window "<vm>:<port>"; sdb lists the VM name as
-    # the third column of this serial's `sdb devices` line.
+    # Picks this serial's emulator window when several VMs run; sdb lists the
+    # VM name as the third column of this serial's `sdb devices` line.
     $vmName = ""
     foreach ($line in @(Invoke-Native -Exe $SdbPath -Arguments @('devices'))) {
         $cols = "$line".Trim() -split '\s+'

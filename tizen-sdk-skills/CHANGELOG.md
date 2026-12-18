@@ -112,13 +112,14 @@ below use those release tags.
   acceleration the emulator draws its display with GL, so the window's own buffer and the
   on-device dumps can come back solid black. `tizen-screenshot` now cuts the window out of a
   root-window capture on Linux when `xwd -id` returns one flat color, and adds a macOS
-  host-side step: it finds the emulator window with CoreGraphics by its title or the
-  emulator process name (never free text such as "tizen", which IDE and terminal titles
+  host-side step: it finds the emulator window with CoreGraphics among the windows of the
+  emulator process (never by free text such as "tizen", which IDE and terminal titles
   carry), captures it with
   `screencapture -l` and, when that is solid, captures the window's screen area with
   `screencapture -R`. That step needs the Screen Recording permission and says so when it is
-  missing. On every OS the emulator window is also matched by its `<vm>:<port>` title, for the
-  VM `sdb devices` lists for the serial.
+  missing. On every OS, when several emulators run, the window whose title mentions the VM
+  `sdb devices` lists for the serial is preferred; Windows also recognizes the emulator
+  window by its process.
 
 - **The `dali-demo` Platform template no longer stays black on Tizen 11.** Tizen 11 creates the
   first DALi window hidden at 1×1 when no home screen shows it. The template now calls

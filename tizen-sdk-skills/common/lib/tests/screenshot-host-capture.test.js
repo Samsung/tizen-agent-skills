@@ -5,9 +5,11 @@
  * tizen-screenshot host-side window capture helpers (tizen-screenshot.sh).
  *
  *   1. VM name and window matching (needs bash; skipped otherwise):
- *      `emulator_vm_name` reads this serial's VM from a stub `sdb devices`,
- *      `regex_escape` makes it safe in a pattern, and the macOS owner pattern
- *      accepts the emulator binary but not the Control Panel or Manager.
+ *      `emulator_vm_name` reads this serial's VM from a stub `sdb devices`;
+ *      `pick_x11_emulator_window` keeps only the emulator's own windows and
+ *      prefers the one naming this VM, whatever the title format; the macOS
+ *      owner pattern accepts the emulator binary but not the Control Panel or
+ *      Manager.
  *   2. Post-processing (needs bash and a `python3` with Pillow; skipped
  *      otherwise): `postprocess_window_capture` crops a window out of a
  *      whole-screen PNG and converts an XWD dump.
@@ -44,7 +46,11 @@ function extractFunction(name) {
   return end === -1 ? null : lines.slice(start, end + 1).join("\n");
 }
 
-const fns = ["emulator_vm_name", "regex_escape", "postprocess_window_capture"];
+const fns = [
+  "emulator_vm_name",
+  "pick_x11_emulator_window",
+  "postprocess_window_capture",
+];
 const defs = fns.map(extractFunction);
 fns.forEach((n, i) => check(`sh: ${n} found`, defs[i] !== null));
 
@@ -113,26 +119,31 @@ if (!hasBash || defs.includes(null)) {
     JSON.stringify(none.stdout),
   );
 
-  const esc = bash('regex_escape "T-10.0-x86_64"');
+  // `xwininfo -root -tree` lines: id, "name": ("instance" "Class"), geometry.
+  const tree = [
+    '     0x1c00003 "tizen-screenshot.sh - tizenskills": ("code" "Code")  1440x876+0+0  +0+0',
+    '     0x2c00003 "~/vms/T-10.0-x86_64 - Files": ("nautilus" "Nautilus")  800x600+0+0  +0+0',
+    '     0x3a00007 "other-vm": ("emulator-x86_64" "Tizen Emulator")  720x1280+0+0  +0+0',
+    '     0x3b00007 "T-10.0-x86_64 : 26101": ("emulator-x86_64" "Tizen Emulator")  720x1280+0+0  +0+0',
+  ].join("\n");
+  const pick = (vmName, lines = tree) =>
+    bash(`printf '%s\\n' "$TREE" | pick_x11_emulator_window "$VM"`, {
+      TREE: lines,
+      VM: vmName,
+    }).stdout.trim();
   check(
-    "regex_escape escapes the dot",
-    esc.stdout === "T-10\\.0-x86_64",
-    esc.stdout,
+    "x11 pick prefers the emulator window naming this VM",
+    pick("T-10.0-x86_64") === "0x3b00007",
+    pick("T-10.0-x86_64"),
   );
-
-  // try_host_xwd anchors the VM name to the emulator's "<vm>:<port>" title.
-  const titleProbe = (line) =>
-    bash(
-      `printf '%s\\n' '${line}' | grep -qiE "\\"$(regex_escape T-10.0-x86_64)(:[0-9]+)?\\""`,
-    ).status === 0;
   check(
-    'xwd pattern matches the "<vm>:<port>" title',
-    /\$\(regex_escape "\$VM"\)\(:\[0-9\]\+\)\?\\""/.test(sh) &&
-      titleProbe('0x3a00007 "T-10.0-x86_64:26101": ("emulator" "Emulator")'),
+    "x11 pick falls back to the first emulator window",
+    pick("") === "0x3a00007" && pick("missing-vm") === "0x3a00007",
+    `${pick("")} / ${pick("missing-vm")}`,
   );
   check(
-    "xwd pattern skips a window that only mentions the VM",
-    !titleProbe('0x2c00003 "~/vms/T-10.0-x86_64 - Files": ()'),
+    "x11 pick ignores non-emulator windows that mention tizen or the VM",
+    pick("T-10.0-x86_64", tree.split("\n").slice(0, 2).join("\n")) === "",
   );
 
   // 2. Post-processing ----------------------------------------------------------
