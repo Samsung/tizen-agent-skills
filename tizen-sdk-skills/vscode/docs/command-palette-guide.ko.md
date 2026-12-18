@@ -333,7 +333,7 @@ DALi 빌드 여부(`dali_env_ready`)를 보여 주고, `next_step`이 다음에 
 
 ### DALi Desktop: Run App
 
-앱 폴더를 물은 뒤 `dali-desktop --action run`을 실행합니다. 앱을 빌드하고 1280×720 창을 띄웁니다. 팔레트는 창 크기를 묻지 않으므로, TV 에뮬레이터 해상도로 보려면 CLI에서 `dali-desktop --action run --width 1920 --height 1080`을 실행하세요.
+앱 폴더를 물은 뒤 `dali-desktop --action run`을 실행합니다. 앱을 빌드하고 1280×720 창을 띄웁니다. 팔레트는 창 크기를 묻지 않으므로, TV 에뮬레이터 해상도로 보려면 CLI에서 `tizen-sdk dali-desktop --action run --project <app> --width 1920 --height 1080`을 실행하세요.
 결과에 `pid`와 앱을 종료하는 명령이 나옵니다.
 
 ### DALi Desktop: Run Tests
