@@ -2360,13 +2360,13 @@ function windowSizeProblem(width, height) {
   return null;
 }
 
+const STOP_GRACE_MS = 5000;
+
 /**
  * Runs the app on one script until it quits or timeoutMs passes. After the
  * timeout it kills the app and waits STOP_GRACE_MS at most: a crashed app the
  * macOS crash reporter still holds ignores even SIGKILL and sends no exit.
  */
-const STOP_GRACE_MS = 5000;
-
 function runUitestScript(binary, cwd, env, log, timeoutMs) {
   return new Promise((resolve) => {
     const fd = fs.openSync(log, "w");
