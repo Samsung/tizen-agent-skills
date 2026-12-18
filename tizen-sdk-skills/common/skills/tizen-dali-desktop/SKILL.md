@@ -186,8 +186,9 @@ DALi3 differs from DALi2 samples; check `<workspace>/dali-env/include/dali3` bef
 
 ## Not covered
 
-- Tizen packages and emulator/device runs — `tizen-create-project`, `tizen-build-project`,
-  `tizen-install-app`. A desktop-built binary does not run on Tizen.
+- Tizen packages and emulator/device runs — the Platform `dali-demo` project built with GBS
+  (`tizen-create-project --type platform`, `tizen-build-project`, `tizen-install-app --run`).
+  A desktop-built binary does not run on Tizen.
 - C# NUI apps.
 
 ## Handoff

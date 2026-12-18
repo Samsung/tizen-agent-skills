@@ -119,6 +119,12 @@ below use those release tags.
 
 ### Fixed
 
+- **DALi desktop docs point device builds at GBS.** `DEVELOPMENT_ENVIRONMENTS` and the DALi
+  desktop guide (EN/KO) said a DALi app for a device or emulator is packaged with the Native app
+  flow, which fails on Tizen 11 (`dali_application.h` not found, undefined
+  `Dali::Application::New`). They now name the Platform `dali-demo` project built with GBS, as
+  `tizen-build-project` and `tizen-create-project` do.
+
 - **Emulator screenshots no longer stay black when the window holds GL content.** With GPU
   acceleration the emulator draws its display with GL, so the window's own buffer and the
   on-device dumps can come back solid black. `tizen-screenshot` now cuts the window out of a

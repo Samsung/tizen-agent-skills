@@ -1617,7 +1617,7 @@ node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:
 6. `debug` — Debug 빌드 후 lldb `--batch`로 실행해 중단점(`--break`), 크래시, `--timeout`(기본 60초) 중 먼저 오는 시점까지 진행. `status`(`stopped`/`crashed`/`exited`/`timeout`), `stop_reason`, `frames`, `variables`, `--print` 값을 반환하고 앱을 종료(시간 초과 시 lldb 프로세스 트리 전체 종료)
 7. `test` — 빌드 후 앱의 CTest 테스트 실행(`ctest --output-on-failure`). `total`과 `passed`를, 실패하면 실패한 테스트 이름과 실패한 모든 검사(`/절대/경로/file.cpp:line: CHECK failed: …`)를 담은 `test_failed`를 반환. `enable_testing()`과 `add_test()`가 없는 프로젝트는 거부
 
-**참고:** Apple Silicon에서는 Node가 Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. 첫 `setup`은 30~90분 걸리고 이후에는 증분 빌드입니다. 데스크톱 바이너리는 Tizen에서 실행되지 않으며, 패키징은 `tizen-build-project`가 담당합니다.
+**참고:** Apple Silicon에서는 Node가 Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. 첫 `setup`은 30~90분 걸리고 이후에는 증분 빌드입니다. 데스크톱 바이너리는 Tizen에서 실행되지 않으며, 기기나 에뮬레이터용은 Platform `dali-demo` 프로젝트를 GBS로 빌드합니다(`tizen-create-project --type platform`, `tizen-build-project`).
 
 **의존성:** 없음 (SDK나 디바이스 불필요)
 

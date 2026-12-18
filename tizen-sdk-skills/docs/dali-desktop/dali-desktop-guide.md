@@ -37,7 +37,11 @@ flowchart LR
 | 세 가지 사용 방식 | 같은 동작을 프롬프트(Claude Code 등), `tizen-sdk` CLI, VS Code 커맨드 팔레트에서 모두 쓸 수 있습니다.                                              |
 
 한계도 있습니다. 데스크톱 바이너리는 Tizen에서 실행되지 않습니다. 기기나 에뮬레이터에서 돌리려면
-`tizen-create-project` → `tizen-build-project` → `tizen-install-app` 흐름을 따로 써야 합니다.
+Platform 프로젝트(`dali-demo` 샘플)를 만들어 GBS로 빌드합니다: `tizen-create-project --type platform`
+→ `tizen-build-project` → `tizen-install-app --run`([GBS 빌드](../platform-gbs-build.md)). Native(SDK)
+앱으로 빌드하면 Tizen 11에서는 `dali_application.h`를 찾지 못하거나 `Dali::Application::New` 심볼이
+없다는 오류가 납니다. DALi 없는 로직(`counter` 템플릿의 `src/counter_model.h` 등)은 그대로 가져갈 수
+있습니다. UI 코드는 `dali-demo`가 쓰는 `dali2-toolkit`에 맞춰 고쳐야 할 수 있습니다.
 C# NUI 앱은 다루지 않습니다.
 
 ## 2. 무엇이 설치되나
