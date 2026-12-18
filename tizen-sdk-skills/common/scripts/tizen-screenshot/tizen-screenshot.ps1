@@ -324,6 +324,20 @@ public class Win32Capture {
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT {
         public int Left;
@@ -333,7 +347,38 @@ public class Win32Capture {
     }
 
     private static IntPtr FoundWindow = IntPtr.Zero;
+    private static int FoundRank = 0;
+    private static long FoundArea = 0;
+    private static string VmName = "";
 
+    // The emulator's own process (emulator-x86_64, qemu-system-*). Not the bare
+    // "emulator-" prefix: the Emulator Control Panel and Manager share it.
+    private static bool IsEmulatorProcess(IntPtr hWnd) {
+        uint pid;
+        GetWindowThreadProcessId(hWnd, out pid);
+        IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return false;
+        StringBuilder path = new StringBuilder(1024);
+        uint size = (uint)path.Capacity;
+        bool ok = QueryFullProcessImageName(h, 0, path, ref size);
+        CloseHandle(h);
+        if (!ok) return false;
+        string exe = path.ToString();
+        string name = exe.Substring(exe.LastIndexOfAny(new char[] { '\\', '/' }) + 1).ToLowerInvariant();
+        if (name.EndsWith(".exe")) name = name.Substring(0, name.Length - 4);
+        return name == "emulator-x86_64" || name == "emulator-i386" ||
+            name == "emulator-arm" || name == "emulator-aarch64" ||
+            name.StartsWith("qemu-system-");
+    }
+
+    // A window qualifies by a known emulator title or by belonging to the
+    // emulator process; the title format itself is not relied on. The process
+    // is the authoritative signal and outranks a title match, since the title
+    // list uses Contains and any window titled "Tizen TV ..." (a browser tab, a
+    // document) matches it. Within each, a title that mentions this serial's VM
+    // ranks first, so another running VM is not picked. Within a rank the
+    // largest window wins: the process also owns the controller, the Screen
+    // Shot dialog and popups, which the display outsizes.
     private static bool EnumCallback(IntPtr hWnd, IntPtr lParam) {
         if (!IsWindowVisible(hWnd)) return true;
 
@@ -341,22 +386,37 @@ public class Win32Capture {
         GetWindowText(hWnd, sb, 256);
         string title = sb.ToString();
 
-        if (title.Contains("Tizen Emulator") || title.Contains("emulator-x86") ||
+        bool knownTitle = title.Contains("Tizen Emulator") || title.Contains("emulator-x86") ||
             title.Contains("Tizen VM") || title.Contains("Tizen Mobile") ||
-            title.Contains("Tizen Wearable") || title.Contains("Tizen TV")) {
+            title.Contains("Tizen Wearable") || title.Contains("Tizen TV");
+        bool emulatorProcess = IsEmulatorProcess(hWnd);
+        if (!knownTitle && !emulatorProcess) return true;
+
+        bool vmTitle = VmName.Length > 0 && title.IndexOf(VmName, StringComparison.OrdinalIgnoreCase) >= 0;
+        int rank = (emulatorProcess ? 2 : 0) + (vmTitle ? 2 : 1);
+
+        RECT r;
+        if (!GetWindowRect(hWnd, out r)) return true;
+        long area = (long)(r.Right - r.Left) * (r.Bottom - r.Top);
+
+        if (rank > FoundRank || (rank == FoundRank && area > FoundArea)) {
             FoundWindow = hWnd;
-            return false;
+            FoundRank = rank;
+            FoundArea = area;
         }
         return true;
     }
 
-    public static string CaptureEmulator(string outFile) {
+    public static string CaptureEmulator(string outFile, string vmName) {
         // Make this process DPI-aware so GetWindowRect returns physical pixels
         // (without this, on high-DPI displays, the rect is in logical pixels but
         // CopyFromScreen uses physical pixels, causing the screenshot to be cropped)
         try { SetProcessDPIAware(); } catch { }
 
         FoundWindow = IntPtr.Zero;
+        FoundRank = 0;
+        FoundArea = 0;
+        VmName = vmName ?? "";
         EnumWindows(new EnumWindowsProc(EnumCallback), IntPtr.Zero);
 
         if (FoundWindow == IntPtr.Zero) return null;
@@ -392,9 +452,17 @@ public class Win32Capture {
         }
     }
 
+    # Picks this serial's emulator window when several VMs run; sdb lists the
+    # VM name as the third column of this serial's `sdb devices` line.
+    $vmName = ""
+    foreach ($line in @(Invoke-Native -Exe $SdbPath -Arguments @('devices'))) {
+        $cols = "$line".Trim() -split '\s+'
+        if ($cols.Count -ge 3 -and $cols[0] -eq $DeviceSerial) { $vmName = $cols[2]; break }
+    }
+
     # Capture the emulator window
     $tempPng = New-TempPath ".png"
-    $result = [Win32Capture]::CaptureEmulator($tempPng)
+    $result = [Win32Capture]::CaptureEmulator($tempPng, $vmName)
 
     if (-not $result) {
         Write-Warn "No emulator window found or capture failed - skipping"

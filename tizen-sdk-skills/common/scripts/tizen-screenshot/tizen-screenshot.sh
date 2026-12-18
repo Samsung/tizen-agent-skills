@@ -10,7 +10,10 @@
 # For emulator targets (serial starts with "emulator-"):
 #   1. Device-side: enlightenment_info / winfo dump (native resolution, no chrome; needs root;
 #                   re-dumps with HWC off when the first dump is a flat color)
-#   2. Host-side:   xwd on emulator X11 window  (downscaled, includes window chrome)
+#   2. Host-side:   xwd on emulator X11 window  (downscaled, includes window chrome;
+#                   a solid-color window is re-cut from a root-window capture)
+#   2b. Host-side:  macOS window capture (screencapture -l, then -R when solid;
+#                   needs the Screen Recording permission)
 #   3. Device-side: screencapture               (mobile/wearable profiles)
 #   4. Device-side: capture_screen               (some IoT images)
 #   5. Device-side: /dev/fb0 framebuffer read   (may only capture kernel console)
@@ -641,12 +644,8 @@ try_host_xwd() {
 
   local DISPLAY_VAR="${DISPLAY:-:0}"
 
-  # Find the emulator window — look for "Tizen Emulator" or "emulator-x86_64"
   local WIN_ID
-  WIN_ID=$(DISPLAY="$DISPLAY_VAR" xwininfo -root -tree 2>/dev/null | \
-    grep -iE '"Tizen Emulator"|"emulator-x86_64"' | \
-    head -1 | \
-    grep -oE '0x[0-9a-fA-F]+' | head -1)
+  WIN_ID=$(DISPLAY="$DISPLAY_VAR" xwininfo -root -tree 2>/dev/null | pick_x11_emulator_window "$(emulator_vm_name)")
 
   if [ -z "$WIN_ID" ]; then
     echo "  No emulator X11 window found — skipping"
@@ -655,7 +654,7 @@ try_host_xwd() {
 
   echo "  Found emulator window: $WIN_ID"
 
-  local XWD_TMP OUT_TMP
+  local XWD_TMP OUT_TMP CROP_TMP
   XWD_TMP=$(mktemp /tmp/tizen_screenshot_XXXXXX.xwd)
   OUT_TMP=$(mktemp /tmp/tizen_screenshot_XXXXXX.png)
 
@@ -665,35 +664,201 @@ try_host_xwd() {
     return 1
   fi
 
-  # Convert XWD → PNG using Python PIL (write to temp, not OUTPUT_PATH)
-  # For emulator windows, also detect and crop the control panel sidebar
-  python3 - "$XWD_TMP" "$OUT_TMP" <<'PYEOF'
+  local CONVERT_STATUS=0 METHOD="host-side xwd"
+  postprocess_window_capture "$XWD_TMP" "$OUT_TMP" || CONVERT_STATUS=$?
+
+  # With GPU acceleration the emulator draws the display with GL, which is
+  # often missing from the window's own buffer (solid black). The root window
+  # holds the pixels actually on screen, so cut the window out of it.
+  if [ $CONVERT_STATUS -eq 0 ] && verify_output "$OUT_TMP" && is_uniform_image "$OUT_TMP"; then
+    local GEOM
+    GEOM=$(DISPLAY="$DISPLAY_VAR" xwininfo -id "$WIN_ID" 2>/dev/null | awk '
+      /Absolute upper-left X:/ {x=$4} /Absolute upper-left Y:/ {y=$4}
+      /^ *Width:/ {w=$2} /^ *Height:/ {h=$2}
+      END {if (w > 0 && h > 0) print x "," y "," w "," h}')
+    CROP_TMP=$(mktemp /tmp/tizen_screenshot_XXXXXX.png)
+    if [ -n "$GEOM" ] && DISPLAY="$DISPLAY_VAR" xwd -root -out "$XWD_TMP" 2>/dev/null; then
+      echo "  Window capture is a single solid color — cutting the window ($GEOM) out of a screen capture"
+      if postprocess_window_capture "$XWD_TMP" "$CROP_TMP" "$GEOM" && verify_output "$CROP_TMP"; then
+        mv "$CROP_TMP" "$OUT_TMP"
+        METHOD="host-side xwd (screen area)"
+      fi
+    fi
+    rm -f "$CROP_TMP"
+  fi
+  rm -f "$XWD_TMP"
+
+  if [ $CONVERT_STATUS -eq 0 ] && verify_output "$OUT_TMP" && accept_capture "$OUT_TMP" "$METHOD"; then
+    return 0
+  fi
+
+  rm -f "$OUT_TMP"
+  return 1
+}
+
+# ============================================================
+# Method 4b: Host-side window capture on macOS
+#   Finds the emulator window with CoreGraphics (JXA) and captures it
+#   with `screencapture -l`. When that comes back a single solid color
+#   (GL content missing from the window buffer), captures the window's
+#   screen area with `screencapture -R` instead.
+#   Needs the Screen Recording permission for the app running this
+#   script. Without it `-l` fails and `-R` returns only the desktop
+#   wallpaper, so the method stops at the `-l` failure.
+# ============================================================
+try_host_macos() {
+  [ "$(uname -s)" = "Darwin" ] || return 1
+  echo "Trying: host-side macOS window capture..."
+
+  if ! has_pil; then
+    echo "  python3 PIL/Pillow not found — skipping"
+    return 1
+  fi
+
+  # Only windows of the emulator process qualify (or one titled exactly
+  # "Tizen Emulator"); free text such as "tizen" is not matched, since IDE and
+  # terminal titles carry it. Among them a title that mentions this serial's VM
+  # wins, so another running VM is not picked. The title format itself is not
+  # relied on.
+  local INFO
+  INFO=$(osascript -l JavaScript - "$(emulator_vm_name)" "$MACOS_EMULATOR_OWNER_RE" 2>/dev/null <<'JSEOF'
+ObjC.import('CoreGraphics');
+function run(argv) {
+  var vm = (argv[0] || '').toLowerCase(), ownerRe = new RegExp(argv[1], 'i');
+  var list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(
+    $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)));
+  var best = null;
+  (list || []).forEach(function (w) {
+    if (w.kCGWindowLayer !== 0) return;
+    var title = w.kCGWindowName || '';
+    if (!ownerRe.test(w.kCGWindowOwnerName || '') && title !== 'Tizen Emulator') return;
+    var rank = vm && title.toLowerCase().indexOf(vm) !== -1 ? 2 : 1;
+    var b = w.kCGWindowBounds, area = b.Width * b.Height;
+    if (!best || rank > best.rank || (rank === best.rank && area > best.area)) {
+      best = { id: w.kCGWindowNumber, b: b, area: area, rank: rank };
+    }
+  });
+  if (!best) return '';
+  return [best.id, best.b.X, best.b.Y, best.b.Width, best.b.Height].map(Math.round).join(' ');
+}
+JSEOF
+  ) || true
+
+  if [ -z "$INFO" ]; then
+    echo "  No emulator window found — skipping"
+    return 1
+  fi
+
+  local WIN_ID WX WY WW WH
+  read -r WIN_ID WX WY WW WH <<<"$INFO"
+  echo "  Found emulator window: $WIN_ID (${WW}x${WH} at ${WX},${WY})"
+
+  # BSD mktemp leaves a template with a suffix unrandomized, so add the suffix after.
+  local BASE RAW_TMP OUT_TMP METHOD="host-side macOS window capture"
+  BASE=$(mktemp /tmp/tizen_screenshot_XXXXXX)
+  RAW_TMP="$BASE.raw.png"
+  OUT_TMP="$BASE.png"
+
+  if ! screencapture -x -o -l "$WIN_ID" "$RAW_TMP" 2>/dev/null || ! verify_output "$RAW_TMP"; then
+    echo "  screencapture could not capture the window — allow Screen Recording for the app running this script"
+    echo "  (System Settings > Privacy & Security > Screen Recording), then retry — skipping"
+    rm -f "$BASE" "$RAW_TMP"
+    return 1
+  fi
+
+  if is_uniform_image "$RAW_TMP" &&
+     screencapture -x -R "$WX,$WY,$WW,$WH" "$RAW_TMP" 2>/dev/null && verify_output "$RAW_TMP"; then
+    echo "  Window capture is a single solid color — captured the window's screen area instead"
+    METHOD="host-side macOS window capture (screen area)"
+  fi
+
+  local CONVERT_STATUS=0
+  postprocess_window_capture "$RAW_TMP" "$OUT_TMP" || CONVERT_STATUS=$?
+  rm -f "$BASE" "$RAW_TMP"
+
+  if [ $CONVERT_STATUS -eq 0 ] && verify_output "$OUT_TMP" && accept_capture "$OUT_TMP" "$METHOD"; then
+    return 0
+  fi
+
+  rm -f "$OUT_TMP"
+  return 1
+}
+
+# The emulator's own process names (emulator-x86_64, emulator-x86_64.bin of
+# emulator-v2, qemu-system-*). Not the bare "emulator-" prefix: the Emulator
+# Control Panel and Emulator Manager windows share it.
+MACOS_EMULATOR_OWNER_RE='^(emulator-(x86_64|i386|arm|aarch64)(\.bin)?|qemu-system-.*)$'
+
+# --- Helper: the VM name sdb lists for an emulator serial (third column) ---
+emulator_vm_name() {
+  "$SDB" devices 2>/dev/null | tr -d '\r' | awk -v s="$SERIAL" '$1 == s && NF >= 3 {print $3; exit}'
+}
+
+# --- Helper: pick the emulator window from `xwininfo -root -tree` (stdin) ---
+# $1 = VM name (may be empty). A line qualifies when its WM_CLASS or name is
+# "Tizen Emulator" or "emulator-x86_64" — the emulator's own windows. A name
+# (the first quoted field) that mentions the VM ranks first, so another running
+# VM is not picked. Within a rank the largest window wins: every window of the
+# process shares the WM_CLASS, and the display outsizes the controller, the
+# Screen Shot dialog and popups. Prints the id.
+pick_x11_emulator_window() {
+  awk -v vm="$1" '
+    tolower($0) ~ /"tizen emulator"|"emulator-x86_64"/ {
+      name = $0
+      sub(/^[^"]*"/, "", name)
+      sub(/".*/, "", name)
+      rank = (vm != "" && index(tolower(name), tolower(vm))) ? 2 : 1
+      area = 0
+      for (i = 2; i <= NF; i++) {
+        if ($i ~ /^[0-9]+x[0-9]+[-+]/) { split($i, g, /[x+-]/); area = g[1] * g[2]; break }
+      }
+      if (best == "" || rank > best_rank || (rank == best_rank && area > best_area)) {
+        best = $1; best_rank = rank; best_area = area
+      }
+    }
+    END { if (best != "") print best }'
+}
+
+# --- Helper: window capture → PNG without the emulator control panel ---
+# $1 = source (.xwd from xwd, any other image file as is), $2 = PNG to write,
+# $3 = optional crop box "x,y,w,h" in source pixels (a window cut out of a
+#      whole-screen capture).
+postprocess_window_capture() {
+  python3 - "$1" "$2" "${3:-}" <<'PYEOF'
 import struct, sys
 from PIL import Image
 
-xwd_path, png_path = sys.argv[1], sys.argv[2]
+src_path, png_path, crop = sys.argv[1], sys.argv[2], sys.argv[3]
 
-with open(xwd_path, 'rb') as f:
-    data = f.read()
-
-# Parse XWD file header (all big-endian uint32)
-header_size = struct.unpack('>I', data[0:4])[0]
-width       = struct.unpack('>I', data[16:20])[0]
-height      = struct.unpack('>I', data[20:24])[0]
-byte_order  = struct.unpack('>I', data[28:32])[0]  # 0=LSBFirst, 1=MSBFirst
-bits_per_pixel = struct.unpack('>I', data[44:48])[0]
-bytes_per_line  = struct.unpack('>I', data[48:52])[0]
-
-pixel_data = data[header_size:]
-
-# byte_order=0 (LSBFirst) → little-endian 32-bit pixels → BGRA
-# byte_order=1 (MSBFirst) → big-endian 32-bit pixels → ARGB
-if byte_order == 0:
-    raw_mode = 'BGRA'
+if not src_path.endswith('.xwd'):
+    img = Image.open(src_path).convert('RGBA')
 else:
-    raw_mode = 'ARGB'
+    with open(src_path, 'rb') as f:
+        data = f.read()
 
-img = Image.frombytes('RGBA', (width, height), pixel_data, 'raw', raw_mode, bytes_per_line, 1)
+    # Parse XWD file header (all big-endian uint32)
+    header_size = struct.unpack('>I', data[0:4])[0]
+    width       = struct.unpack('>I', data[16:20])[0]
+    height      = struct.unpack('>I', data[20:24])[0]
+    byte_order  = struct.unpack('>I', data[28:32])[0]  # 0=LSBFirst, 1=MSBFirst
+    bits_per_pixel = struct.unpack('>I', data[44:48])[0]
+    bytes_per_line  = struct.unpack('>I', data[48:52])[0]
+
+    pixel_data = data[header_size:]
+
+    # byte_order=0 (LSBFirst) → little-endian 32-bit pixels → BGRA
+    # byte_order=1 (MSBFirst) → big-endian 32-bit pixels → ARGB
+    if byte_order == 0:
+        raw_mode = 'BGRA'
+    else:
+        raw_mode = 'ARGB'
+
+    img = Image.frombytes('RGBA', (width, height), pixel_data, 'raw', raw_mode, bytes_per_line, 1)
+
+if crop:
+    x, y, w, h = (int(v) for v in crop.split(','))
+    img = img.crop((x, y, x + w, y + h))
+width, height = img.size
 
 # --- Detect and crop the emulator control panel ---
 # The emulator window is [display][control panel] or, when the panel splits the
@@ -770,18 +935,6 @@ img.save(png_path)
 print(f"  Converted: {img.size[0]}x{img.size[1]} → {png_path}")
 
 PYEOF
-
-
-  local CONVERT_STATUS=$?
-  rm -f "$XWD_TMP"
-
-  if [ $CONVERT_STATUS -eq 0 ] && verify_output "$OUT_TMP" && accept_capture "$OUT_TMP" "host-side xwd"; then
-    return 0
-  fi
-
-  rm -f "$OUT_TMP"
-  return 1
-
 }
 
 # ============================================================
@@ -823,6 +976,7 @@ fi
 if [ "$IS_EMULATOR" = true ]; then
   try_enlightenment_info              && exit 0
   try_host_xwd                        && exit 0
+  try_host_macos                      && exit 0
   try_device_capture screencapture    && exit 0
   try_device_capture capture_screen   && exit 0
   try_framebuffer                     && exit 0

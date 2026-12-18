@@ -126,7 +126,8 @@ The screenshot intent tries multiple methods, stopping at the first success. The
 
 ### Emulator targets (serial starts with `emulator-`)
 
-1. **Host-side `xwd`** — **most reliable for emulators.** The Tizen emulator renders its GUI on the host's X11 display, not on the device's framebuffer. Finds the emulator X11 window via `xwininfo`, captures with `xwd`, converts XWD→PNG with Python PIL.
+1. **Host-side `xwd`** — **most reliable for emulators.** The Tizen emulator renders its GUI on the host's X11 display, not on the device's framebuffer. Finds the emulator X11 window via `xwininfo` (only the emulator's own windows; among several, the one whose title mentions the serial's VM, else the largest), captures with `xwd`, converts XWD→PNG with Python PIL. When the window capture is one flat color (GPU-accelerated GL content missing from the window buffer), it cuts the window out of an `xwd -root` screen capture instead.
+   On macOS the same step finds the emulator window with CoreGraphics and captures it with `screencapture -l`, then `screencapture -R` on the window's screen area when that is solid. It needs the Screen Recording permission (System Settings > Privacy & Security > Screen Recording) and says so when it is missing.
 2. **Device-side `screencapture`** — mobile/wearable profiles. Fails on many emulator images.
 3. **Device-side `capture_screen`** — fallback when `screencapture` is missing.
 4. **Device-side `/dev/fb0`** — last resort. On emulators this often only captures the kernel boot console, not the actual GUI.
@@ -145,7 +146,7 @@ The full fallback chain is also available via standalone scripts (emulator auto-
 - **Linux/macOS:** `scripts/tizen-screenshot/tizen-screenshot.sh [serial] [output_path]`
 - **Windows:** `scripts/tizen-screenshot/tizen-screenshot.ps1 [-Serial <serial>] [-OutputPath <path>]`
 
-> **Windows note:** On Windows, the `.ps1` script uses Win32 API window capture (`CopyFromScreen`) instead of `xwd`, and removes the emulator control panel automatically. The `screenshot` CLI command (`tizen-cli tizen-sdk screenshot`) auto-detects the platform and calls the correct script.
+> **Windows note:** On Windows, the `.ps1` script uses Win32 API window capture (`CopyFromScreen`, which copies the on-screen pixels, so GL content is kept) instead of `xwd`, also recognizes the emulator window by its process and trusts that over a title match (which a browser tab titled "Tizen TV …" could satisfy), preferring a title that mentions the serial's VM and then the largest window, and removes the emulator control panel automatically. The `screenshot` CLI command (`tizen-cli tizen-sdk screenshot`) auto-detects the platform and calls the correct script.
 
 ## Boundary
 

@@ -195,16 +195,22 @@ function chainOrder(text, re) {
   for (const m of text.matchAll(re)) order.push(m[1]);
   return order;
 }
-const shCalls = chainOrder(
-  sh.slice(sh.indexOf('if [ "$IS_EMULATOR" = true ]; then\n  try_')),
-  /^\s+(try_\w+(?: \w+)?)\s+&& exit 0$/gm,
+// The two branches differ in length, so read each one separately.
+const shChain = sh.slice(
+  sh.indexOf('if [ "$IS_EMULATOR" = true ]; then\n  try_'),
 );
+const shElse = shChain.indexOf("\nelse\n");
+const shRe = /^\s+(try_\w+(?: \w+)?)\s+&& exit 0$/gm;
+const shBranches = [
+  chainOrder(shChain.slice(0, shElse), shRe),
+  chainOrder(shChain.slice(shElse, shChain.indexOf("\nfi\n")), shRe),
+];
 const ps1Calls = chainOrder(
   ps1.slice(ps1.indexOf("if ($isEmulator) {")),
   /^\s+if \((Try-\w+)[^\n]*?(?:-Tool "(\w+)")?\) \{ exit 0 \}$/gm,
 );
 const onDeviceSh = ["try_enlightenment_info", "try_framebuffer"];
-for (const branch of [shCalls.slice(0, 6), shCalls.slice(6, 12)]) {
+for (const branch of shBranches) {
   const vnc = branch.indexOf("try_vnc");
   check(
     `sh: try_vnc runs after the on-device methods (${branch.join(" → ")})`,
