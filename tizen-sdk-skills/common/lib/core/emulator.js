@@ -468,7 +468,8 @@ function rawOutputTail(output, { maxLines = 20, maxLineLength = 300 } = {}) {
  * @returns {{phase: string|null, vm: string|null, hw_virtualization: string|null,
  *   kvm: string|null, kvm_writable: string|null, cpu_virt_flags: string|null,
  *   missing_libs: string[], missing_qt_libs: string[], qt_xcb: boolean,
- *   qt_display: boolean, display: string|null, display_socket_missing: boolean,
+ *   qt_display: boolean, display: string|null, display_candidate: string|null,
+ *   display_socket_missing: boolean,
  *   xcb_packages: string|null, java_jna: boolean, wsl: boolean,
  *   emulator_log: string|null, log_tail: string[], suggestions: string[],
  *   fixes: string[], advice: string[]} | null}
@@ -488,6 +489,7 @@ function parseLaunchDiagnostics(output) {
     qt_xcb: false,
     qt_display: false,
     display: null,
+    display_candidate: null,
     display_socket_missing: false,
     xcb_packages: null,
     java_jna: false,
@@ -537,6 +539,9 @@ function parseLaunchDiagnostics(output) {
         break;
       case "display":
         diag.display = value;
+        break;
+      case "display_candidate":
+        diag.display_candidate = value;
         break;
       case "display_socket":
         diag.display_socket_missing = value === "missing";
@@ -621,6 +626,9 @@ function launchDiagnosisDetails(diag, combined) {
       `Qt xcb plugin missing libraries: ${diag.missing_qt_libs.join(", ")} — the host-fix steps above name the packages`,
     diag.display === "missing" &&
       "DISPLAY is not set — the emulator GUI has no X server to open on (common in SSH sessions; WSLg sets DISPLAY=:0)",
+    diag.display === "missing" &&
+      diag.display_candidate &&
+      `An X server is listening on ${diag.display_candidate} — a background service (an MCP server, systemd) does not inherit the desktop session's DISPLAY, so launch with DISPLAY=${diag.display_candidate}. If that X server refuses the connection, run \`xhost +local:\` once in the desktop session to let local clients connect.`,
     diag.display &&
       diag.display !== "missing" &&
       diag.display_socket_missing &&
@@ -656,6 +664,13 @@ function launchDiagnosisSuggestedFix(diag, vmName, timeout, granted = {}) {
   // em-cli checks the skin first, so that fix wins when both apply.
   if (diag.suggestions.includes("skin_missing")) {
     return `node emulator-manager-cli.js modify --vm-name ${vm} --skin 1`;
+  }
+  if (diag.display === "missing" && diag.display_candidate) {
+    return [
+      `DISPLAY=${diag.display_candidate}`,
+      launchRetryCommand(vm, timeout),
+      ...tvV2ConsentFlags([], granted),
+    ].join(" ");
   }
   const emulatorPath = diag.suggestions.find((s) =>
     s.startsWith("emulator_path="),

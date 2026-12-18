@@ -19,6 +19,7 @@ metadata:
     - import wgt
     - WGT 가져오기
 ---
+
 # Create Tizen Project
 
 ## Routing rules
@@ -28,7 +29,7 @@ These rules were moved out of the frontmatter description (hosts truncate it at 
 - Listing/browsing APP project templates is THIS skill (its `list-templates` action) — NEVER locate or run SDK tools directly for that.
 - IMPORTING an existing `.wgt` archive as a Web project is THIS skill (`import-wgt`) — NEVER unzip the archive or hand-write `config.xml` yourself; `tz import-wgt` does both on the SDK host.
 - DELETING a Tizen project directory is THIS skill (its `delete` action) — NEVER delete a project yourself with shell remove commands, and never delegate that to a shell command; the delete runs on the SDK host and refuses any path without a Tizen project marker.
-- A DALi (달리) app request that does not say where the app runs — "달리 앱 만들어줘", "DALi 앱 만들어서 실행해줘" — needs a clarifying question BEFORE `list-templates` or `create`: run it in a desktop window on this PC (`tizen-dali-desktop`: `create` → `run`, no SDK or emulator), or build a Tizen app for an emulator/device (Platform/GBS sample `dali-demo`, `create --type platform`, an `.rpm` launched with `tizen-install-app --run`). Desktop, PC, 창, macOS/Ubuntu/Windows or dali-env → `tizen-dali-desktop`; tpk, rpm, GBS, emulator or device → this skill.
+- A DALi (달리) app request that does not say where the app runs — "달리 앱 만들어줘", "DALi 앱 만들어서 실행해줘" — needs a clarifying question BEFORE `list-templates` or `create`: run it in a desktop window on this PC (`tizen-dali-desktop`: `create` → `run`, no SDK or emulator), or build a Tizen app for an emulator/device (Platform/GBS sample `dali-demo`, `create --type platform`, an `.rpm` launched with `tizen-install-app --run`). Desktop, PC, 창, macOS/Ubuntu/Windows or dali-env → `tizen-dali-desktop`; tpk, rpm, GBS, emulator or device → this skill. For Tizen 11 the emulator/device DALi app is always the Platform/GBS `dali-demo`: the SDK rootstrap has no DALi headers.
 - EMULATOR VM templates (screen sizes/resolutions) belong to `tizen-create-emulator`; if the user says just "템플릿" with no qualifier, ask whether they mean app project templates or emulator templates.
 - NEVER hand-write Tizen project files (`config.xml`, `tizen-manifest.xml`) — ALWAYS scaffold from real SDK templates through this skill.
 
@@ -36,12 +37,12 @@ These rules were moved out of the frontmatter description (hosts truncate it at 
 
 This skill owns the project-directory lifecycle. Four actions, all on the same CLI runner:
 
-| Action           | Request examples                                     | Section                                     |
-| ---------------- | ---------------------------------------------------- | ------------------------------------------- |
-| `list-templates` | "앱 템플릿 알려줘", "project templates"               | [Step 1](#step-1-list-templates-for-the-user-selected-type) |
-| `create`         | "앱 만들어줘", "create a webapp"                      | [Step 2](#step-2-create-the-project-all-4-arguments-required) |
-| `import-wgt`     | "import WGT", "WGT 프로젝트 가져오기"                 | [Importing a WGT](#importing-a-wgt-as-a-web-project) |
-| `delete`         | "프로젝트 삭제해줘", delete that project, cleanup      | [Deleting a project](#deleting-a-project)   |
+| Action           | Request examples                                  | Section                                                       |
+| ---------------- | ------------------------------------------------- | ------------------------------------------------------------- |
+| `list-templates` | "앱 템플릿 알려줘", "project templates"           | [Step 1](#step-1-list-templates-for-the-user-selected-type)   |
+| `create`         | "앱 만들어줘", "create a webapp"                  | [Step 2](#step-2-create-the-project-all-4-arguments-required) |
+| `import-wgt`     | "import WGT", "WGT 프로젝트 가져오기"             | [Importing a WGT](#importing-a-wgt-as-a-web-project)          |
+| `delete`         | "프로젝트 삭제해줘", delete that project, cleanup | [Deleting a project](#deleting-a-project)                     |
 
 Build, install, and certificates are OTHER skills — never run them from here.
 
@@ -152,11 +153,11 @@ installed** — on typed calls such as `--type webapp` too, not just on the unty
 folders or run `tz` yourself. No `result.tv` → TV SDK not installed → do not list TV templates
 (at most one line: "installing the TV SDK also makes TV templates available").
 
-| User asked                                                      | Run                                          | Show the user                                                                                                                                                                                          |
-| --------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Web app — "웹앱 만들어줘", "타이젠 웹앱 생성", "create a webapp" | `list-templates --type webapp`               | `result.templates.webapp` **and**, when `result.tv` exists, `result.tv.web` under its own heading — "Samsung TV web app templates (`result.tv.profile`)". The user picks from either list.                        |
+| User asked                                                       | Run                                                   | Show the user                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web app — "웹앱 만들어줘", "타이젠 웹앱 생성", "create a webapp" | `list-templates --type webapp`                        | `result.templates.webapp` **and**, when `result.tv` exists, `result.tv.web` under its own heading — "Samsung TV web app templates (`result.tv.profile`)". The user picks from either list.                                                                                                                                                                                                                 |
 | Any app, type not given — "타이젠 앱 만들어줘", "앱 생성해줘"    | `list-templates` (no `--type`) BEFORE asking the type | Every type's list from `result.templates` as its own group — `native`, `dotnet`, `webapp`, `rpk`, and **`platform`** ("Platform apps (GBS build)": the plugin's GBS samples such as `dali-demo`, created with `--type platform`) — **plus** the TV list when `result.tv` exists — `result.tv.web` (web) and `result.tv.dotnet` (.NET) — and say in the type question (Q1) that TV templates are available. |
-| TV app — "TV 앱 만들어줘", "TV 웹앱 생성"                        | `list-templates --type tv`                   | `result.tv.web` and `result.tv.dotnet` as two groups (the flat `result.templates.tv` mixes both).                                                                                                          |
+| TV app — "TV 앱 만들어줘", "TV 웹앱 생성"                        | `list-templates --type tv`                            | `result.tv.web` and `result.tv.dotnet` as two groups (the flat `result.templates.tv` mixes both).                                                                                                                                                                                                                                                                                                          |
 
 - A TV template is created with **`create --type tv --template <name>`** — never `--type webapp`,
   even when the user started with "웹앱 만들어줘": the runner builds TV projects on the

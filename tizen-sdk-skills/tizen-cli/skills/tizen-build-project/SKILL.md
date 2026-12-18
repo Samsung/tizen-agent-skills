@@ -40,13 +40,13 @@ Tizen SDK installed. For DotNET projects, `dotnet-setup` must have succeeded onc
 tizen-cli tizen-sdk build-project --project <path>
 ```
 
-| Option                  | Required | Default  | Description                                                      |
-| ----------------------- | -------- | -------- | ---------------------------------------------------------------- |
-| `--project <path>`      | **yes**  | —        | Project root directory                                           |
-| `--build-type <type>`   | no       | `Debug`  | `Debug` \| `Release` \| `Test`                                   |
-| `--sign-profile <name>` | no       | —        | Signing profile name                                             |
+| Option                  | Required | Default  | Description                                                                                               |
+| ----------------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `--project <path>`      | **yes**  | —        | Project root directory                                                                                    |
+| `--build-type <type>`   | no       | `Debug`  | `Debug` \| `Release` \| `Test`                                                                            |
+| `--sign-profile <name>` | no       | —        | Signing profile name                                                                                      |
 | `--arch <arch>`         | no       | see text | Native and Platform builds: `armv7l` \| `aarch64` \| `i586` \| `x86_64` — see "Target architecture" below |
-| `--clean`               | no       | off      | Remove previous build output on the SDK host before building — forces a full, non-incremental rebuild |
+| `--clean`               | no       | off      | Remove previous build output on the SDK host before building — forces a full, non-incremental rebuild     |
 
 Builds can take a while — set the Bash tool timeout to 600000 ms.
 
@@ -84,13 +84,13 @@ would misreport itself as clean. Close the locking process and re-run.
 
 The command auto-detects the project type:
 
-| Type     | Detection                                         | Build Method              |
-| -------- | ------------------------------------------------- | ------------------------- |
-| Native   | `tizen_native_project.yaml` or `project_def.prop` | `tz build` + `tz pack`    |
-| DotNET   | `tizen_dotnet_project.yaml` or `*.csproj`         | `tz build` + `tz pack`    |
-| WebApp   | `config.xml` or `index.html`                      | `tz build` + `tz pack`    |
-| RPK      | `tizen_resource_project.yaml`                     | `tizen package -t rpk` (see below) |
-| Platform | `packaging/*.spec` + `CMakeLists.txt` (root or nested) | **GBS build** (see below) |
+| Type     | Detection                                              | Build Method                       |
+| -------- | ------------------------------------------------------ | ---------------------------------- |
+| Native   | `tizen_native_project.yaml` or `project_def.prop`      | `tz build` + `tz pack`             |
+| DotNET   | `tizen_dotnet_project.yaml` or `*.csproj`              | `tz build` + `tz pack`             |
+| WebApp   | `config.xml` or `index.html`                           | `tz build` + `tz pack`             |
+| RPK      | `tizen_resource_project.yaml`                          | `tizen package -t rpk` (see below) |
+| Platform | `packaging/*.spec` + `CMakeLists.txt` (root or nested) | **GBS build** (see below)          |
 
 Detection runs top-down, so a project with `tizen_native_project.yaml` is Native even if it also
 has a `CMakeLists.txt`. `tizen-manifest.xml` is **not** a Platform marker — every Native app has
@@ -127,12 +127,12 @@ A Platform build produces RPMs for **one** CPU architecture. Without `--arch` it
 **`x86_64`**, which installs only on the emulator — an x86_64 RPM on an ARM device fails at
 `rpm -i`. Map the request:
 
-| User says | Pass |
-|---|---|
+| User says                                               | Pass                      |
+| ------------------------------------------------------- | ------------------------- |
 | emulator, x86, 에뮬레이터 (or nothing about the target) | `--arch x86_64` (default) |
-| arm, armv7, armv7l, 32-bit ARM, 32비트 ARM | `--arch armv7l` |
-| arm64, aarch64, 64-bit ARM, 64비트 ARM | `--arch aarch64` |
-| i586, 32-bit x86 | `--arch i586` |
+| arm, armv7, armv7l, 32-bit ARM, 32비트 ARM              | `--arch armv7l`           |
+| arm64, aarch64, 64-bit ARM, 64비트 ARM                  | `--arch aarch64`          |
+| i586, 32-bit x86                                        | `--arch i586`             |
 
 - **Ask when the target is unclear.** If the RPM is for a real device but no architecture is
   named, ask which one (`x86_64` / `armv7l` / `aarch64`) instead of silently building `x86_64`.
@@ -166,6 +166,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 `gbs build --define "optflags -std=c++17"` does **not** work around this — the spec's
 `%build` runs plain `cmake`, so rpm optflags never reach the compiler.
+
+### Tizen 11 DALi apps build with GBS
+
+The SDK rootstrap ships no DALi development headers (`dali_application.h` not found), and
+Tizen 11 changed `Dali::Application::New`, so an app built against older headers fails at
+launch with an undefined `_ZN4Dali11Application3New…` symbol. Build DALi apps for Tizen 11
+as Platform projects with GBS (`create --type platform`, the `dali-demo` sample), which use
+the platform repository's own DALi.
 
 ## Output
 

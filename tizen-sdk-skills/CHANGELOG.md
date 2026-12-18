@@ -102,6 +102,22 @@ below use those release tags.
   no longer exists. `docs/DEVELOPMENT_ENVIRONMENTS.md` compares the six app development
   environments (DotNET, Web, Native, TV, GBS, DALi desktop).
 
+### Fixed
+
+- **The `dali-demo` Platform template no longer stays black on Tizen 11.** Tizen 11 creates the
+  first DALi window hidden at 1×1 when no home screen shows it. The template now calls
+  `window.Show()`, and `window.Maximize(true)` when the DALi headers have it (DALi 3 / Tizen 11;
+  a CMake check leaves it out on Tizen 10).
+- **`DISPLAY is not set` names the X server to use.** A background service, such as an MCP
+  server, does not inherit the desktop session's `DISPLAY`. When an X server is listening in
+  `/tmp/.X11-unix`, the emulator launch diagnosis now says which one (`display_candidate`), and
+  `suggested_fix` relaunches with `DISPLAY=:N`; the details mention `xhost +local:` for an X
+  server that refuses the connection.
+- **Tizen 11 DALi apps are pointed at GBS.** `tizen-build-project` explains that a missing
+  `dali_application.h` or an undefined `Dali::Application::New` symbol means the app must be
+  built as a Platform project with GBS, and `tizen-create-project` uses the Platform
+  `dali-demo` for Tizen 11 DALi apps on an emulator or device.
+
 ## [1.13.0] — 2026-12-14
 
 ### Added

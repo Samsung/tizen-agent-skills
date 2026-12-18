@@ -95,6 +95,21 @@
   없습니다. `docs/DEVELOPMENT_ENVIRONMENTS.md`에서 앱 개발 환경 6개(DotNET, Web, Native, TV, GBS,
   DALi 데스크톱)를 비교합니다.
 
+### 수정
+
+- **`dali-demo` Platform 템플릿이 Tizen 11에서 검은 화면으로 남지 않습니다.** Tizen 11은 홈 화면이
+  창을 띄워 주지 않으면 첫 DALi 창을 1×1 크기로 숨긴 채 만듭니다. 이제 템플릿이 `window.Show()`를
+  호출하고, DALi 헤더에 있으면(DALi 3 / Tizen 11) `window.Maximize(true)`도 호출합니다. Tizen 10에서는
+  CMake 검사가 이 호출을 뺍니다.
+- **`DISPLAY is not set`일 때 사용할 X 서버를 알려 줍니다.** MCP 서버 같은 백그라운드 서비스는
+  데스크톱 세션의 `DISPLAY`를 물려받지 않습니다. `/tmp/.X11-unix`에서 X 서버가 대기 중이면 에뮬레이터
+  실행 진단이 그 번호를 알려 주고(`display_candidate`), `suggested_fix`가 `DISPLAY=:N`으로 다시
+  실행합니다. 연결을 거부하는 X 서버에는 `xhost +local:`을 안내합니다.
+- **Tizen 11 DALi 앱은 GBS로 안내합니다.** `tizen-build-project`가 `dali_application.h`를 찾지 못하거나
+  `Dali::Application::New` 심볼이 없다는 오류는 Platform 프로젝트로 GBS 빌드해야 한다는 뜻임을
+  설명하고, `tizen-create-project`는 에뮬레이터·디바이스용 Tizen 11 DALi 앱에 Platform `dali-demo`를
+  씁니다.
+
 ## [1.13.0] — 2026-12-14
 
 ### 추가

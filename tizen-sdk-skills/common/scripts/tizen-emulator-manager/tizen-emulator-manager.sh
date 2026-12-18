@@ -634,6 +634,17 @@ diagnose_launch_failure() {
       display_missing=1
       echo "LAUNCH_DIAG=display|missing"
       log_error "DISPLAY is not set — the emulator GUI has no X server to open on (common in SSH sessions; WSLg sets DISPLAY=:0)."
+      # A background service (an MCP server, systemd) does not inherit the
+      # desktop session's DISPLAY; name the X server that is listening.
+      local xsock xnum
+      for xsock in "$X11_DIR"/X*; do
+        xnum="${xsock##*/X}"
+        case "$xnum" in "" | *[!0-9]*) continue ;; esac
+        if [ -S "$xsock" ]; then
+          echo "LAUNCH_DIAG=display_candidate|:$xnum"
+          break
+        fi
+      done
     else
       echo "LAUNCH_DIAG=display|$(printf '%s' "$DISPLAY" | tr '|' ' ')"
       case "$DISPLAY" in

@@ -15,6 +15,12 @@ public:
   void Create(Application& application)
   {
     Window window = application.GetWindow();
+    // Tizen 11 creates the first window hidden at 1x1 when no home screen
+    // shows it; without these the emulator stays black.
+#ifdef DALI_DEMO_WINDOW_MAXIMIZE
+    window.Maximize(true);
+#endif
+    window.Show();
     window.SetBackgroundColor(Vector4(0.14f, 0.16f, 0.24f, 1.0f));
 
     TextLabel label = TextLabel::New("Hello DALi!");
