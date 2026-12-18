@@ -284,6 +284,21 @@ runs plain `cmake`, so rpm optflags never reach the compiler, and CMake composes
 own `-std` flag from `CMAKE_CXX_STANDARD` regardless. This is a dead end, not a
 slower path to the same result.
 
+## Tizen 11 DALi apps build with GBS, not the SDK
+
+Two failures of a DALi app built as a Native (SDK) project for Tizen 11 have one cause:
+
+- **`dali_application.h` (or another DALi header) not found** — the SDK rootstrap does not
+  ship the DALi development packages (`dali-application-devel` and friends).
+- **Undefined `_ZN4Dali11Application3New…` at launch** — the binary was built against older
+  DALi headers, and Tizen 11 changed `Dali::Application::New` (it now takes three arguments),
+  so the image's library no longer exports the symbol the app links to.
+
+Do **not** add include paths or copy headers into the SDK. Build the app as a Platform
+project with GBS, which compiles and links against the platform repository's own DALi:
+`tizen-create-project create --type platform` (the `dali-demo` sample) and this skill's GBS
+build, then `tizen-install-app --run` with the `.rpm`.
+
 ## macOS (Apple Silicon): `internal compiler error: Abort trap: 6` on every compile
 
 On an ARM Mac a native build can die on the **first `.o`** with
@@ -375,6 +390,9 @@ Rules:
   — see "macOS (Apple Silicon)" above
 - Platform build fails with exit 4 (DALi without C++17) → add `set(CMAKE_CXX_STANDARD 17)`
   to the project's `CMakeLists.txt`, then retry
+- Tizen 11 DALi app: `dali_application.h` not found, or an undefined
+  `_ZN4Dali11Application3New…` symbol at launch → build it as a Platform project with GBS
+  (see "Tizen 11 DALi apps build with GBS, not the SDK"); do not add include paths
 - `--clean` fails with exit 5 (build output could not be fully removed — a file
   is locked by an editor/emulator/sdb) → the build is deliberately aborted, NOT
   run incrementally; close the locking process and retry

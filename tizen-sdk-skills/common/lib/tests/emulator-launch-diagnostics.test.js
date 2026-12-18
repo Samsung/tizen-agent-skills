@@ -185,6 +185,23 @@ console.log("\n--- launchDiagnosisDetails / launchDiagnosisSuggestedFix ---");
     "no suggested fix without the enable_hw_virtualization hint",
     launchDiagnosisSuggestedFix(bareDiag, "x") === null,
   );
+
+  const noDisplay = parseLaunchDiagnostics(
+    "LAUNCH_DIAG=phase|launch_failed\nLAUNCH_DIAG=vm|my-vm\n" +
+      "LAUNCH_DIAG=display|missing\nLAUNCH_DIAG=display_candidate|:1",
+  );
+  check("display candidate parsed", noDisplay.display_candidate === ":1");
+  check(
+    "display candidate: details name DISPLAY=:1 and xhost",
+    launchDiagnosisDetails(noDisplay, "").some(
+      (l) => l.includes("DISPLAY=:1") && l.includes("xhost +local:"),
+    ),
+  );
+  check(
+    "display candidate: suggested fix relaunches with DISPLAY=:1",
+    launchDiagnosisSuggestedFix(noDisplay, null) ===
+      "DISPLAY=:1 node emulator-manager-cli.js launch --vm-name my-vm",
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1934,6 +1951,32 @@ console.log("\n--- DISPLAY probe ---");
   check(
     "missing DISPLAY: fix step names DISPLAY",
     /LAUNCH_DIAG=fix\|\d+\. .*DISPLAY/.test(r.output),
+    r.output,
+  );
+}
+{
+  // DISPLAY unset (a background service) while an X server listens on :1;
+  // a non-numeric socket name is never offered as a DISPLAY value.
+  const x11 = fs.mkdtempSync(path.join(os.tmpdir(), "x11-"));
+  const bind = (name) =>
+    spawnSync("python3", [
+      "-c",
+      "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])",
+      path.join(x11, name),
+    ]);
+  bind("X1");
+  bind("X-a");
+  const r = runLaunch(makeTree(), {
+    STUB_LAUNCH_PRINTS_ERROR: "1",
+    TIZEN_KVM_DEVICE: "/nonexistent/kvm",
+    DISPLAY: "",
+    TIZEN_X11_DIR: x11,
+  });
+  fs.rmSync(x11, { recursive: true, force: true });
+  check(
+    "missing DISPLAY: the listening X server is named",
+    r.output.includes("LAUNCH_DIAG=display_candidate|:1") &&
+      !r.output.includes("display_candidate|:-a"),
     r.output,
   );
 }

@@ -167,6 +167,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 `gbs build --define "optflags -std=c++17"` does **not** work around this — the spec's
 `%build` runs plain `cmake`, so rpm optflags never reach the compiler.
 
+### Tizen 11 DALi apps build with GBS
+
+The SDK rootstrap ships no DALi development headers (`dali_application.h` not found), and
+Tizen 11 changed `Dali::Application::New`, so an app built against older headers fails at
+launch with an undefined `_ZN4Dali11Application3New…` symbol. Build DALi apps for Tizen 11
+as Platform projects with GBS (`create --type platform`, the `dali-demo` sample), which use
+the platform repository's own DALi.
+
 ## Output
 
 - Success `result.artifacts`: array of `{ path, format, size_bytes }` — the produced `.tpk`/`.wgt`/`.rpk`/`.rpm` package paths. For Platform (GBS) builds, artifacts are `.rpm` files under `<buildroot>/local/repos/<repo>/<arch>/RPMS/` (`buildroot` from `.gbs.conf`, default `~/GBS-ROOT`). `warnings` may carry a build-output summary.
