@@ -304,6 +304,30 @@ test("parseUitestLog reads steps, the result and errors through DALi log noise",
   assert.deepStrictEqual(crashed.errors, ["cannot read /x.txt"]);
 });
 
+test("uitestFailureReason fails a crash after the result, a timeout and a silent exit", () => {
+  const pass = dali.parseUitestLog(
+    "UITEST ok step 1: click a\nUITEST RESULT PASS (1 steps, 0 failed)\n",
+  );
+  const cut = dali.parseUitestLog("UITEST ok step 1: click a\n");
+  const reason = (parsed, out) =>
+    dali.uitestFailureReason(parsed, { timedOut: false, ...out }, 60);
+  assert.strictEqual(reason(pass, { code: 0, signal: null }), null);
+  assert.match(
+    reason(pass, { code: null, signal: "SIGSEGV" }),
+    /exited with SIGSEGV after its result/,
+  );
+  assert.match(reason(pass, { code: 3 }), /exited with 3 after its result/);
+  assert.match(
+    reason(cut, { code: null, signal: "SIGTERM", timedOut: true }),
+    /no result within 60s; it stopped after step 1/,
+  );
+  assert.match(
+    reason(cut, { code: 1 }),
+    /ended after step 1 without a result \(exit 1\)/,
+  );
+  assert.match(reason(cut, { error: "EACCES" }), /could not start the app/);
+});
+
 test("uitestHookProblem names the CMake switch and the macro an app lacks", async () => {
   const parent = tmpDir();
   await dali.create({ name: "Bare", parentPath: parent });

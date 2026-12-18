@@ -46,7 +46,8 @@ Flow: `check` → `setup` when `result.dali_env_ready` is `false` → `create --
 `run --project <dir>`. The first `setup` takes 30–90 minutes: set the Bash tool timeout to
 600000 ms and re-run the same command after a timeout — it is incremental.
 
-"Run the tests" for a DALi desktop app maps to `test` (not `tizen-gtest`). Add
+"Run the tests" for a DALi desktop app maps to `test` (not `tizen-gtest`), then also `uitest` when
+the app has a `uitests/` folder. Add
 `--template counter` to `create` when the user wants unit tests. A project without
 `enable_testing()` and `add_test()` is refused: offer `create --template counter` as the example.
 

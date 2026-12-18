@@ -1488,6 +1488,11 @@ public:
     mApplication.TerminateSignal().Connect(this, &Runner::OnTerminate);
   }
 
+  ~Runner()
+  {
+    Stop();
+  }
+
 private:
   void OnInit(Dali::Application)
   {
@@ -1506,7 +1511,14 @@ private:
     });
   }
 
+  // Stop() runs on TerminateSignal and again on destruction, so the worker
+  // thread is joined even if the main loop ends without that signal.
   void OnTerminate(Dali::Application)
+  {
+    Stop();
+  }
+
+  void Stop()
   {
     mDone = true;
     if(mTicker.joinable())
@@ -2203,6 +2215,24 @@ function uitestScripts(projectDir, script) {
   return names.sort().map((n) => path.join(dir, n));
 }
 
+/**
+ * Why a script run failed apart from its steps, or null: the app did not
+ * start, the hook reported an error, no result came before the timeout or
+ * the app ended without one, or it exited non-zero (a crash while quitting
+ * counts too, even after "UITEST RESULT PASS").
+ */
+function uitestFailureReason(parsed, out, timeout) {
+  const exit = out.code ?? out.signal;
+  if (out.error) return `could not start the app: ${out.error}`;
+  if (parsed.errors.length) return parsed.errors.join("; ");
+  if (out.timedOut && !parsed.result)
+    return `no result within ${timeout}s; it stopped after step ${parsed.steps.length}`;
+  if (!parsed.result)
+    return `the app ended after step ${parsed.steps.length} without a result (exit ${exit})`;
+  if (out.code !== 0) return `the app exited with ${exit} after its result`;
+  return null;
+}
+
 /** Why --width/--height are refused (run, uitest), or null. */
 function windowSizeProblem(width, height) {
   for (const [flag, v] of [
@@ -2319,13 +2349,7 @@ async function uitest({
       // no log: nothing parsed
     }
     const parsed = parseUitestLog(text);
-    let reason = null;
-    if (out.error) reason = `could not start the app: ${out.error}`;
-    else if (parsed.errors.length) reason = parsed.errors.join("; ");
-    else if (out.timedOut && !parsed.result)
-      reason = `no result within ${timeout}s; it stopped after step ${parsed.steps.length}`;
-    else if (!parsed.result)
-      reason = `the app ended after step ${parsed.steps.length} without a result (exit ${out.code ?? out.signal})`;
+    const reason = uitestFailureReason(parsed, out, timeout);
     results.push({
       script: file,
       log,
@@ -2992,6 +3016,7 @@ module.exports = {
   // exported for tests
   parseCtestOutput,
   parseUitestLog,
+  uitestFailureReason,
   uitestHookProblem,
   uitestScripts,
   UITEST_HEADER,
