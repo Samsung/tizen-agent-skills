@@ -347,7 +347,8 @@ public class Win32Capture {
     }
 
     private static IntPtr FoundWindow = IntPtr.Zero;
-    private static IntPtr FirstCandidate = IntPtr.Zero;
+    private static int FoundRank = 0;
+    private static long FoundArea = 0;
     private static string VmName = "";
 
     // The emulator's own process (emulator-x86_64, qemu-system-*). Not the bare
@@ -371,9 +372,11 @@ public class Win32Capture {
     }
 
     // A window qualifies by a known emulator title or by belonging to the
-    // emulator process. Among candidates, one whose title mentions this
-    // serial's VM wins so another running VM is not picked; the title format
-    // itself is not relied on.
+    // emulator process; the title format itself is not relied on. Ranks: a
+    // title that mentions this serial's VM (so another running VM is not
+    // picked), then a known title, then the process alone. Within a rank the
+    // largest window wins: the process also owns the controller, the Screen
+    // Shot dialog and popups, which the display outsizes.
     private static bool EnumCallback(IntPtr hWnd, IntPtr lParam) {
         if (!IsWindowVisible(hWnd)) return true;
 
@@ -381,17 +384,23 @@ public class Win32Capture {
         GetWindowText(hWnd, sb, 256);
         string title = sb.ToString();
 
-        bool candidate = title.Contains("Tizen Emulator") || title.Contains("emulator-x86") ||
+        bool knownTitle = title.Contains("Tizen Emulator") || title.Contains("emulator-x86") ||
             title.Contains("Tizen VM") || title.Contains("Tizen Mobile") ||
-            title.Contains("Tizen Wearable") || title.Contains("Tizen TV") ||
-            IsEmulatorProcess(hWnd);
-        if (!candidate) return true;
+            title.Contains("Tizen Wearable") || title.Contains("Tizen TV");
+        if (!knownTitle && !IsEmulatorProcess(hWnd)) return true;
 
-        if (VmName.Length > 0 && title.IndexOf(VmName, StringComparison.OrdinalIgnoreCase) >= 0) {
+        int rank = knownTitle ? 2 : 1;
+        if (VmName.Length > 0 && title.IndexOf(VmName, StringComparison.OrdinalIgnoreCase) >= 0) rank = 3;
+
+        RECT r;
+        if (!GetWindowRect(hWnd, out r)) return true;
+        long area = (long)(r.Right - r.Left) * (r.Bottom - r.Top);
+
+        if (rank > FoundRank || (rank == FoundRank && area > FoundArea)) {
             FoundWindow = hWnd;
-            return false;
+            FoundRank = rank;
+            FoundArea = area;
         }
-        if (FirstCandidate == IntPtr.Zero) FirstCandidate = hWnd;
         return true;
     }
 
@@ -402,10 +411,10 @@ public class Win32Capture {
         try { SetProcessDPIAware(); } catch { }
 
         FoundWindow = IntPtr.Zero;
-        FirstCandidate = IntPtr.Zero;
+        FoundRank = 0;
+        FoundArea = 0;
         VmName = vmName ?? "";
         EnumWindows(new EnumWindowsProc(EnumCallback), IntPtr.Zero);
-        if (FoundWindow == IntPtr.Zero) FoundWindow = FirstCandidate;
 
         if (FoundWindow == IntPtr.Zero) return null;
 

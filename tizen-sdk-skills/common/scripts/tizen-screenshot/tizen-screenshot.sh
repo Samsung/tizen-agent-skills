@@ -796,19 +796,27 @@ emulator_vm_name() {
 
 # --- Helper: pick the emulator window from `xwininfo -root -tree` (stdin) ---
 # $1 = VM name (may be empty). A line qualifies when its WM_CLASS or name is
-# "Tizen Emulator" or "emulator-x86_64" — the emulator's own windows. Among
-# them the first whose name (the first quoted field) mentions the VM wins, so
-# another running VM is not picked; otherwise the first match. Prints the id.
+# "Tizen Emulator" or "emulator-x86_64" — the emulator's own windows. A name
+# (the first quoted field) that mentions the VM ranks first, so another running
+# VM is not picked. Within a rank the largest window wins: every window of the
+# process shares the WM_CLASS, and the display outsizes the controller, the
+# Screen Shot dialog and popups. Prints the id.
 pick_x11_emulator_window() {
   awk -v vm="$1" '
     tolower($0) ~ /"tizen emulator"|"emulator-x86_64"/ {
       name = $0
       sub(/^[^"]*"/, "", name)
       sub(/".*/, "", name)
-      if (vm != "" && index(tolower(name), tolower(vm))) { print $1; found = 1; exit }
-      if (first == "") first = $1
+      rank = (vm != "" && index(tolower(name), tolower(vm))) ? 2 : 1
+      area = 0
+      for (i = 2; i <= NF; i++) {
+        if ($i ~ /^[0-9]+x[0-9]+[-+]/) { split($i, g, /[x+-]/); area = g[1] * g[2]; break }
+      }
+      if (best == "" || rank > best_rank || (rank == best_rank && area > best_area)) {
+        best = $1; best_rank = rank; best_area = area
+      }
     }
-    END { if (!found && first != "") print first }'
+    END { if (best != "") print best }'
 }
 
 # --- Helper: window capture → PNG without the emulator control panel ---

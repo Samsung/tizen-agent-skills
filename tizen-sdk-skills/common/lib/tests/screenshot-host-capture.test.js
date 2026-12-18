@@ -145,6 +145,16 @@ if (!hasBash || defs.includes(null)) {
     "x11 pick ignores non-emulator windows that mention tizen or the VM",
     pick("T-10.0-x86_64", tree.split("\n").slice(0, 2).join("\n")) === "",
   );
+  // The controller sits above the display in z-order and shares its WM_CLASS.
+  const withController = [
+    '     0x3a0000c "Controller": ("emulator-x86_64" "Tizen Emulator")  134x480+730+0  +730+0',
+    '     0x3a00007 "Emulator": ("emulator-x86_64" "Tizen Emulator")  720x1280+0+0  +0+0',
+  ].join("\n");
+  check(
+    "x11 pick takes the largest emulator window over a smaller one above it",
+    pick("", withController) === "0x3a00007",
+    pick("", withController),
+  );
 
   // 2. Post-processing ----------------------------------------------------------
   const pil =
