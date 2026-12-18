@@ -119,6 +119,10 @@ below use those release tags.
 
 ### Fixed
 
+- **DALi desktop window fits a laptop screen.** `run`, `debug` and the generated VS Code
+  launch default to a 1280×720 window instead of 1920×1080, which was larger than a laptop
+  screen. Pass `--width 1920 --height 1080` for the TV emulator resolution.
+
 - **DALi desktop docs point device builds at GBS.** `DEVELOPMENT_ENVIRONMENTS` and the DALi
   desktop guide (EN/KO) said a DALi app for a device or emulator is packaged with the Native app
   flow, which fails on Tizen 11 (`dali_application.h` not found, undefined
