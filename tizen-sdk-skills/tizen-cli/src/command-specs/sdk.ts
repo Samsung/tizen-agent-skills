@@ -406,18 +406,19 @@ export const SDK_SPECS: CommandSpec[] = [
   {
     name: "dali-desktop",
     description:
-      "DALi3 desktop development without an emulator: check the host, set up (build dalihub dali-core, dali-adaptor and dali-ui into <workspace>/dali-env; 30-90 min the first time, incremental after), create a DALi C++ app, build it, run it in a desktop window, debug it with lldb (stop at a breakpoint or crash and return the stack and variables), or write the VS Code debugging files (CodeLLDB). Everything is built with debug info. Verified on macOS (Apple Silicon), Ubuntu and Windows.",
+      "DALi3 desktop development without an emulator: check the host, set up (build dalihub dali-core, dali-adaptor and dali-ui into <workspace>/dali-env; 30-90 min the first time, incremental after), create a DALi C++ app (optionally with a DALi-free model and its unit test), build it, run its unit tests, run it in a desktop window, debug it with lldb (stop at a breakpoint or crash and return the stack and variables), or write the VS Code debugging files (CodeLLDB). Everything is built with debug info. Verified on macOS (Apple Silicon), Ubuntu and Windows.",
     requiresSdk: false,
     options: [
       {
         flags: "--action <action>",
         description:
-          "Action: check (host and workspace state), setup (build DALi), create (new app), build (build an app) or run (build and open the app window) debug (run under lldb; report the stop, stack and variables) or vscode (write .vscode launch/tasks files for CodeLLDB debugging)",
+          "Action: check (host and workspace state), setup (build DALi), create (new app), build (build an app), test (build and run the app's CTest tests), run (build and open the app window), debug (run under lldb; report the stop, stack and variables) or vscode (write .vscode launch/tasks files for CodeLLDB debugging)",
         choices: [
           "check",
           "setup",
           "create",
           "build",
+          "test",
           "run",
           "vscode",
           "debug",
@@ -438,9 +439,16 @@ export const SDK_SPECS: CommandSpec[] = [
         description: "Folder to create the app in (create; default: cwd)",
       },
       {
+        flags: "--template <template>",
+        description:
+          "App template for create: basic (one-file sample, default) or counter (adds src/counter_model.h without DALi and its unit test in tests/)",
+        choices: ["basic", "counter"],
+        default: "basic",
+      },
+      {
         flags: "--project <dir>",
         description:
-          "App folder with CMakeLists.txt (build, run, vscode, debug)",
+          "App folder with CMakeLists.txt (build, test, run, vscode, debug)",
       },
       {
         flags: "--width <px>",
@@ -483,6 +491,7 @@ export const SDK_SPECS: CommandSpec[] = [
         workspace: o.workspace,
         name: o.name,
         parentPath: o.parentPath,
+        template: o.template,
         project: o.project,
         width: o.width,
         height: o.height,

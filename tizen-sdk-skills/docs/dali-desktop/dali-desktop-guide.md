@@ -115,6 +115,7 @@ C# NUI 앱은 다루지 않습니다.
 | 설치·빌드 | "맥에 DALi 개발 환경 만들어줘"      | `--action setup`                                                         | DALi Desktop: Set Up            |
 | 앱 생성   | "HelloDali라는 DALi 앱 만들어줘"    | `--action create --name HelloDali --parent-path <폴더>`                  | DALi Desktop: Create App        |
 | 실행      | "이 앱 데스크톱에서 실행해줘"       | `--action run --project <앱 폴더>`                                       | DALi Desktop: Run App           |
+| 테스트    | "이 DALi 앱 테스트 돌려줘"          | `--action test --project <앱 폴더>`                                      | —                               |
 | 디버깅    | "39번 줄에서 멈추고 mTarget 보여줘" | `--action debug --project <앱 폴더> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 
 플러그인 안의 runner를 직접 쓸 수도 있습니다: `node <plugin>/lib/cli/dali-desktop-cli.js <동작> …`.
@@ -186,6 +187,21 @@ HelloDali/
 `main.cpp`는 창을 만들기 전에 `UiConfig::New().Apply()`를 호출합니다. 이 호출이 없으면 `dali-ui`가
 창 생성 시점에 assert로 종료됩니다.
 
+단위 테스트가 있는 앱이 필요하면 `--template counter`를 붙입니다. "-", "+", "Reset" 버튼으로 0부터
+10까지 세는 카운터이며, 로직을 `main.cpp` 밖에 둡니다.
+
+```text
+CounterApp/
+├── CMakeLists.txt                 앱과, DALi를 링크하지 않는 테스트 대상(CTest)
+├── src/main.cpp                   창: 모델의 상태를 보여 주기만 함
+├── src/counter_model.h            DALi 없는 로직
+├── tests/counter_model_test.cpp   로직 검사, test 동작이 실행
+└── .vscode/                       위와 같음
+```
+
+이 `main.cpp`의 컨트롤에는 모두 automation ID(`counter-increment` 등)와 접근성 이름·역할이 있습니다.
+기본 템플릿은 5절의 디버깅 장면이 쓰는 위의 한 파일 예제 그대로입니다.
+
 ### 4.3 실행
 
 ```bash
@@ -211,6 +227,23 @@ DALi2 샘플 코드는 DALi3에서 컴파일되지 않는 경우가 많습니다
 | `void`를 반환하는 `Timer::TickSignal` 콜백 | 시그널이 `bool()`이므로 계속하려면 `true`, 멈추려면 `false`를 반환                                                                                                             |
 
 Windows에서도 앱을 `/vmg`로 컴파일하므로 멤버 함수 콜백을 다른 호스트와 똑같이 쓸 수 있습니다.
+
+### 4.5 단위 테스트
+
+```bash
+tizen-sdk dali-desktop --action test --project ~/dali-apps/CounterApp
+```
+
+`test`는 앱과 테스트를 빌드한 뒤 CTest로 실행합니다. 창은 뜨지 않습니다. 결과로 `total`과
+`passed`를 돌려줍니다. 검사가 실패하면 실패한 테스트 이름과 함께 `test_failed`를 돌려주고,
+`errors[0].details`의 로그 끝부분에 실패한 검사마다
+`tests/counter_model_test.cpp:40: CHECK failed: model.Value() == 2` 같은 줄이 있습니다.
+
+창이 필요 없는 로직은 `src/counter_model.h`처럼 DALi를 include하지 않는 헤더에 두고 `tests/`에서
+검사합니다. 테스트 파일을 더 만들면 앱의 `add_executable()` 뒤에 `add_executable()`과 `add_test()`를
+추가합니다. `build`, `run`, `debug`가 첫 번째 `add_executable()`을 앱으로 읽으므로 앱이 맨 앞에
+있어야 합니다. `enable_testing()`이 없는 프로젝트는 거부합니다. Windows에서 앱의 첫 `test`는 첫
+빌드처럼 2분쯤 걸립니다.
 
 ## 5. 디버깅
 

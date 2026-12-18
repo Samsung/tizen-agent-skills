@@ -8,8 +8,10 @@
  *
  *   check   — host tools and workspace state
  *   setup   — host dependencies + clone + CMake Debug build into <workspace>/dali-env
- *   create  — new app folder (CMakeLists.txt + src/main.cpp + .vscode files)
+ *   create  — new app folder (CMakeLists.txt + src/main.cpp + .vscode files;
+ *             --template counter adds a DALi-free model and its unit test)
  *   build   — CMake Debug build of an app against dali-env
+ *   test    — build, then run the app's CTest tests and report the counts
  *   run     — build, then start the app detached and confirm it came up
  *   vscode  — write the missing .vscode launch/tasks files (CodeLLDB)
  *   debug   — build, run under lldb --batch to a breakpoint, crash or timeout,
@@ -992,7 +994,34 @@ async function setup({
 
 // -------------------------------------------------------------- create ----
 
-function cmakeListsTemplate(name) {
+const TEMPLATES = ["basic", "counter"];
+
+/**
+ * The counter template's unit test: a target that does not link DALi, so the
+ * app logic is checked without a window. The app stays the first
+ * add_executable(), which appTargetName reads.
+ */
+function cmakeTestBlock(name) {
+  return `
+# Unit tests of the app logic (src/counter_model.h). The test does not link
+# DALi and opens no window. Run them with the dali-desktop test action.
+enable_testing()
+add_executable(${name}-model-test tests/counter_model_test.cpp)
+target_include_directories(${name}-model-test PRIVATE src)
+if(MSVC)
+  target_compile_options(${name}-model-test PRIVATE /utf-8)
+endif()
+add_test(NAME counter_model COMMAND ${name}-model-test)
+`;
+}
+
+function cmakeListsTemplate(name, template = "basic") {
+  return (
+    cmakeAppBlock(name) + (template === "counter" ? cmakeTestBlock(name) : "")
+  );
+}
+
+function cmakeAppBlock(name) {
   return `cmake_minimum_required(VERSION 3.16)
 project(${name} CXX)
 
@@ -1094,13 +1123,301 @@ int DALI_EXPORT_API main(int argc, char** argv)
 }
 `;
 
-async function create({ name, parentPath, workspace } = {}) {
+// The counter template: app logic in a header without DALi, a unit test of
+// it, and a window that only shows the logic's state.
+const COUNTER_MODEL_H = `#pragma once
+
+#include <algorithm>
+#include <string>
+
+// The app logic, kept free of DALi so tests/counter_model_test.cpp can check
+// it without opening a window. main.cpp only shows its state.
+class CounterModel
+{
+public:
+  CounterModel(int minimum = 0, int maximum = 10)
+  : mMinimum(minimum),
+    mMaximum(std::max(minimum, maximum)),
+    mValue(minimum)
+  {
+  }
+
+  int Value() const
+  {
+    return mValue;
+  }
+
+  bool CanIncrement() const
+  {
+    return mValue < mMaximum;
+  }
+
+  bool CanDecrement() const
+  {
+    return mValue > mMinimum;
+  }
+
+  void Increment()
+  {
+    mValue = std::min(mValue + 1, mMaximum);
+  }
+
+  void Decrement()
+  {
+    mValue = std::max(mValue - 1, mMinimum);
+  }
+
+  void Reset()
+  {
+    mValue = mMinimum;
+  }
+
+  std::string Text() const
+  {
+    return "Count: " + std::to_string(mValue);
+  }
+
+private:
+  int mMinimum;
+  int mMaximum;
+  int mValue;
+};
+`;
+
+const COUNTER_MAIN_CPP = `#include <dali-ui-foundation/dali-ui-foundation.h>
+#include <dali/devel-api/adaptor-framework/application.h>
+
+#include <string>
+
+#include "counter_model.h"
+
+using namespace Dali;
+using namespace Dali::Ui;
+
+// A counter from 0 to 10: "-" and "+" change it, "Reset" sets it back to 0.
+// The logic is in counter_model.h; this file only shows it. Every control has
+// an automation ID and an accessible name and role, so UI tests and screen
+// readers can find it.
+class AppController : public ConnectionTracker
+{
+public:
+  explicit AppController(Application& application)
+  : mApplication(application)
+  {
+    mApplication.InitSignal().Connect(this, &AppController::Create);
+  }
+
+  void Create(Application application)
+  {
+    Window window = application.GetWindow();
+    window.SetBackgroundColor(Color::WHITE);
+
+    FlexLayout column = FlexLayout::New();
+    column.SetDirection(FlexDirection::COLUMN);
+    column.SetAlignItems(FlexAlign::CENTER);
+    column.SetPadding(40_spx);
+
+    mValueLabel = Label::New();
+    mValueLabel.SetFontSize(48.0f);
+    mValueLabel.SetTextColor(UiColor(0x202020));
+    mValueLabel.SetAutomationId("counter-value");
+    mValueLabel.SetAccessibilityRole(Accessibility::Role::LABEL);
+    column.Add(mValueLabel);
+
+    FlexLayout row = FlexLayout::New();
+    row.SetDirection(FlexDirection::ROW);
+    mDecrement = MakeButton("-", "counter-decrement", "Decrease");
+    mIncrement = MakeButton("+", "counter-increment", "Increase");
+    row.Add(mDecrement);
+    row.Add(mIncrement);
+    column.Add(row);
+
+    mReset = MakeButton("Reset", "counter-reset", "Reset");
+    column.Add(mReset);
+
+    mDecrement.ConnectClickedSignal(this, [this](View, InputEvent) {
+      mModel.Decrement();
+      Refresh();
+    });
+    mIncrement.ConnectClickedSignal(this, [this](View, InputEvent) {
+      mModel.Increment();
+      Refresh();
+    });
+    mReset.ConnectClickedSignal(this, [this](View, InputEvent) {
+      mModel.Reset();
+      Refresh();
+    });
+
+    window.Add(column);
+    Refresh();
+  }
+
+private:
+  InteractiveView MakeButton(const std::string& title, const char* automationId, const char* accessibleName)
+  {
+    InteractiveView button = InteractiveView::New();
+    button.SetRequestedWidth(160_spx);
+    button.SetRequestedHeight(72_spx);
+    button.SetMargin(12_spx);
+    button.SetCornerRadius(12_spx);
+    button.SetAutomationId(automationId);
+    button.SetAccessibilityName(accessibleName);
+    button.SetAccessibilityRole(Accessibility::Role::BUTTON);
+    SetEnabled(button, true);
+
+    Label text = Label::New(title.c_str());
+    text.SetRequestedWidth(MATCH_PARENT);
+    text.SetRequestedHeight(MATCH_PARENT);
+    text.SetHorizontalTextAlignment(Text::Alignment::CENTER);
+    text.SetVerticalTextAlignment(Text::Alignment::CENTER);
+    text.SetFontSize(32.0f);
+    text.SetTextColor(UiColor(0x202020));
+    // The button carries the accessible name; the text inside is decoration.
+    text.SetAccessibilityHidden(true);
+    // A label can take the touch itself; let it fall through to the button.
+    text.SetProperty(Actor::Property::SENSITIVE, false);
+    button.Add(text);
+    return button;
+  }
+
+  // Shows the model's state: the value and which buttons can be used.
+  void Refresh()
+  {
+    const std::string text = mModel.Text();
+    mValueLabel.SetText(text.c_str());
+    mValueLabel.SetAccessibilityName(text.c_str());
+    SetEnabled(mDecrement, mModel.CanDecrement());
+    SetEnabled(mIncrement, mModel.CanIncrement());
+  }
+
+  static void SetEnabled(InteractiveView button, bool enabled)
+  {
+    button.SetClickable(enabled);
+    button.SetPseudoDisabled(!enabled);
+    button.SetBackgroundColor(UiColor(enabled ? 0xCDE7FF : 0xE5E5E5));
+  }
+
+  Application&    mApplication;
+  CounterModel    mModel;
+  Label           mValueLabel;
+  InteractiveView mDecrement;
+  InteractiveView mIncrement;
+  InteractiveView mReset;
+};
+
+int DALI_EXPORT_API main(int argc, char** argv)
+{
+  Application application = Application::New(&argc, &argv);
+  // dali-ui asserts at window creation when no UiConfig has been applied.
+  UiConfig config = UiConfig::New();
+  config.Apply();
+  AppController controller(application);
+  application.MainLoop();
+  return 0;
+}
+`;
+
+const COUNTER_TEST_CPP = `// Unit test of the app logic. It does not link DALi and opens no window.
+// Add a CHECK for each rule of the model; the dali-desktop test action runs
+// it through ctest.
+
+#include <cstdio>
+
+#include "counter_model.h"
+
+static int failures = 0;
+
+// Unlike assert(), CHECK also runs in a Release build and reports every
+// failing line, not only the first.
+#define CHECK(condition)                                               \\
+  do                                                                   \\
+  {                                                                    \\
+    if(!(condition))                                                   \\
+    {                                                                  \\
+      std::printf("%s:%d: CHECK failed: %s\\n", __FILE__, __LINE__, #condition); \\
+      ++failures;                                                      \\
+    }                                                                  \\
+  } while(0)
+
+static void StartsAtMinimum()
+{
+  CounterModel model(0, 3);
+  CHECK(model.Value() == 0);
+  CHECK(model.Text() == "Count: 0");
+  CHECK(!model.CanDecrement());
+  CHECK(model.CanIncrement());
+}
+
+static void StaysWithinBounds()
+{
+  CounterModel model(0, 2);
+  model.Decrement();
+  CHECK(model.Value() == 0);
+  model.Increment();
+  model.Increment();
+  model.Increment();
+  CHECK(model.Value() == 2);
+  CHECK(!model.CanIncrement());
+}
+
+static void ResetReturnsToMinimum()
+{
+  CounterModel model(1, 5);
+  model.Increment();
+  model.Increment();
+  model.Reset();
+  CHECK(model.Value() == 1);
+}
+
+int main()
+{
+  StartsAtMinimum();
+  StaysWithinBounds();
+  ResetReturnsToMinimum();
+  if(failures)
+  {
+    std::printf("%d check(s) failed\\n", failures);
+    return 1;
+  }
+  std::printf("All checks passed\\n");
+  return 0;
+}
+`;
+
+/** Files of a template, relative to the app folder. */
+function templateFiles(name, template) {
+  const files = { "CMakeLists.txt": cmakeListsTemplate(name, template) };
+  if (template === "counter") {
+    files["src/main.cpp"] = COUNTER_MAIN_CPP;
+    files["src/counter_model.h"] = COUNTER_MODEL_H;
+    files["tests/counter_model_test.cpp"] = COUNTER_TEST_CPP;
+  } else {
+    files["src/main.cpp"] = MAIN_CPP;
+  }
+  return files;
+}
+
+async function create({
+  name,
+  parentPath,
+  workspace,
+  template = "basic",
+} = {}) {
   const env = new Envelope(COMMAND);
   if (!name || !APP_NAME_RE.test(name)) {
     return formatError(
       COMMAND,
       "invalid_parameters",
       "--name is required: a letter, then letters, digits, '-' or '_' (64 characters at most).",
+      null,
+      env.startTime,
+    );
+  }
+  if (!TEMPLATES.includes(template)) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      `--template must be one of: ${TEMPLATES.join(", ")}.`,
       null,
       env.startTime,
     );
@@ -1116,17 +1433,19 @@ async function create({ name, parentPath, workspace } = {}) {
       env.startTime,
     );
   }
-  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "CMakeLists.txt"), cmakeListsTemplate(name));
-  fs.writeFileSync(path.join(dir, "src", "main.cpp"), MAIN_CPP);
-  const files = ["CMakeLists.txt", "src/main.cpp"];
+  const files = [];
+  for (const [rel, text] of Object.entries(templateFiles(name, template))) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+    files.push(rel);
+  }
   const warnings = [];
   const paths = workspacePaths(resolveWorkspace(workspace));
   const vs = writeVscodeFiles(dir, name, paths, detectHost());
   files.push(...vs.written);
   warnings.push(...vs.warnings);
   return env.success(
-    { project_path: dir, files, status: "created" },
+    { project_path: dir, template, files, status: "created" },
     { warnings },
   );
 }
@@ -1367,6 +1686,101 @@ async function build({ project, workspace } = {}) {
     binary: out.binary,
     log: out.log,
     status: "built",
+  });
+}
+
+// ---------------------------------------------------------------- test ----
+
+/**
+ * Counts from ctest's summary line and the names under "The following tests
+ * FAILED:", or null when the output has no summary (ctest did not run tests).
+ * CMake 4 leaves out "0 tests failed" when every test passed:
+ * "100% tests passed out of 1".
+ */
+function parseCtestOutput(text) {
+  const m = text.match(
+    /\d+% tests passed(?:, (\d+) tests? failed)? out of (\d+)/,
+  );
+  if (!m) return null;
+  const failed = Number(m[1] || 0);
+  const total = Number(m[2]);
+  const failedTests = [
+    ...text.matchAll(/^\s*\d+ - (\S+) \(([^)]+)\)\s*$/gm),
+  ].map((x) => ({ name: x[1], reason: x[2] }));
+  return { total, passed: total - failed, failed, failed_tests: failedTests };
+}
+
+async function test({ project, workspace } = {}) {
+  const env = new Envelope(COMMAND);
+  const host = detectHost();
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const projectDir = path.resolve(project || process.cwd());
+  const built = buildApp(env, projectDir, paths, host);
+  if (built.failure) return built.failure;
+  const bld = path.join(projectDir, "build");
+  // CMake writes CTestTestfile.cmake only for a project that calls
+  // enable_testing().
+  if (!fs.existsSync(path.join(bld, "CTestTestfile.cmake"))) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      `${projectDir} defines no tests: add enable_testing() and add_test() to CMakeLists.txt (create --template counter writes an example).`,
+      null,
+      env.startTime,
+    );
+  }
+  // One run per log, so the summary read below is this run's.
+  fs.rmSync(path.join(bld, "test.log"), { force: true });
+  const res = runStep(
+    "test",
+    "ctest",
+    [
+      "--output-on-failure",
+      "--no-tests=error",
+      ...(host.platform === "win32" ? ["-C", BUILD_TYPE] : []),
+    ],
+    {
+      cwd: bld,
+      env: daliEnvVars(paths, host),
+      logs: bld,
+      prefix: nativePrefix(host),
+    },
+  );
+  let text = "";
+  try {
+    text = fs.readFileSync(res.log, "utf8");
+  } catch {
+    // no log: the summary stays null
+  }
+  const summary = parseCtestOutput(text);
+  if (summary && summary.failed) {
+    const names = summary.failed_tests.map((t) => t.name).join(", ");
+    return formatError(
+      COMMAND,
+      "test_failed",
+      `${summary.failed} of ${summary.total} test(s) failed${names ? `: ${names}` : ""}. Full log: ${res.log}`,
+      null,
+      env.startTime,
+      tailFile(res.log, 40),
+    );
+  }
+  if (!res.ok || !summary) {
+    return formatError(
+      COMMAND,
+      "execution_error",
+      `ctest failed (exit ${res.status}) without a test summary. Full log: ${res.log}`,
+      null,
+      env.startTime,
+      tailFile(res.log),
+    );
+  }
+  return env.success({
+    project_path: projectDir,
+    total: summary.total,
+    passed: summary.passed,
+    failed: 0,
+    log: res.log,
+    status: "passed",
   });
 }
 
@@ -1987,9 +2401,14 @@ module.exports = {
   create,
   build,
   run,
+  test,
   vscode,
   debug,
   // exported for tests
+  parseCtestOutput,
+  appTargetName,
+  templateFiles,
+  TEMPLATES,
   lldbArgs,
   parseLldbOutput,
   parseBreaks,

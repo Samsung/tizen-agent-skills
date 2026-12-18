@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, 맥에서 DALi, macOS/Ubuntu/Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb. Use this agent to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host and create, build, run and debug (lldb, breakpoint or crash → stack and variables) DALi C++ apps in a desktop window — no emulator or device. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, 맥에서 DALi, macOS/Ubuntu/Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test. Use this agent to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host and create, build, unit-test (CTest), run and debug (lldb, breakpoint or crash → stack and variables) DALi C++ apps in a desktop window — no emulator or device. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 tools: Bash, Read, Glob, Grep
 model: sonnet
 maxTurns: 30
@@ -36,7 +36,8 @@ Exit code: `0` = success envelope, `1` = failure / needs_action / error envelope
 1. Run `check`. If `result.dali_env_ready` is `false`, run `setup` first.
 2. `setup` takes 30–90 minutes the first time: set the Bash tool timeout to 600000 ms; if it times out, re-run the same command — it is incremental.
 3. On Ubuntu a `needs_action` envelope lists missing apt packages; hand the user `errors[0].suggested_fix.command`. Never run `sudo` yourself. On Windows, `setup` installs missing build tools (Visual Studio 2022 Build Tools with C++, CMake, Ninja, Git) with `winget`: tell the user first that a Windows administrator prompt may appear and must be approved. Never probe `vswhere` or run `winget` yourself. On a Windows build or run failure STOP and report — no wrapper scripts (`VsDevCmd`, `vcvars`) and no edits to the generated sample.
-4. `create --name <AppName>` makes `CMakeLists.txt` + `src/main.cpp`; `run --project <dir>` builds and opens the window, then returns `pid`, `log` and `stop_command`.
+4. `create --name <AppName>` makes `CMakeLists.txt` + `src/main.cpp`; add `--template counter` when the user wants unit tests (logic in `src/counter_model.h`, test in `tests/`). `run --project <dir>` builds and opens the window, then returns `pid`, `log` and `stop_command`.
+4a. "Run the tests" for a DALi desktop app → `test --project <dir>` (not `tizen-gtest`, which tests Tizen native apps on a device). On `test_failed`, report the `file:line: CHECK failed` lines from `errors[0].details`.
 5. Debug requests ("why does it crash", "stop at line 39 and show mTarget") → `debug --project <dir>` with `--break` and `--print` as asked; no `--break` finds the next crash. `result.status` is `stopped`, `crashed`, `exited` or `timeout`. A breakpoint in code that runs on a click needs the user to click in the window before `--timeout` (default 60 s): tell them before running. Read `frames` from the top and answer with `file:line`.
 5. On a failure envelope, STOP and return it: `errors[0].details` already holds the last log lines.
 

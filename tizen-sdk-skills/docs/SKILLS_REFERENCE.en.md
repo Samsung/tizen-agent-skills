@@ -1613,8 +1613,9 @@ node <plugin>/lib/cli/sanitizer-cli.js analyze --report <projectDir>/reportASAN.
 ```
 node <plugin>/lib/cli/dali-desktop-cli.js check  [--workspace <dir>]
 node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]
-node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>]
+node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>] [--template basic|counter]
 node <plugin>/lib/cli/dali-desktop-cli.js build  --project <dir> [--workspace <dir>]
+node <plugin>/lib/cli/dali-desktop-cli.js test   --project <dir> [--workspace <dir>]
 node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--width <px>] [--height <px>] [--timeout <s>]
 node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir>
 node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
@@ -1624,10 +1625,11 @@ node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:
 
 1. `setup` — macOS: Homebrew packages (incl. `efl`) + vcpkg `arm64-osx`/`x64-osx`; Ubuntu: apt check (missing packages → `needs_action` with the `sudo apt-get` line, never run by the runner); Windows: `windows-dependencies/install.ps1`
 2. Clone the three repositories into `~/dali-workspace` and build them with CMake/Ninja (Debug) into `dali-env` (adaptor with `ENABLE_PROFILE=MACOS` on macOS); every step logs to `<workspace>/logs/<step>.log`
-3. `create` — `CMakeLists.txt` (pkg-config `dali3-ui-foundation`, `dali3-adaptor`) + `src/main.cpp` from the dali-ui sample + `.vscode/launch.json`/`tasks.json` for CodeLLDB
+3. `create` — `CMakeLists.txt` (pkg-config `dali3-ui-foundation`, `dali3-adaptor`) + `src/main.cpp` from the dali-ui sample + `.vscode/launch.json`/`tasks.json` for CodeLLDB; `--template counter` instead writes a counter app with its logic in `src/counter_model.h` (no DALi) and a CTest unit test in `tests/counter_model_test.cpp`
 4. `run` — build, start the app detached with the dali-env runtime environment, wait for DALi start-up plus a 2 s grace period, return `pid`, `log` and `stop_command`
 5. `vscode` — write the missing `.vscode` debugging files of an app ("DALi: Debug" launch, "DALi: Build" task); on Apple Silicon only CodeLLDB's arm64 build can debug the app (`result.codelldb.vsix_url`)
 6. `debug` — Debug build, run under lldb `--batch` until a breakpoint (`--break`), a crash or `--timeout` (default 60 s); return `status` (`stopped`/`crashed`/`exited`/`timeout`), `stop_reason`, `frames`, `variables` and the `--print` values, then stop the app (the whole lldb process tree on timeout)
+7. `test` — build, then run the app's CTest tests (`ctest --output-on-failure --no-tests=error`); return `total` and `passed`, or `test_failed` with the failed test names and the log tail (`file:line: CHECK failed: …`); a project without `enable_testing()` is refused
 
 **Notes:** On Apple Silicon every build tool runs with `arch -arm64`, also when Node runs under Rosetta. A first `setup` takes 30–90 minutes and is incremental afterwards. A desktop binary does not run on Tizen; packaging stays with `tizen-build-project`.
 

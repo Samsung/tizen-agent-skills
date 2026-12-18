@@ -74,6 +74,16 @@ below use those release tags.
   (when lldb is missing the error gives `winget install --id LLVM.LLVM --exact`); the app
   inherits the DALi and vcpkg DLL folders on `Path` from lldb, and on timeout `taskkill /T`
   stops the lldb process tree.
+- **DALi app template with unit tests (`create --template counter`) and `dali-desktop test`.**
+  `create --template counter` writes a counter app whose logic sits in `src/counter_model.h`,
+  which does not include DALi, with a unit test in `tests/counter_model_test.cpp`; its
+  `CMakeLists.txt` registers the test with CTest. Each control in `main.cpp` has an automation
+  ID and an accessible name and role. The default template (`basic`) is unchanged. The new
+  `test` action builds the app and runs its CTest tests: it returns `total` and `passed`, or
+  `test_failed` with the names of the failed tests and the end of the log, which shows each
+  failed check as `file:line`. A project without `enable_testing()` is refused with a pointer
+  to the template. It reads the summary of CMake 3 and of CMake 4, which leaves out
+  "0 tests failed".
 - **DALi desktop development guide** (`docs/dali-desktop/dali-desktop-guide.en.md`, Korean
   mirror): what is installed, disk use and measured times, the benefits,
   creating and running an app, and debugging scenes in VS Code and from a prompt or the CLI. The

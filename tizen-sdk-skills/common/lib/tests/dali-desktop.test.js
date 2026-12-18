@@ -155,6 +155,106 @@ test("create writes CMakeLists.txt and src/main.cpp", async () => {
   const main = fs.readFileSync(path.join(dir, "src", "main.cpp"), "utf8");
   // dali-ui asserts at window creation without an applied UiConfig.
   assert.ok(main.includes("config.Apply();"));
+  // The default template stays the one-file sample the debugging guide uses.
+  assert.strictEqual(env.result.template, "basic");
+  assert.ok(!fs.existsSync(path.join(dir, "tests")));
+  assert.ok(!cmake.includes("enable_testing()"));
+});
+
+test("create --template counter adds a DALi-free model and its unit test", async () => {
+  const parent = tmpDir();
+  const env = await dali.create({
+    name: "Counter",
+    parentPath: parent,
+    template: "counter",
+  });
+  assert.strictEqual(env.status, "success");
+  assert.strictEqual(env.result.template, "counter");
+  for (const f of [
+    "CMakeLists.txt",
+    "src/main.cpp",
+    "src/counter_model.h",
+    "tests/counter_model_test.cpp",
+  ]) {
+    assert.ok(env.result.files.includes(f), f);
+    assert.ok(fs.existsSync(path.join(parent, "Counter", f)), f);
+  }
+  const dir = path.join(parent, "Counter");
+  const cmake = fs.readFileSync(path.join(dir, "CMakeLists.txt"), "utf8");
+  // The app stays the first add_executable(): build, run and debug read it.
+  assert.strictEqual(dali.appTargetName(dir), "Counter");
+  assert.match(
+    cmake,
+    /enable_testing\(\)\nadd_executable\(Counter-model-test tests\/counter_model_test\.cpp\)/,
+  );
+  assert.match(
+    cmake,
+    /add_test\(NAME counter_model COMMAND Counter-model-test\)/,
+  );
+  const model = fs.readFileSync(
+    path.join(dir, "src", "counter_model.h"),
+    "utf8",
+  );
+  assert.ok(!/#include\s*<dali/.test(model), "the model must not need DALi");
+  const unit = fs.readFileSync(
+    path.join(dir, "tests", "counter_model_test.cpp"),
+    "utf8",
+  );
+  assert.ok(!/#include\s*<dali/.test(unit), "the test must not need DALi");
+  assert.ok(unit.includes('#include "counter_model.h"'));
+  const main = fs.readFileSync(path.join(dir, "src", "main.cpp"), "utf8");
+  assert.ok(main.includes('#include "counter_model.h"'));
+  assert.ok(main.includes("config.Apply();"));
+  for (const id of [
+    "counter-value",
+    "counter-decrement",
+    "counter-increment",
+    "counter-reset",
+  ])
+    assert.ok(main.includes(`"${id}"`), id);
+});
+
+test("create refuses an unknown --template", async () => {
+  const parent = tmpDir();
+  const env = await dali.create({
+    name: "Nope",
+    parentPath: parent,
+    template: "fancy",
+  });
+  assert.strictEqual(env.status, "failure");
+  assert.match(
+    env.errors[0].message,
+    /--template must be one of: basic, counter/,
+  );
+  assert.ok(!fs.existsSync(path.join(parent, "Nope")));
+});
+
+test("ctest summaries: all passed (CMake 3 and 4), failures and no summary", () => {
+  assert.deepStrictEqual(
+    dali.parseCtestOutput("100% tests passed, 0 tests failed out of 2\n"),
+    { total: 2, passed: 2, failed: 0, failed_tests: [] },
+  );
+  // CMake 4 leaves out the failed count when every test passed.
+  assert.deepStrictEqual(
+    dali.parseCtestOutput("100% tests passed out of 1\n"),
+    { total: 1, passed: 1, failed: 0, failed_tests: [] },
+  );
+  const failed = dali.parseCtestOutput(
+    [
+      "1/1 Test #1: counter_model ....................***Failed    3.80 sec",
+      "0% tests passed, 1 tests failed out of 1",
+      "The following tests FAILED:",
+      "\t  1 - counter_model (Failed)",
+      "Errors while running CTest",
+    ].join("\r\n"),
+  );
+  assert.deepStrictEqual(failed, {
+    total: 1,
+    passed: 0,
+    failed: 1,
+    failed_tests: [{ name: "counter_model", reason: "Failed" }],
+  });
+  assert.strictEqual(dali.parseCtestOutput("No tests were found!!!\n"), null);
 });
 
 test("VS Code files: CodeLLDB launch with the DALi env and a Debug build task", () => {

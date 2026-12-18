@@ -7,8 +7,9 @@
  *
  *   node <plugin>/lib/cli/dali-desktop-cli.js check  [--workspace <dir>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js setup  [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>]
- *   node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>] [--template basic|counter]
  *   node <plugin>/lib/cli/dali-desktop-cli.js build  --project <dir> [--workspace <dir>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js test   --project <dir> [--workspace <dir>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir> [--workspace <dir>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
@@ -25,6 +26,7 @@ const {
   setup,
   create,
   build,
+  test,
   run,
   vscode,
   debug,
@@ -34,7 +36,8 @@ const { runCli, parseArgsOrExit, exitWithUsageError } = require("./cli-runner");
 const COMMAND = "tizen-sdk dali-desktop";
 const USAGE =
   "check [--workspace <dir>] | setup [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>] | " +
-  "create --name <AppName> [--parent-path <dir>] | build --project <dir> [--workspace <dir>] | " +
+  "create --name <AppName> [--parent-path <dir>] [--template basic|counter] | build --project <dir> [--workspace <dir>] | " +
+  "test --project <dir> [--workspace <dir>] | " +
   "run --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>] | " +
   "vscode --project <dir> [--workspace <dir>] | " +
   "debug --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>] [--workspace <dir>]";
@@ -48,6 +51,7 @@ const { options, positional } = parseArgsOrExit(
     "--jobs": "jobs",
     "--name": "name",
     "--parent-path": "parentPath",
+    "--template": "template",
     "--project": "project",
     "--width": "width",
     "--height": "height",
@@ -59,7 +63,7 @@ const { options, positional } = parseArgsOrExit(
 );
 
 const [action = "check", ...extra] = positional;
-const actions = { check, setup, create, build, run, vscode, debug };
+const actions = { check, setup, create, build, test, run, vscode, debug };
 if (!actions[action] || extra.length) {
   exitWithUsageError(
     COMMAND,
