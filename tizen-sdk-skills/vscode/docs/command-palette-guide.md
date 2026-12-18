@@ -339,9 +339,9 @@ Asks for the app folder, then runs `dali-desktop --action run`: it builds the ap
 ### DALi Desktop: Run Tests
 
 Asks for the app folder, then runs `dali-desktop --action test`: it builds the app and its tests
-and runs them with CTest. No window opens. The result gives `total` and `passed`. When a check
-fails, the error gives the names of the failed tests, and **Show Output** shows each failed check
-as `file:line: CHECK failed: …`. An app without `enable_testing()` and `add_test()` is refused:
+and runs them with CTest. No window opens. On success the output channel opens with `total` and
+`passed`. When a check fails, the error gives the names of the failed tests, and **Show Output**
+shows each failed check as `file:line: CHECK failed: …`. An app without `enable_testing()` and `add_test()` is refused:
 create one with the `counter` template for an example.
 
 ### DALi Desktop: Debug App

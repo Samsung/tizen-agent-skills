@@ -339,8 +339,8 @@ DALi 빌드 여부(`dali_env_ready`)를 보여 주고, `next_step`이 다음에 
 ### DALi Desktop: Run Tests
 
 앱 폴더를 물은 뒤 `dali-desktop --action test`를 실행합니다. 앱과 테스트를 빌드해 CTest로 실행하며,
-창은 뜨지 않습니다. 결과에 `total`과 `passed`가 나옵니다. 검사가 실패하면 오류에 실패한 테스트
-이름이 나오고, **Show Output**에서 실패한 검사마다 `file:line: CHECK failed: …` 줄을 볼 수 있습니다.
+창은 뜨지 않습니다. 성공하면 출력 채널이 열리고 `total`과 `passed`가 나옵니다. 검사가 실패하면
+오류에 실패한 테스트 이름이 나오고, **Show Output**에서 실패한 검사마다 `file:line: CHECK failed: …` 줄을 볼 수 있습니다.
 `enable_testing()`과 `add_test()`가 없는 앱은 거부합니다. 예시가 필요하면 `counter` 템플릿으로 만드세요.
 
 ### DALi Desktop: Debug App

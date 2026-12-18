@@ -106,6 +106,7 @@ const SHORTCUTS: readonly Shortcut[] = [
       return project ? { "--action": "test", "--project": project } : undefined;
     },
     askOptional: false,
+    showResult: true,
   },
 ];
 
