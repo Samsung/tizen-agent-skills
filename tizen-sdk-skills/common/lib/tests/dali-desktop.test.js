@@ -311,8 +311,8 @@ test("VS Code files: CodeLLDB launch with the DALi env and a Debug build task", 
   assert.strictEqual(launch.preLaunchTask, "DALi: Build");
   assert.ok(launch.env.DYLD_LIBRARY_PATH.startsWith("/ws/dali-env/lib"));
   assert.ok(!("PATH" in launch.env), "only DALi variables, not process.env");
-  assert.strictEqual(launch.env.DALI_WINDOW_WIDTH, "1920");
-  assert.strictEqual(launch.env.DALI_WINDOW_HEIGHT, "1080");
+  assert.strictEqual(launch.env.DALI_WINDOW_WIDTH, "1280");
+  assert.strictEqual(launch.env.DALI_WINDOW_HEIGHT, "720");
   const task = files["tasks.json"].tasks[0];
   assert.strictEqual(task.label, "DALi: Build");
   assert.ok(task.command.startsWith("arch -arm64 cmake -S . -B build"));

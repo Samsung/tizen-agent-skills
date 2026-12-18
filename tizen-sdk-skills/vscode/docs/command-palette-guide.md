@@ -334,7 +334,7 @@ create it in, then runs `dali-desktop --action create`. The app holds `CMakeList
 ### DALi Desktop: Run App
 
 Asks for the app folder, then runs `dali-desktop --action run`: it builds the app and opens a
-1920×1080 window. The result gives the `pid` and the command that stops the app.
+1280×720 window. For the TV emulator resolution, run `tizen-sdk dali-desktop --action run --project <app> --width 1920 --height 1080` from the CLI; the palette does not ask for the size. The result gives the `pid` and the command that stops the app.
 
 ### DALi Desktop: Run Tests
 

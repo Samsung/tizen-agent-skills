@@ -111,6 +111,10 @@
 
 ### 수정
 
+- **DALi 데스크톱 창이 노트북 화면에 들어갑니다.** `run`, `debug`와 생성되는 VS Code 실행
+  설정의 기본 창 크기를 노트북 화면보다 컸던 1920×1080에서 1280×720으로 바꿨습니다. TV 에뮬레이터
+  해상도로 보려면 `--width 1920 --height 1080`을 주세요.
+
 - **DALi 데스크톱 문서가 기기용 빌드를 GBS로 안내합니다.** `DEVELOPMENT_ENVIRONMENTS`와 DALi
   데스크톱 가이드(한/영)는 기기·에뮬레이터용 DALi 앱을 Native 앱 흐름으로 만든다고 적었는데, Tizen
   11에서는 `dali_application.h`를 찾지 못하거나 `Dali::Application::New` 심볼이 없어 실패합니다. 이제
