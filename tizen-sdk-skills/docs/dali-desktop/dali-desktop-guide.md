@@ -254,6 +254,9 @@ tizen-sdk dali-desktop --action test --project ~/dali-apps/CounterApp
 
 ### 4.6 UI 테스트
 
+> 따라하기, 스크립트 작성 요령, 실패 메시지별 대처는
+> [UI 테스트 가이드](dali-desktop-uitest-guide.md)에 자세히 있습니다.
+
 ```bash
 tizen-sdk dali-desktop --action uitest --project ~/dali-apps/CounterApp
 ```
@@ -500,6 +503,7 @@ macOS의 `/usr/bin/lldb`는 보안(SIP) 때문에 `DYLD_*` 변수가 지워진 �
 
 ## 7. 관련 문서
 
+- [DALi 데스크톱 앱 UI 테스트 가이드](dali-desktop-uitest-guide.md)
 - 스킬 정의: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - 스킬 레퍼런스: [SKILLS_REFERENCE.md](../SKILLS_REFERENCE.md) — 34. tizen-dali-desktop
 - Tizen 기기용 네이티브 앱 디버깅: [debug/scenario-native-debug-walkthrough.md](../debug/scenario-native-debug-walkthrough.md)

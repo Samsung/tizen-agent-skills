@@ -256,6 +256,9 @@ On Windows the first `test` of an app takes about two minutes, like its first bu
 
 ### 4.6 UI tests
 
+> For a walkthrough, script-writing tips and what to do about each failure message, see the
+> [UI test guide](dali-desktop-uitest-guide.en.md).
+
 ```bash
 tizen-sdk dali-desktop --action uitest --project ~/dali-apps/CounterApp
 ```
@@ -503,6 +506,7 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 
 ## 7. Related documents
 
+- [DALi desktop app UI test guide](dali-desktop-uitest-guide.en.md)
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - Skill reference: [SKILLS_REFERENCE.en.md](../SKILLS_REFERENCE.en.md) — 34. tizen-dali-desktop
 - Debugging native apps on a Tizen device: [debug/scenario-native-debug-walkthrough.en.md](../debug/scenario-native-debug-walkthrough.en.md)
