@@ -119,8 +119,8 @@ below use those release tags.
   `screencapture -R`. That step needs the Screen Recording permission and says so when it is
   missing. On every OS, when several emulators run, the window whose title mentions the VM
   `sdb devices` lists for the serial is preferred, and otherwise the largest emulator
-  window, so the controller or a dialog is not captured; Windows also recognizes the emulator
-  window by its process.
+  window, so the controller or a dialog is not captured. Windows also recognizes the emulator
+  window by its process and trusts that over a title match.
 
 - **The `dali-demo` Platform template no longer stays black on Tizen 11.** Tizen 11 creates the
   first DALi window hidden at 1×1 when no home screen shows it. The template now calls

@@ -372,9 +372,11 @@ public class Win32Capture {
     }
 
     // A window qualifies by a known emulator title or by belonging to the
-    // emulator process; the title format itself is not relied on. Ranks: a
-    // title that mentions this serial's VM (so another running VM is not
-    // picked), then a known title, then the process alone. Within a rank the
+    // emulator process; the title format itself is not relied on. The process
+    // is the authoritative signal and outranks a title match, since the title
+    // list uses Contains and any window titled "Tizen TV ..." (a browser tab, a
+    // document) matches it. Within each, a title that mentions this serial's VM
+    // ranks first, so another running VM is not picked. Within a rank the
     // largest window wins: the process also owns the controller, the Screen
     // Shot dialog and popups, which the display outsizes.
     private static bool EnumCallback(IntPtr hWnd, IntPtr lParam) {
@@ -387,10 +389,11 @@ public class Win32Capture {
         bool knownTitle = title.Contains("Tizen Emulator") || title.Contains("emulator-x86") ||
             title.Contains("Tizen VM") || title.Contains("Tizen Mobile") ||
             title.Contains("Tizen Wearable") || title.Contains("Tizen TV");
-        if (!knownTitle && !IsEmulatorProcess(hWnd)) return true;
+        bool emulatorProcess = IsEmulatorProcess(hWnd);
+        if (!knownTitle && !emulatorProcess) return true;
 
-        int rank = knownTitle ? 2 : 1;
-        if (VmName.Length > 0 && title.IndexOf(VmName, StringComparison.OrdinalIgnoreCase) >= 0) rank = 3;
+        bool vmTitle = VmName.Length > 0 && title.IndexOf(VmName, StringComparison.OrdinalIgnoreCase) >= 0;
+        int rank = (emulatorProcess ? 2 : 0) + (vmTitle ? 2 : 1);
 
         RECT r;
         if (!GetWindowRect(hWnd, out r)) return true;

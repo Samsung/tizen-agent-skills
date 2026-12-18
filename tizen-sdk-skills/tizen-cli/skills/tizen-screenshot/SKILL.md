@@ -146,7 +146,7 @@ The full fallback chain is also available via standalone scripts (emulator auto-
 - **Linux/macOS:** `scripts/tizen-screenshot/tizen-screenshot.sh [serial] [output_path]`
 - **Windows:** `scripts/tizen-screenshot/tizen-screenshot.ps1 [-Serial <serial>] [-OutputPath <path>]`
 
-> **Windows note:** On Windows, the `.ps1` script uses Win32 API window capture (`CopyFromScreen`, which copies the on-screen pixels, so GL content is kept) instead of `xwd`, also picks the window of the emulator process whose title mentions the serial's VM (else a known title, else the largest emulator window), and removes the emulator control panel automatically. The `screenshot` CLI command (`tizen-cli tizen-sdk screenshot`) auto-detects the platform and calls the correct script.
+> **Windows note:** On Windows, the `.ps1` script uses Win32 API window capture (`CopyFromScreen`, which copies the on-screen pixels, so GL content is kept) instead of `xwd`, also recognizes the emulator window by its process and trusts that over a title match (which a browser tab titled "Tizen TV …" could satisfy), preferring a title that mentions the serial's VM and then the largest window, and removes the emulator control panel automatically. The `screenshot` CLI command (`tizen-cli tizen-sdk screenshot`) auto-detects the platform and calls the correct script.
 
 ## Boundary
 
