@@ -3,7 +3,7 @@
 English | [한국어](GOVERNANCE.ko.md)
 
 How the `tizen-sdk-skills` project is organised, who decides what, and how
-changes are reviewed. Last amended: 2026-09-09.
+changes are reviewed. Last amended: 2026-12-14.
 
 ## 1. Project
 
@@ -122,7 +122,7 @@ release tags, or change roles.
 **Maintainer** — a Reviewer who is a code owner of every module and a member
 of the steering body (1.1.1). Maintainers additionally:
 
-- merge `dev` into `main` and create `tizen-sdk-skills-v*` release tags;
+- merge the version-bump PR into `main` and create `tizen-agent-skills-v*` release tags;
 - edit `.github/CODEOWNERS`, `GOVERNANCE*.md` and repository settings;
 - grant and revoke Reviewer and Maintainer roles;
 - make the final call on cross-module and steering-level decisions (2.1.3).
@@ -221,10 +221,11 @@ Maintainer with the most commits in the primarily affected module
 publication decisions unanimity is required; if it is not reached, the status
 quo stands.
 
-**Releases.** After `dev` is merged into `main`, any one Maintainer may create
-the `tizen-sdk-skills-vX.Y.Z` tag (the project-prefixed form is the only one the
-release workflow reacts to). The release is announced in an Issue titled
-`Release tizen-sdk-skills vX.Y.Z` that links the version-bump PR.
+**Releases.** After the version-bump PR is merged into `main`, any one
+Maintainer may create the `tizen-agent-skills-vA.B.C` tag for the repository
+release version (the release workflow reacts only to this form). The release
+is announced in an Issue titled `Release tizen-sdk-skills vX.Y.Z` that links
+the version-bump PR.
 
 **Breaking changes** — renaming the plugin id, cache path, envelope fields or
 command names — are level-3 decisions and must add a row to the README
