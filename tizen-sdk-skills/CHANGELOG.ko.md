@@ -109,6 +109,12 @@
   `Dali::Application::New` 심볼이 없다는 오류는 Platform 프로젝트로 GBS 빌드해야 한다는 뜻임을
   설명하고, `tizen-create-project`는 에뮬레이터·디바이스용 Tizen 11 DALi 앱에 Platform `dali-demo`를
   씁니다.
+- **소리가 거의 안 들리는 재생을 진단합니다.** 새 번들 분석 규칙 `audio_volume_low`
+  (`tools/tizen-dlog-analyzer/rules/`)는 `audio-route` probe가 출력 볼륨을 9 % 이하(3 %는 약 -30 dB)로
+  보여 주면 결론을 냅니다. 로그상으로는 재생이 되지만 거의 들리지 않는 경우입니다. 러너는
+  `--rules-dir`로 다른 디렉터리를 지정하지 않으면 `investigate`와 `rules`에 번들 규칙을 넘기고,
+  증상 맵이 "too quiet"나 한국어 표현을 놓치므로 `tizen-dlog-analyzer`는 소리 증상에
+  `--profile audio`를 붙입니다.
 
 ## [1.13.0] — 2026-12-14
 

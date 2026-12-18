@@ -58,5 +58,8 @@ Their license texts are available from the linked upstream projects.
 | [annotated-types](https://github.com/annotated-types/annotated-types) | — | MIT |
 | GCC runtime (`libgcc_s`) | 7.5 | GPL-3.0 with GCC Runtime Library Exception |
 
+`rules/` holds the plugin's own analyzer rules (YAML, Apache-2.0), which the runner passes to the
+binary with `--rules-dir`; they are not part of the binary.
+
 The list was compiled from the import metadata visible in the bundles; when the analyzer is
 rebuilt, regenerate it from the build environment (`pip freeze`) and update the hashes above.

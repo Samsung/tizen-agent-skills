@@ -3363,6 +3363,22 @@ async function deviceProfile(serial, opts = {}, commandLabel) {
   });
 }
 
+/**
+ * The rules/ directory shipped next to the binary (tizen-dlog-analyzer/rules),
+ * passed as --rules-dir when the caller gives none. Older plugin caches have
+ * no rules/ directory; then null.
+ */
+function bundledRulesDir(binaryPath) {
+  let dir = path.dirname(binaryPath);
+  for (let i = 0; i < 3; i++, dir = path.dirname(dir)) {
+    if (path.basename(dir) === "tizen-dlog-analyzer") {
+      const rules = path.join(dir, "rules");
+      return fs.existsSync(rules) ? rules : null;
+    }
+  }
+  return null;
+}
+
 /** Native `investigate` argv. */
 function buildInvestigateArgs(appId, serial, opts = {}) {
   const args = ["investigate", "--serial", serial];
@@ -3407,7 +3423,10 @@ async function investigate(appId, serial, opts = {}, commandLabel) {
   const { binaryPath } = resolved;
   const device = resolveDevice(serial);
   if (device.error) return deviceErrorEnvelope(command, device);
-  const args = buildInvestigateArgs(appId, device.serial, opts);
+  const args = buildInvestigateArgs(appId, device.serial, {
+    ...opts,
+    rulesDir: opts.rulesDir || bundledRulesDir(binaryPath),
+  });
   return runBinary(command, binaryPath, args, {
     timeout: 60000,
     result: {
@@ -3486,7 +3505,8 @@ async function manageRules(subcommand, target, opts = {}, commandLabel) {
   const { binaryPath } = resolved;
   const args = ["rules", sub];
   if (sub !== "list" && target) args.push(target);
-  if (opts.rulesDir) args.push("--rules-dir", opts.rulesDir);
+  const rulesDir = opts.rulesDir || bundledRulesDir(binaryPath);
+  if (rulesDir) args.push("--rules-dir", rulesDir);
   if ((sub === "list" || sub === "test") && opts.format)
     args.push("--format", opts.format);
   if (sub === "list" && opts.family) args.push("--family", opts.family);
@@ -4077,6 +4097,7 @@ module.exports = {
   recoverEncodingCrash,
   BINARY_SUBPATH,
   BINARY_SUBPATHS,
+  bundledRulesDir,
   binarySubpathCandidates,
   archFallbackWarning,
   awaitCollectorStartup,

@@ -117,6 +117,12 @@ below use those release tags.
   `dali_application.h` or an undefined `Dali::Application::New` symbol means the app must be
   built as a Platform project with GBS, and `tizen-create-project` uses the Platform
   `dali-demo` for Tizen 11 DALi apps on an emulator or device.
+- **A nearly silent playback is diagnosed.** A new bundled analyzer rule, `audio_volume_low`
+  (`tools/tizen-dlog-analyzer/rules/`), concludes when the `audio-route` probe shows the output
+  volume at 9 % or less (3 % is about -30 dB): the log says playback works, but it is barely
+  audible. The runner passes the bundled rules to `investigate` and `rules` unless `--rules-dir`
+  names another directory, and `tizen-dlog-analyzer` adds `--profile audio` for sound symptoms,
+  since the symptom map misses wordings such as "too quiet" and Korean phrases.
 
 ## [1.13.0] — 2026-12-14
 

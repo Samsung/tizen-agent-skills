@@ -81,6 +81,7 @@ const {
   archFallbackWarning,
   BINARY_SUBPATH,
   binarySubpathCandidates,
+  bundledRulesDir,
   awaitCollectorStartup,
   describeLockHolder,
   lockedCollectorError,
@@ -2194,6 +2195,18 @@ console.log("\nTest 20: binary resolution order");
     cached["1.10.0"],
   );
   check("nothing found → null", resolveBinary([path.join(root, "nope")]), null);
+  check(
+    "an older cache without rules/ → no bundled rules dir",
+    bundledRulesDir(cached["1.10.0"]),
+    null,
+  );
+  const rules = path.join(own, "tizen-dlog-analyzer", "rules");
+  fs.mkdirSync(rules);
+  check(
+    "the rules/ dir next to the binary is found",
+    bundledRulesDir(ownBinary),
+    rules,
+  );
   fs.rmSync(root, { recursive: true, force: true });
   check(
     "own tools/ precede the caches in the default search",

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Bundled user rules, loaded with --rules-dir by common/lib/core/dlog-analyzer.js.
+rules:
+  - id: audio_volume_low
+    title: Playback runs but the audio output volume is nearly silent
+    family: audio
+    explains:
+      - no_sound
+      - audio_failure
+    signals:
+      all:
+        - probe_text:
+            probe: audio-route
+            # pactl prints "Volume: front-left: 2072 /   3% / -30.00 dB"; match 0-9 %.
+            regex: 'Volume:.*/\s+[0-9]%\s+/'
+    severity: medium
+    fix:
+      - The audio-route probe shows the output volume at 9 % or less (3 % is about -30 dB),
+        so playback succeeds but is barely audible.
+      - Set the volume when the app starts - sound_manager_set_volume() for the media sound
+        type and player_set_volume() for the player - instead of relying on the device default.
+      - 'To check by hand: sdb shell pactl list sinks | grep Volume'
