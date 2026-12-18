@@ -1422,7 +1422,9 @@ async function create({
       env.startTime,
     );
   }
-  const parent = path.resolve(parentPath || process.cwd());
+  const parent = path.resolve(
+    parentPath || path.join(os.homedir(), "dali-apps"),
+  );
   const dir = path.join(parent, name);
   if (fs.existsSync(dir)) {
     return formatError(

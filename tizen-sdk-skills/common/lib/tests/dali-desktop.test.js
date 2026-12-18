@@ -161,6 +161,28 @@ test("create writes CMakeLists.txt and src/main.cpp", async () => {
   assert.ok(!cmake.includes("enable_testing()"));
 });
 
+test("create without --parent-path makes the app in ~/dali-apps", async () => {
+  const home = tmpDir();
+  const saved = {
+    HOME: process.env.HOME,
+    USERPROFILE: process.env.USERPROFILE,
+  };
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  try {
+    const env = await dali.create({ name: "HomeApp" });
+    assert.strictEqual(env.status, "success");
+    const dir = path.join(home, "dali-apps", "HomeApp");
+    assert.strictEqual(env.result.project_path, dir);
+    assert.ok(fs.existsSync(path.join(dir, "CMakeLists.txt")));
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
 test("create --template counter adds a DALi-free model and its unit test", async () => {
   const parent = tmpDir();
   const env = await dali.create({

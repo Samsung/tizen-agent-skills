@@ -96,6 +96,9 @@ below use those release tags.
 
 ### Changed
 
+- **DALi desktop apps go to `~/dali-apps` by default.** `create` without `--parent-path` makes the
+  app in `~/dali-apps/<AppName>` (created when missing) instead of the current folder, so an app no
+  longer lands inside the repository the agent happens to run in.
 - **The DALi desktop window opens at the TV emulator resolution.** `dali-desktop` `run`, `debug`
   and the VS Code "DALi: Debug" launch now default to a 1920×1080 window instead of 480×800,
   which looked like a phone. `--width` and `--height` still set another size.

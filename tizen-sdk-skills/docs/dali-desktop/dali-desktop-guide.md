@@ -174,9 +174,10 @@ Apple Silicon에서는 Node나 터미널이 Rosetta(x86_64)로 돌고 있어도 
 ### 4.2 앱 만들기
 
 ```bash
-tizen-sdk dali-desktop --action create --name HelloDali --parent-path ~/dali-apps
+tizen-sdk dali-desktop --action create --name HelloDali
 ```
 
+앱은 `~/dali-apps/HelloDali`에 만들어집니다. 다른 곳에 만들려면 `--parent-path <폴더>`를 주세요.
 앱 이름은 영문자로 시작하고 영문자, 숫자, `-`, `_`만 쓸 수 있습니다(최대 64자).
 
 ```text
