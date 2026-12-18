@@ -115,8 +115,11 @@ All three hosts are verified, and lldb and VS Code debugging work on all of them
 | Ubuntu | Verified | lldb, VS Code |
 | Windows | Verified | lldb (install LLVM), VS Code |
 
-- A desktop build does not run on Tizen. Packages for a device or emulator come from the Native
-  app flow (`create-project` → `build-project` → `install-app`).
+- A desktop build does not run on Tizen. A DALi app for a device or emulator is a Platform
+  project (the `dali-demo` sample) built with GBS (`create-project --type platform` →
+  `build-project` → `install-app --run`, see [GBS build](platform-gbs-build.en.md)). Built as a
+  Native (SDK) app for Tizen 11, it fails with `dali_application.h` not found or an undefined
+  `Dali::Application::New` symbol.
 - C# NUI apps are not covered.
 - The first `setup` needs about 35–45 minutes and about 6 GB of disk (measured on macOS).
 - On Ubuntu the runner never runs `sudo`. You run the `sudo apt-get install` line it gives you.
@@ -133,8 +136,10 @@ All three hosts are verified, and lldb and VS Code debugging work on all of them
 | Build and try DALi3 UI quickly, or test the latest DALi3 API | DALi desktop |
 | Develop DALi apps on a machine without the emulator (such as an Apple Silicon Mac) | DALi desktop |
 
-For DALi apps, the usual pairing is to build fast on the desktop, then make the device package
-with the Native app flow.
+For DALi apps, the usual pairing is to build fast on the desktop, then build the device `.rpm`
+as a Platform project (`dali-demo`) with GBS. Logic without DALi, such as `src/counter_model.h`
+of the `counter` template, carries over as is. UI code may need changes: `dali-demo` builds
+against `dali2-toolkit`, not the desktop's `dali-ui`.
 
 ## Getting started
 

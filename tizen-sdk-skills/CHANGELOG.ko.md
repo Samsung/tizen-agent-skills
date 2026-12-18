@@ -111,6 +111,12 @@
 
 ### 수정
 
+- **DALi 데스크톱 문서가 기기용 빌드를 GBS로 안내합니다.** `DEVELOPMENT_ENVIRONMENTS`와 DALi
+  데스크톱 가이드(한/영)는 기기·에뮬레이터용 DALi 앱을 Native 앱 흐름으로 만든다고 적었는데, Tizen
+  11에서는 `dali_application.h`를 찾지 못하거나 `Dali::Application::New` 심볼이 없어 실패합니다. 이제
+  `tizen-build-project`, `tizen-create-project`처럼 Platform `dali-demo` 프로젝트를 GBS로 빌드하라고
+  안내합니다.
+
 - **창에 GL 화면이 있을 때 에뮬레이터 스크린샷이 검게 나오지 않습니다.** GPU 가속을 켜면 에뮬레이터가
   화면을 GL로 그리기 때문에, 창 자체의 버퍼와 디바이스 안의 덤프가 검은 단색으로 나올 수 있습니다.
   이제 `tizen-screenshot`은 Linux에서 `xwd -id` 결과가 단색이면 화면 전체(root 창) 캡처에서 창 영역을

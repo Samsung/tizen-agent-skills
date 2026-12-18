@@ -112,8 +112,11 @@ DALi3 C++ 앱을 에뮬레이터 없이 내 PC에서 개발합니다(`tizen-dali
 | Ubuntu | 검증됨 | lldb, VS Code |
 | Windows | 검증됨 | lldb (LLVM 설치 필요), VS Code |
 
-- 데스크톱에서 빌드한 앱은 Tizen에서 실행되지 않습니다. 기기나 에뮬레이터용 패키지는 기존 Native
-  앱 흐름(`create-project` → `build-project` → `install-app`)으로 만듭니다.
+- 데스크톱에서 빌드한 앱은 Tizen에서 실행되지 않습니다. 기기나 에뮬레이터용 DALi 앱은 Platform
+  프로젝트(`dali-demo` 샘플)로 만들어 GBS로 빌드합니다(`create-project --type platform` →
+  `build-project` → `install-app --run`, [GBS 빌드](platform-gbs-build.md)). Native(SDK) 앱으로
+  빌드하면 Tizen 11에서는 `dali_application.h`를 찾지 못하거나 `Dali::Application::New` 심볼이 없다는
+  오류가 납니다.
 - C# NUI 앱은 다루지 않습니다.
 - 처음 `setup`에 약 35–45분, 디스크 약 6 GB가 필요합니다(macOS 측정값).
 - Ubuntu에서는 runner가 `sudo`를 실행하지 않습니다. 안내하는 `sudo apt-get install` 명령은 사용자가
@@ -131,8 +134,10 @@ DALi3 C++ 앱을 에뮬레이터 없이 내 PC에서 개발합니다(`tizen-dali
 | DALi3 UI를 빠르게 만들고 확인, 최신 DALi3 API 시험 | DALi 데스크톱 |
 | 에뮬레이터가 안 도는 PC(Apple Silicon Mac 등)에서 DALi 개발 | DALi 데스크톱 |
 
-DALi 앱은 데스크톱에서 빠르게 만들고, 기기에 올릴 때는 Native 앱 흐름으로 패키지를 만드는 조합이
-기본입니다.
+DALi 앱은 데스크톱에서 빠르게 만들고, 기기에 올릴 때는 Platform 프로젝트(`dali-demo`)로 GBS 빌드해
+`.rpm`을 만드는 조합이 기본입니다. `counter` 템플릿의 `src/counter_model.h`처럼 DALi 없는 로직은 그대로
+가져갈 수 있습니다. UI 코드는 데스크톱의 `dali-ui`가 아니라 `dali-demo`가 쓰는 `dali2-toolkit`에 맞춰야
+할 수 있습니다.
 
 ## 시작하기
 
