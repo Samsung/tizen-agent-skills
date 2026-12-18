@@ -23,12 +23,12 @@ metadata:
     - tz build dotnet
     - tz build webapp
 ---
-
 # Build Tizen Project
 
 > **Handoff notes:** Claude Code and Codex CLI may share this project. Before you start, run
 > `handoff-cli.js show` (see the `tizen-handoff` skill) to catch up on what the other agent did.
 > This runner records its own result there automatically; nothing to set up.
+
 
 ### Claude Code (subagent delegation)
 
@@ -148,7 +148,7 @@ execution path was used (subagent delegation or direct CLI Runner run)**:
 > "Signed with Tizen default developer certificates"; surface it. **The default-signed
 > package installs on the emulator only.** Real Samsung devices (TV, phone, watch) reject it
 > with "Invalid certificate chain", and stores never accept it.
-
+>
 **For a real device or store submission**, create a signing profile with
 `tizen-certificate-manager` (generate-author → create-profile; Samsung devices need the
 Samsung-certificate flow), then pass the profile name:
@@ -163,25 +163,23 @@ and use a local profile instead.
 **Standalone RPK projects have no default-certificate fallback.** They are packaged by the
 legacy tizen package rpk command, so a missing profile is still rejected with a
 signing_profile_invalid error before packaging — create and activate a profile first.
-
 >
-
 If a selected or **active signing profile** exists but its certificate files are missing or
 unreadable, the runner rejects the build with a signing_profile_invalid error
 (the TIZEN_SDK_CERT_E021 code) before the build tool is invoked. Recreate or repair the profile before
 retrying; do not run the build unchanged.
-
+>
 > **NEVER run the build or pack commands directly** — the CLI runner handles both internally.
 
 > **Build method by project type.** The runner picks the method from markers, top-down:
-> tizen_resource_project.yaml means an RPK resource project; tizen_dotnet_project.yaml /
-> csproj project files mean DotNET; tizen_native_project.yaml or project_def.prop means Native;
-> config.xml or index.html means a WebApp project (all three build and pack through the runner);
-> the packaging spec file plus CMakeLists.txt at the root or nested (for example the DALi variant at
-> build/tizen/CMakeLists.txt) means a Platform GBS project (Linux only). GBS is used only
-> for Platform projects. A Native/DotNET/WebApp/RPK build never runs GBS: tizen-manifest.xml is
-> present in every Native app and is not a Platform marker. A native build that takes a
-> minute is just the tz build compiler at work — not GBS. Do not describe it as a GBS build.
+tizen_resource_project.yaml means an RPK resource project; tizen_dotnet_project.yaml /
+csproj project files mean DotNET; tizen_native_project.yaml or project_def.prop means Native;
+config.xml or index.html means a WebApp project (all three build and pack through the runner);
+the packaging spec file plus CMakeLists.txt at the root or nested (for example the DALi variant at
+build/tizen/CMakeLists.txt) means a Platform GBS project (Linux only). GBS is used only
+for Platform projects. A Native/DotNET/WebApp/RPK build never runs GBS: tizen-manifest.xml is
+present in every Native app and is not a Platform marker. A native build that takes a
+minute is just the tz build compiler at work — not GBS. Do not describe it as a GBS build.
 
 ## Native (.tpk) target architecture
 
@@ -190,12 +188,12 @@ retrying; do not run the build unchanged.
 matching value there with `tz set -A`, so the `.tpk` comes out for that CPU
 (`org.example.myapp-1.0.0-arm.tpk`):
 
-| `--arch`  | `arch:` written | Runs on                                 |
-| --------- | --------------- | --------------------------------------- |
-| `x86_64`  | `x86_64`        | emulator                                |
-| `armv7l`  | `arm`           | 32-bit ARM device                       |
-| `aarch64` | `aarch64`       | 64-bit ARM device                       |
-| `i586`    | `x86`           | 32-bit x86 image (platforms ≤ 9.0 only) |
+| `--arch` | `arch:` written | Runs on |
+|---|---|---|
+| `x86_64` | `x86_64` | emulator |
+| `armv7l` | `arm` | 32-bit ARM device |
+| `aarch64` | `aarch64` | 64-bit ARM device |
+| `i586` | `x86` | 32-bit x86 image (platforms ≤ 9.0 only) |
 
 ```bash
 node "$CLI" build --project "<native-project>" --build-type Debug --arch aarch64
@@ -221,12 +219,12 @@ A Platform build produces RPMs for **one** CPU architecture, chosen with `--arch
 the runner builds **`x86_64`**, which installs only on the emulator — an x86_64 RPM on an ARM
 device fails at `rpm -i`.
 
-| User says                                               | Target                           | Pass                      |
-| ------------------------------------------------------- | -------------------------------- | ------------------------- |
-| emulator, x86, 에뮬레이터 (or nothing about the target) | Tizen emulator                   | `--arch x86_64` (default) |
-| arm, armv7, armv7l, 32-bit ARM, 32비트 ARM              | 32-bit ARM device or image       | `--arch armv7l`           |
-| arm64, aarch64, 64-bit ARM, 64비트 ARM                  | 64-bit ARM device or image       | `--arch aarch64`          |
-| i586, 32-bit x86                                        | legacy 32-bit x86 emulator image | `--arch i586`             |
+| User says | Target | Pass |
+|---|---|---|
+| emulator, x86, 에뮬레이터 (or nothing about the target) | Tizen emulator | `--arch x86_64` (default) |
+| arm, armv7, armv7l, 32-bit ARM, 32비트 ARM | 32-bit ARM device or image | `--arch armv7l` |
+| arm64, aarch64, 64-bit ARM, 64비트 ARM | 64-bit ARM device or image | `--arch aarch64` |
+| i586, 32-bit x86 | legacy 32-bit x86 emulator image | `--arch i586` |
 
 ```bash
 node "$CLI" build --project my-platform-app --build-type Debug --arch armv7l
@@ -243,15 +241,14 @@ node "$CLI" build --project my-platform-app --build-type Debug --arch armv7l
   64-bit kernel under a 32-bit userspace still prints `aarch64`, and an `aarch64` RPM does
   not install there.
 
-  | `uname -m`                                 | `/usr/lib64` listed? | Pass             |
-  | ------------------------------------------ | -------------------- | ---------------- |
-  | `aarch64`                                  | yes                  | `--arch aarch64` |
-  | `aarch64`, `armv8l`, `armv7l` (any `arm…`) | no                   | `--arch armv7l`  |
-  | `x86_64`                                   | yes                  | `--arch x86_64`  |
-  | `x86_64`, `i686`, `i586`                   | no                   | `--arch i586`    |
+  | `uname -m` | `/usr/lib64` listed? | Pass |
+  |---|---|---|
+  | `aarch64` | yes | `--arch aarch64` |
+  | `aarch64`, `armv8l`, `armv7l` (any `arm…`) | no | `--arch armv7l` |
+  | `x86_64` | yes | `--arch x86_64` |
+  | `x86_64`, `i686`, `i586` | no | `--arch i586` |
 
   Prefer this over guessing from the device model.
-
 - **Only these four names are accepted.** `arm`, `arm64` or `armv7` are rejected with
   `invalid_parameters` before GBS runs — map them as in the table, do not retry the same value.
 - The RPMs land in local repo RPMS directories under the build root, per repository and arch — `buildroot` comes from
@@ -335,11 +332,11 @@ Fixes (host-level, relay to the user — the runner cannot apply them):
 
 1. **Preferred — satisfy the paths with the real libraries.** With `sudo`:
    `brew install zstd` (any current version matches the soname) plus an **isl 0.22**
-   x86_64 build (current Homebrew isl is 0.24+ and ships a _different_ soname —
+   x86_64 build (current Homebrew isl is 0.24+ and ships a *different* soname —
    `brew install isl` alone is NOT a fix), then symlink/place them at the exact
    the isl and zstd lib paths under /usr/local/opt. Or reinstall the SDK on a host where Intel
    Homebrew provides them.
-2. **No-sudo — stub dylibs + path rewrite.** GCC only _executes_ isl code under
+2. **No-sudo — stub dylibs + path rewrite.** GCC only *executes* isl code under
    `-fgraphite-*` and zstd code under `-gz=zstd`, so symbol-complete no-op stubs are
    safe for normal builds: collect the undefined `libisl.23`/`libzstd` imports of
    `cc1{,plus}` **and** `x86_64-tizen-linux-gnu/bin/*` (`as`/`ld` import
