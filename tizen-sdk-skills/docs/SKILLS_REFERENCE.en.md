@@ -1631,7 +1631,7 @@ node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:
 6. `debug` — Debug build, run under lldb `--batch` until a breakpoint (`--break`), a crash or `--timeout` (default 60 s); return `status` (`stopped`/`crashed`/`exited`/`timeout`), `stop_reason`, `frames`, `variables` and the `--print` values, then stop the app (the whole lldb process tree on timeout)
 7. `test` — build, then run the app's CTest tests (`ctest --output-on-failure`); return `total` and `passed`, or `test_failed` with the failed test names and every failed check (`/abs/path/file.cpp:line: CHECK failed: …`); a project without `enable_testing()` and `add_test()` is refused
 
-**Notes:** On Apple Silicon every build tool runs with `arch -arm64`, also when Node runs under Rosetta. A first `setup` takes 30–90 minutes and is incremental afterwards. A desktop binary does not run on Tizen; packaging stays with `tizen-build-project`.
+**Notes:** On Apple Silicon every build tool runs with `arch -arm64`, also when Node runs under Rosetta. A first `setup` takes 30–90 minutes and is incremental afterwards. A desktop binary does not run on Tizen; for a device or emulator, build the Platform `dali-demo` project with GBS (`tizen-create-project --type platform`, `tizen-build-project`).
 
 **Dependencies:** None (no SDK or device required)
 
