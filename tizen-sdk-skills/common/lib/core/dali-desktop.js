@@ -132,9 +132,9 @@ const APT_PACKAGES = [
 const APP_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 const READY_MARKER = "Adaptor::Start: Started";
 const GRACE_MS = 2000;
-// TV emulator resolution (1080p).
-const WINDOW_WIDTH = 1920;
-const WINDOW_HEIGHT = 1080;
+// 720p: fits a laptop screen; --width/--height override it.
+const WINDOW_WIDTH = 1280;
+const WINDOW_HEIGHT = 720;
 // Libraries and apps are built with debug info so an app can be stepped into.
 const BUILD_TYPE = "Debug";
 const LAUNCH_NAME = "DALi: Debug";

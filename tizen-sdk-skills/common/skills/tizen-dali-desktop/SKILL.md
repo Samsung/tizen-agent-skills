@@ -113,7 +113,7 @@ debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...
 - `--latest` — clone the branch tips (`dali-core`/`dali-adaptor` `master`, `dali-ui` `devel`) instead of the pinned commits verified to build together. Use it only when the user asks for the latest DALi; the tips can fail to build together.
 - `--name` — a letter, then letters, digits, `-` or `_`.
 - `--template` — `basic` (default): the one-file sample the debugging guide uses. `counter`: a counter whose logic is in `src/counter_model.h` with a unit test; pick it when the user wants unit tests or a starting point that separates logic from UI.
-- `--width`/`--height` — window size, default 1920×1080 (TV emulator resolution). `--timeout` — start-up wait for `run` (default 20 s), stop wait for `debug` (default 60 s).
+- `--width`/`--height` — window size, default 1280×720 (use 1920×1080 for the TV emulator resolution). `--timeout` — start-up wait for `run` (default 20 s), stop wait for `debug` (default 60 s).
 - `--break` — `main.cpp:39` or `AppController::Create`, comma-separated. `--print` — C++ expressions evaluated at the stop, separated by `;`.
 
 **Long runs.** `setup` takes 30–90 minutes the first time. Claude Code: run it with

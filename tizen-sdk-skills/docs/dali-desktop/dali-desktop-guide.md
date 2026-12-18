@@ -212,8 +212,7 @@ CounterApp/
 tizen-sdk dali-desktop --action run --project ~/dali-apps/HelloDali
 ```
 
-1920×1080(TV 에뮬레이터 해상도) 창이 뜹니다. 화면보다 크면 `--width 1280 --height 720`처럼 같은
-16:9 비율로 줄이세요. 빨간 버튼을 누르면 파란 사각형이 초록으로
+1280×720 창이 뜹니다. TV 에뮬레이터 해상도로 보려면 `--width 1920 --height 1080`을 주세요. 빨간 버튼을 누르면 파란 사각형이 초록으로
 바뀝니다. `run`은 DALi 시작 로그를 확인하고, 2초 뒤에도 앱이 살아 있을 때만 성공을 돌려줍니다.
 결과에는 `pid`, 로그(`build/run.log`), 종료 명령(`stop_command`)이 들어 있습니다. 앱은 계속 실행되므로
 수정 후 다시 `run`하기 전에 종료하세요.
