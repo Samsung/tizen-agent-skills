@@ -335,6 +335,18 @@ public class Win32Capture {
     private static IntPtr FoundWindow = IntPtr.Zero;
     private static string VmName = "";
 
+    // The emulator titles its window "<vm>:<port>"; match only that form so a
+    // file-manager or terminal window that merely mentions the VM is skipped.
+    private static bool IsVmTitle(string title) {
+        if (VmName.Length == 0) return false;
+        if (title.Equals(VmName, StringComparison.OrdinalIgnoreCase)) return true;
+        if (!title.StartsWith(VmName + ":", StringComparison.OrdinalIgnoreCase)) return false;
+        string port = title.Substring(VmName.Length + 1);
+        if (port.Length == 0) return false;
+        foreach (char c in port) { if (!char.IsDigit(c)) return false; }
+        return true;
+    }
+
     private static bool EnumCallback(IntPtr hWnd, IntPtr lParam) {
         if (!IsWindowVisible(hWnd)) return true;
 
@@ -345,7 +357,7 @@ public class Win32Capture {
         if (title.Contains("Tizen Emulator") || title.Contains("emulator-x86") ||
             title.Contains("Tizen VM") || title.Contains("Tizen Mobile") ||
             title.Contains("Tizen Wearable") || title.Contains("Tizen TV") ||
-            (VmName.Length > 0 && title.IndexOf(VmName, StringComparison.OrdinalIgnoreCase) >= 0)) {
+            IsVmTitle(title)) {
             FoundWindow = hWnd;
             return false;
         }
@@ -395,8 +407,8 @@ public class Win32Capture {
         }
     }
 
-    # The window title may carry only the VM name, which sdb lists as the
-    # third column of this serial's `sdb devices` line.
+    # The emulator titles its window "<vm>:<port>"; sdb lists the VM name as
+    # the third column of this serial's `sdb devices` line.
     $vmName = ""
     foreach ($line in @(Invoke-Native -Exe $SdbPath -Arguments @('devices'))) {
         $cols = "$line".Trim() -split '\s+'

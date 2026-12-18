@@ -645,10 +645,10 @@ try_host_xwd() {
   local DISPLAY_VAR="${DISPLAY:-:0}"
 
   # Find the emulator window by its title: "Tizen Emulator", "emulator-x86_64",
-  # or the VM name sdb reports for this serial.
+  # or the emulator's "<vm>:<port>" title for the VM sdb lists for this serial.
   local PATTERN='"Tizen Emulator"|"emulator-x86_64"' VM WIN_ID
   VM=$(emulator_vm_name)
-  [ -n "$VM" ] && PATTERN="$PATTERN|\"[^\"]*$(regex_escape "$VM")[^\"]*\""
+  [ -n "$VM" ] && PATTERN="$PATTERN|\"$(regex_escape "$VM")(:[0-9]+)?\""
   WIN_ID=$(DISPLAY="$DISPLAY_VAR" xwininfo -root -tree 2>/dev/null | \
     grep -iE "$PATTERN" | \
     head -1 | \
@@ -722,21 +722,28 @@ try_host_macos() {
     return 1
   fi
 
-  local PATTERN='tizen|emulator' VM INFO
+  # A window qualifies by its title — "Tizen Emulator" or the emulator's
+  # "<vm>:<port>" for this serial's VM, preferred so another running VM is not
+  # picked — or by its owning process being the emulator binary. Free text such
+  # as "tizen" is not matched: an IDE or terminal title can contain it.
+  local TITLE_RE='^Tizen Emulator$' VM INFO
   VM=$(emulator_vm_name)
-  [ -n "$VM" ] && PATTERN="$PATTERN|$(regex_escape "$VM")"
-  INFO=$(osascript -l JavaScript - "$PATTERN" 2>/dev/null <<'JSEOF'
+  [ -n "$VM" ] && TITLE_RE="^(Tizen Emulator|$(regex_escape "$VM")(:[0-9]+)?)$"
+  INFO=$(osascript -l JavaScript - "$TITLE_RE" "$MACOS_EMULATOR_OWNER_RE" 2>/dev/null <<'JSEOF'
 ObjC.import('CoreGraphics');
 function run(argv) {
-  var re = new RegExp(argv[0], 'i');
+  var titleRe = new RegExp(argv[0], 'i'), ownerRe = new RegExp(argv[1], 'i');
   var list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(
     $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)));
   var best = null;
   (list || []).forEach(function (w) {
     if (w.kCGWindowLayer !== 0) return;
-    if (!re.test((w.kCGWindowOwnerName || '') + ' ' + (w.kCGWindowName || ''))) return;
+    var rank = titleRe.test(w.kCGWindowName || '') ? 2 : ownerRe.test(w.kCGWindowOwnerName || '') ? 1 : 0;
+    if (!rank) return;
     var b = w.kCGWindowBounds, area = b.Width * b.Height;
-    if (!best || area > best.area) best = { id: w.kCGWindowNumber, b: b, area: area };
+    if (!best || rank > best.rank || (rank === best.rank && area > best.area)) {
+      best = { id: w.kCGWindowNumber, b: b, area: area, rank: rank };
+    }
   });
   if (!best) return '';
   return [best.id, best.b.X, best.b.Y, best.b.Width, best.b.Height].map(Math.round).join(' ');
@@ -783,6 +790,11 @@ JSEOF
   rm -f "$OUT_TMP"
   return 1
 }
+
+# The emulator's own process names (emulator-x86_64, emulator-x86_64.bin of
+# emulator-v2, qemu-system-*). Not the bare "emulator-" prefix: the Emulator
+# Control Panel and Emulator Manager windows share it.
+MACOS_EMULATOR_OWNER_RE='^(emulator-(x86_64|i386|arm|aarch64)(\.bin)?|qemu-system-.*)$'
 
 # --- Helper: the VM name sdb lists for an emulator serial (third column) ---
 emulator_vm_name() {
