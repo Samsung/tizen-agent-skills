@@ -78,6 +78,10 @@ below use those release tags.
   mirror): what is installed, disk use and measured times, the benefits,
   creating and running an app, and debugging scenes in VS Code and from a prompt or the CLI. The
   VS Code Command Palette guide gains a DALi desktop section.
+- **Emulator Control Panel guide** (`docs/emulator/ecp-guide.en.md`, Korean mirror): how to
+  ask the `tizen-ecp` skill for one ECP request on a running emulator (help, battery status and
+  level, the devices a platform version and profile support), the standalone CLI, and
+  troubleshooting. Listed in the docs indexes and `llms.txt`.
 
 ### Changed
 
