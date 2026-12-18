@@ -1081,8 +1081,8 @@ test("test action: stale tests removed before the build, then passed, failed and
   const project = path.join(tmpDir(), "App");
   fs.mkdirSync(path.join(project, "build"), { recursive: true });
   const cmakeLists = path.join(project, "CMakeLists.txt");
-  const saved = { ...process.env };
-  process.env.PATH = bin + path.delimiter + saved.PATH;
+  const savedPath = process.env.PATH;
+  process.env.PATH = bin + path.delimiter + savedPath;
   const run = () => dali.test({ project, workspace: ws });
   let passed, failed, removed;
   try {
@@ -1107,7 +1107,9 @@ test("test action: stale tests removed before the build, then passed, failed and
     fs.writeFileSync(cmakeLists, "add_executable(App main.cpp)\n");
     removed = await run();
   } finally {
-    process.env = saved;
+    process.env.PATH = savedPath;
+    delete process.env.CTEST_OUT;
+    delete process.env.CTEST_EXIT;
   }
   assert.strictEqual(passed.status, "success", JSON.stringify(passed));
   assert.strictEqual(passed.result.total, 1);

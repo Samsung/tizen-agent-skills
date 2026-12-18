@@ -243,7 +243,7 @@ tizen-sdk dali-desktop --action test --project ~/dali-apps/CounterApp
 창이 필요 없는 로직은 `src/counter_model.h`처럼 DALi를 include하지 않는 헤더에 두고 `tests/`에서
 검사합니다. 테스트 파일을 더 만들면 앱의 `add_executable()` 뒤에 `add_executable()`과 `add_test()`를
 추가합니다. `build`, `run`, `debug`가 첫 번째 `add_executable()`을 앱으로 읽으므로 앱이 맨 앞에
-있어야 합니다. `enable_testing()`이 없는 프로젝트는 거부합니다. Windows에서 앱의 첫 `test`는 첫
+있어야 합니다. `enable_testing()`과 `add_test()`가 없는 프로젝트는 거부합니다. Windows에서 앱의 첫 `test`는 첫
 빌드처럼 2분쯤 걸립니다.
 
 ## 5. 디버깅

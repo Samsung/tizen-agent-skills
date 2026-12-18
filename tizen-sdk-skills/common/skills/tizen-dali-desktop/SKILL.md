@@ -136,7 +136,7 @@ that needs no window in headers without DALi (like `src/counter_model.h`) and ch
 `tests/`; the test target must not link DALi. Add a new test file with its own `add_executable()` +
 `add_test()` after the app's `add_executable()`, which must stay first (`build`, `run` and `debug` read it).
 On `test_failed`, answer with the failed checks (`file:line: CHECK failed: …` in `errors[0].details`).
-A project without `enable_testing()` is refused: offer `create --template counter` as the example.
+A project without `enable_testing()` and `add_test()` is refused: offer `create --template counter` as the example.
 
 **Debugging from a prompt or the CLI.** Map "why does it crash" to `debug` without `--break`,
 and "stop at line N and show X" to `debug --break main.cpp:N --print "X"`. `result.status`:

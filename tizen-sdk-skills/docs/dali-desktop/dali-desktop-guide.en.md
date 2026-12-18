@@ -244,7 +244,7 @@ tests; `errors[0].details` holds each failed check as a line such as
 Keep logic that needs no window in headers that do not include DALi, like
 `src/counter_model.h`, and check it in `tests/`. For another test file, add its own
 `add_executable()` and `add_test()` after the app's `add_executable()`; the app must stay the first
-one, because `build`, `run` and `debug` read it. A project without `enable_testing()` is refused.
+one, because `build`, `run` and `debug` read it. A project without `enable_testing()` and `add_test()` is refused.
 On Windows the first `test` of an app takes about two minutes, like its first build.
 
 ## 5. Debugging
