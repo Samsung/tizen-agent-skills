@@ -72,6 +72,10 @@
   것, 디스크 사용량과 소요 시간, 장점, 앱 생성·실행, VS Code와
   프롬프트·CLI 디버깅 장면을 담았습니다. VS Code 커맨드 팔레트 가이드에 DALi 데스크톱 절을
   추가했습니다.
+- **Emulator Control Panel 가이드** (`docs/emulator/ecp-guide.ko.md`, 영문판 포함): 실행 중인
+  에뮬레이터에 `tizen-ecp` 스킬로 ECP 요청 하나를 보내는 방법(help, 배터리 상태·잔량, 플랫폼
+  버전·프로파일별 지원 기기 목록), 단독 CLI 사용법, 문제 해결을 담았습니다. 문서 색인과
+  `llms.txt`에 등록했습니다.
 
 ### 변경
 
