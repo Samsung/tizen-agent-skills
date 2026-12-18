@@ -9,16 +9,17 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 ### Added
 
 - **VS Code: DALi Desktop commands.** **Tizen AI: DALi Desktop: Check Environment**, **Set Up**,
-  **Create App**, **Run App** and **Debug App** run `tizen-sdk dali-desktop` to build DALi3 on
+  **Create App**, **Run App**, **Run Tests** and **Debug App** run `tizen-sdk dali-desktop` to build DALi3 on
   this machine and create, run and debug DALi C++ apps in a desktop window. **Check Environment**
   and **Set Up** show the branch or tag and commit of each DALi repository. **Debug App** writes
   the missing `.vscode/launch.json` and `tasks.json` of the open app, installs CodeLLDB when it is
   missing — its arm64 build on Apple Silicon, also when VS Code runs under Rosetta and the
-  marketplace would pick the x64 build, after checking the pinned VSIX against its SHA-256 — and starts the "DALi: Debug" configuration. The
-  Command Palette guide has a new DALi desktop section.
+  marketplace would pick the x64 build, after checking the pinned VSIX against its SHA-256 — and starts the "DALi: Debug" configuration.
+  **Create App** asks for the template (`basic`, or `counter` with a unit test) and **Run Tests**
+  runs the app's CTest tests. The Command Palette guide has a new DALi desktop section.
 
 - **(skills) `tizen-dali-desktop`.** A new skill and agent for DALi desktop development and
-  debugging (`dali-desktop` actions `check`, `setup`, `create`, `build`, `run`, `vscode`,
+  debugging (`dali-desktop` actions `check`, `setup`, `create`, `build`, `test`, `run`, `vscode`,
   `debug`).
 
 ## [1.13.0] — 2026-12-14

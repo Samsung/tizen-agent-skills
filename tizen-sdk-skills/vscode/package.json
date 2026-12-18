@@ -154,6 +154,11 @@
         "category": "Tizen AI"
       },
       {
+        "command": "tizenAiExtension.cli.daliTest",
+        "title": "DALi Desktop: Run Tests",
+        "category": "Tizen AI"
+      },
+      {
         "command": "tizenAiExtension.cli.daliDebug",
         "title": "DALi Desktop: Debug App",
         "category": "Tizen AI"

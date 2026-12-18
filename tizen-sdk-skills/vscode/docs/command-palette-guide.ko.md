@@ -38,6 +38,7 @@ VS Code 커맨드 팔레트의 **Tizen AI** 명령을 하나씩 설명합니다.
 | [DALi Desktop: Set Up](#dali-desktop-set-up) | 이 PC에 DALi3 라이브러리 빌드 | 아니요 |
 | [DALi Desktop: Create App](#dali-desktop-create-app) | 데스크톱용 DALi C++ 앱 생성 | 아니요 |
 | [DALi Desktop: Run App](#dali-desktop-run-app) | DALi 앱을 빌드하고 창 띄우기 | 아니요 |
+| [DALi Desktop: Run Tests](#dali-desktop-run-tests) | DALi 앱을 빌드하고 단위 테스트 실행 | 아니요 |
 | [DALi Desktop: Debug App](#dali-desktop-debug-app) | 열린 DALi 앱을 CodeLLDB로 디버깅 | 아니요 |
 | [Run SDK Command...](#run-sdk-command) | `tizen-sdk` 명령 아무거나 실행 | 명령에 따라 다름 |
 
@@ -321,14 +322,26 @@ DALi 빌드 여부(`dali_env_ready`)를 보여 주고, `next_step`이 다음에 
 
 ### DALi Desktop: Create App
 
-앱 이름(영문자로 시작, 영문자·숫자·`-`·`_`)과 만들 폴더를 물은 뒤 `dali-desktop --action create`를
-실행합니다. 앱에는 `CMakeLists.txt`, `src/main.cpp`, 디버깅용 `.vscode/launch.json`·`tasks.json`이
-들어 있습니다. **Open Project**로 바로 엽니다.
+앱 이름(영문자로 시작, 영문자·숫자·`-`·`_`), 템플릿, 만들 폴더를 물은 뒤
+`dali-desktop --action create`를 실행합니다. 앱에는 `CMakeLists.txt`, `src/main.cpp`, 디버깅용
+`.vscode/launch.json`·`tasks.json`이 들어 있습니다. **Open Project**로 바로 엽니다.
+
+| 템플릿 | 추가되는 것 |
+| --- | --- |
+| `basic` | 파일 하나짜리 샘플 (기본값) |
+| `counter` | 로직을 `src/counter_model.h`(DALi 없음)에 둔 카운터와, **Run Tests**가 실행하는 단위 테스트 `tests/counter_model_test.cpp` |
 
 ### DALi Desktop: Run App
 
 앱 폴더를 물은 뒤 `dali-desktop --action run`을 실행합니다. 앱을 빌드하고 1920×1080 창을 띄웁니다.
 결과에 `pid`와 앱을 종료하는 명령이 나옵니다.
+
+### DALi Desktop: Run Tests
+
+앱 폴더를 물은 뒤 `dali-desktop --action test`를 실행합니다. 앱과 테스트를 빌드해 CTest로 실행하며,
+창은 뜨지 않습니다. 결과에 `total`과 `passed`가 나옵니다. 검사가 실패하면 오류에 실패한 테스트
+이름이 나오고, **Show Output**에서 실패한 검사마다 `file:line: CHECK failed: …` 줄을 볼 수 있습니다.
+`enable_testing()`과 `add_test()`가 없는 앱은 거부합니다. 예시가 필요하면 `counter` 템플릿으로 만드세요.
 
 ### DALi Desktop: Debug App
 

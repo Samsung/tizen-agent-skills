@@ -38,6 +38,7 @@ To open the Command Palette, press `Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS. Ty
 | [DALi Desktop: Set Up](#dali-desktop-set-up) | Build the DALi3 libraries on this machine | No |
 | [DALi Desktop: Create App](#dali-desktop-create-app) | Create a DALi C++ app for the desktop | No |
 | [DALi Desktop: Run App](#dali-desktop-run-app) | Build a DALi app and open its window | No |
+| [DALi Desktop: Run Tests](#dali-desktop-run-tests) | Build a DALi app and run its unit tests | No |
 | [DALi Desktop: Debug App](#dali-desktop-debug-app) | Debug the open DALi app with CodeLLDB | No |
 | [Run SDK Command...](#run-sdk-command) | Run any `tizen-sdk` command | Depends on the command |
 
@@ -321,14 +322,27 @@ elsewhere); running it again is incremental. Cancel stops it; run it again to co
 
 ### DALi Desktop: Create App
 
-Asks for the app name (a letter, then letters, digits, `-` or `_`) and the folder to create it in,
-then runs `dali-desktop --action create`. The app holds `CMakeLists.txt`, `src/main.cpp` and
-`.vscode/launch.json`/`tasks.json` for debugging. **Open Project** opens it.
+Asks for the app name (a letter, then letters, digits, `-` or `_`), the template and the folder to
+create it in, then runs `dali-desktop --action create`. The app holds `CMakeLists.txt`,
+`src/main.cpp` and `.vscode/launch.json`/`tasks.json` for debugging. **Open Project** opens it.
+
+| Template | What it adds |
+| --- | --- |
+| `basic` | The one-file sample (default) |
+| `counter` | A counter whose logic is in `src/counter_model.h` (no DALi), with its unit test in `tests/counter_model_test.cpp` for **Run Tests** |
 
 ### DALi Desktop: Run App
 
 Asks for the app folder, then runs `dali-desktop --action run`: it builds the app and opens a
 1920×1080 window. The result gives the `pid` and the command that stops the app.
+
+### DALi Desktop: Run Tests
+
+Asks for the app folder, then runs `dali-desktop --action test`: it builds the app and its tests
+and runs them with CTest. No window opens. The result gives `total` and `passed`. When a check
+fails, the error gives the names of the failed tests, and **Show Output** shows each failed check
+as `file:line: CHECK failed: …`. An app without `enable_testing()` and `add_test()` is refused:
+create one with the `counter` template for an example.
 
 ### DALi Desktop: Debug App
 
