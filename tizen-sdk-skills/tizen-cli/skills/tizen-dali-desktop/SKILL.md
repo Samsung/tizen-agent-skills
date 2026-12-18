@@ -55,7 +55,8 @@ UI test requests ("UI 테스트", "test the UI") map to `uitest`: it builds with
 in `build-uitest/` and runs each `uitests/*.txt` (`click <automation-id>`, `expect <automation-id>
 <text>`, `wait <ms>`) in the app window. An app without the hook (`#include "dali-uitest.h"`,
 `DALI_UITEST_ENABLE(application);` in `main()`, the `DALI_UITEST` CMake option) is refused with the
-lines to add. Other builds leave the hook out.
+lines to add. Other builds leave the hook out. A `click` fails on a hidden or disabled view, or
+when the touch does not click it.
 
 Debug requests map to `debug`: "why does it crash" → no `--break`; "stop at line N and show X" →
 `--break main.cpp:N --print "X"`. A breakpoint in code that runs on a click needs the user to
@@ -71,7 +72,8 @@ click in the app window before `--timeout`: tell them before running.
 - `test`: `total`, `passed`, `log`; on `test_failed`, `errors[0].details` holds every failed
   check (`/abs/path/file.cpp:line: CHECK failed: …`): report them.
 - `uitest`: `total`, `passed`, `scripts` (each with `steps` and `log`); on `test_failed`,
-  `errors[0].details` holds every failed step with the expected and actual text: report them.
+  `errors[0].details` holds every failed step with the expected and actual text and a
+  `screenshot:` PNG, or why a script stopped (crash, hang) with the last log lines: report them.
 - `run`: `pid`, `log`, `window`, `stop_command`; the app keeps running.
 - `vscode`: `written`, `skipped`, `launch_configuration`, `codelldb` (extension, pinned VSIX and its SHA-256).
 - `debug`: `status` `stopped`, `crashed`, `exited` or `timeout`; `stop_reason`, `frames`,

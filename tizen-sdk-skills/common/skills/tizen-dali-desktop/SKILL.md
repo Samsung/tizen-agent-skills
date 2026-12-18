@@ -150,8 +150,11 @@ must include `src/dali-uitest.h` and call `DALI_UITEST_ENABLE(application);` in 
 creating its controller, and its `CMakeLists.txt` carries the `DALI_UITEST` option (off). `uitest`
 writes a missing header itself and, for the rest, refuses with the exact lines to add. It builds in
 `build-uitest/` with `-DDALI_UITEST=ON`; `build`, `run`, `debug` and any package build leave the
-hook out, so no test code ships. The window opens for each script and closes by itself. On
-`test_failed`, answer with the failed steps in `errors[0].details` (expected and actual text).
+hook out, so no test code ships. The window opens for each script and closes by itself. A `click`
+fails when the view is hidden or disabled, or when the touch does not click it (another view covers
+it). On `test_failed`, answer with the failed steps in `errors[0].details` (expected and actual
+text, and the `screenshot:` PNG of the window at that step); a script that stops without a result
+(the app crashed or hung) gives the reason and the last log lines.
 
 **Debugging from a prompt or the CLI.** Map "why does it crash" to `debug` without `--break`,
 and "stop at line N and show X" to `debug --break main.cpp:N --print "X"`. `result.status`:

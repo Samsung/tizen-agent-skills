@@ -252,6 +252,16 @@ test("create --template counter adds the UI test hook, off by default, and a scr
   );
   // printf escapes reach the C++ source as \n, not as a line break.
   assert.ok(header.includes('"UITEST RESULT %s (%zu steps, %d failed)\\n"'));
+  // A click checks that the view is usable and that the touch clicked it, and a
+  // failed step is saved as a screenshot.
+  for (const s of [
+    "the view is hidden",
+    "the view is disabled",
+    "the touch did not click it",
+    "DALI_UITEST_SHOTS",
+    '"UITEST SHOT step %zu: %s\\n"',
+  ])
+    assert.ok(header.includes(s), s);
   const cmake = fs.readFileSync(path.join(dir, "CMakeLists.txt"), "utf8");
   assert.ok(cmake.includes('option(DALI_UITEST "Build the UI test hook" OFF)'));
   assert.ok(
@@ -302,6 +312,30 @@ test("parseUitestLog reads steps, the result and errors through DALi log noise",
   );
   assert.strictEqual(crashed.result, null);
   assert.deepStrictEqual(crashed.errors, ["cannot read /x.txt"]);
+  assert.deepStrictEqual(
+    dali.parseUitestLog(
+      "UITEST FAIL step 2: click b: the view is disabled\nUITEST SHOT step 2: /b/uitest-x-step2.png\r\n",
+    ).shots,
+    { 2: "/b/uitest-x-step2.png" },
+  );
+});
+
+test("uitestLogTail drops DALi INFO lines", () => {
+  const log = path.join(tmpDir(), "uitest.log");
+  fs.writeFileSync(
+    log,
+    [
+      "UITEST ok step 1: click a",
+      ...Array.from({ length: 50 }, (_, i) => `INFO: DALI: frame ${i}`),
+      "\u001b[1;31mERROR:\u001b[0m DALI: bad",
+      "UITEST ok step 2: click b",
+    ].join("\n"),
+  );
+  assert.deepStrictEqual(dali.uitestLogTail(log), [
+    "UITEST ok step 1: click a",
+    "ERROR: DALI: bad",
+    "UITEST ok step 2: click b",
+  ]);
 });
 
 test("uitestFailureReason fails a crash after the result, a timeout and a silent exit", () => {
@@ -319,7 +353,12 @@ test("uitestFailureReason fails a crash after the result, a timeout and a silent
   assert.match(reason(pass, { code: 3 }), /exited with 3 after its result/);
   assert.match(
     reason(cut, { code: null, signal: "SIGTERM", timedOut: true }),
-    /no result within 60s; it stopped after step 1/,
+    /no result within 60s; it stopped after step 1$/,
+  );
+  // A crashed app the macOS crash reporter holds does not end when killed.
+  assert.match(
+    reason(cut, { code: null, signal: null, timedOut: true, stuck: true }),
+    /stopped after step 1, and the app did not end when killed/,
   );
   assert.match(
     reason(cut, { code: 1 }),

@@ -291,6 +291,17 @@ View는 automation ID로 찾으므로, 테스트에서 누르거나 읽는 View�
 `counter.txt: step 4: expect counter-value "Count: 2", got "Count: 1"`처럼 실패한 단계가 들어
 있습니다. 스크립트별 전체 출력은 `build-uitest/uitest-<스크립트>.log`에 있습니다.
 
+실패는 다음처럼 알려 줍니다.
+
+- `click`은 View가 숨어 있거나(`the view is hidden`) 비활성이면(`the view is disabled`) 실패하고,
+  누른 터치가 그 View의 클릭으로 이어지지 않아도(`the touch did not click it`, 다른 View가 덮은 경우)
+  실패합니다.
+- 실패한 단계마다 그 순간의 창을 `build-uitest/uitest-<스크립트>-step<N>.png`로 저장하고,
+  `details`의 그 단계 뒤에 `(screenshot: …)`로 경로를 붙입니다.
+- 앱이 죽거나 멈춰 결과 없이 끝나면 `no result within 60s; it stopped after step 6`처럼 마지막으로
+  지난 단계와 로그 끝부분(DALi `INFO` 줄 제외)을 돌려줍니다. macOS에서 죽은 앱은 시스템 크래시
+  리포터가 잡고 있어 종료 신호에도 끝나지 않는데, 이때도 `--timeout` 뒤 5초 안에 결과를 돌려줍니다.
+
 `build`, `run`, `debug`와 패키지 빌드는 `DALI_UITEST`를 정의하지 않으므로 매크로가 빈 코드가 되어,
 테스트 코드가 그 바이너리에 들어가지 않습니다.
 

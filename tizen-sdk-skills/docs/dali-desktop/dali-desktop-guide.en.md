@@ -294,6 +294,18 @@ holds each failed step, such as
 `counter.txt: step 4: expect counter-value "Count: 2", got "Count: 1"`. Each script's full output
 is in `build-uitest/uitest-<script>.log`.
 
+Failures are reported like this:
+
+- `click` fails when the view is hidden (`the view is hidden`) or disabled
+  (`the view is disabled`), and when the touch does not click it (`the touch did not click it`:
+  another view covers it).
+- Each failed step saves the window as `build-uitest/uitest-<script>-step<N>.png` and adds
+  `(screenshot: …)` to that step in `details`.
+- When the app crashes or hangs and ends without a result, the reason reads like
+  `no result within 60s; it stopped after step 6`, followed by the last log lines without DALi's
+  `INFO` lines. On macOS the system crash reporter holds a crashed app, which then ignores even
+  `SIGKILL`; the result still comes within 5 seconds after `--timeout`.
+
 `build`, `run`, `debug` and a package build do not define `DALI_UITEST`, so the macro compiles to
 nothing and the test code is not in those binaries.
 

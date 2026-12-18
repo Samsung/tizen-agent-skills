@@ -1423,11 +1423,15 @@ const UITEST_HEADER = `#pragma once
 //
 // The script (path in DALI_UITEST_SCRIPT) has one step per line; # starts a
 // comment:
-//   click  <automation-id>          touch the centre of the view
+//   click  <automation-id>          touch the centre of the view; fails when the
+//                                   view is hidden or disabled, or when the touch
+//                                   does not click it (another view covers it)
 //   expect <automation-id> <text>   the view's text equals <text>
 //   wait   <ms>                     let an animation or a load finish
 // Each step prints a "UITEST ok|FAIL step N: ..." line and the run ends with
-// "UITEST RESULT PASS|FAIL"; then the app quits.
+// "UITEST RESULT PASS|FAIL"; then the app quits. With DALI_UITEST_SHOTS set, a
+// failed step saves the window as <DALI_UITEST_SHOTS>-step<N>.png and prints
+// "UITEST SHOT step N: <path>".
 
 #ifdef DALI_UITEST
 
@@ -1436,6 +1440,7 @@ const UITEST_HEADER = `#pragma once
 #include <dali/devel-api/adaptor-framework/event-feeder.h>
 #include <dali/devel-api/adaptor-framework/event-thread-callback.h>
 #include <dali/devel-api/events/touch-point.h>
+#include <dali/public-api/adaptor-framework/capture.h>
 
 #include <atomic>
 #include <chrono>
@@ -1443,9 +1448,11 @@ const UITEST_HEADER = `#pragma once
 #include <cstdlib>
 #include <fstream>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace DaliUiTest
@@ -1483,6 +1490,10 @@ public:
       {
         mSteps.push_back(line.substr(first));
       }
+    }
+    if(const char* shots = std::getenv("DALI_UITEST_SHOTS"))
+    {
+      mShotPrefix = shots;
     }
     mApplication.InitSignal().Connect(this, &Runner::OnInit);
     mApplication.TerminateSignal().Connect(this, &Runner::OnTerminate);
@@ -1537,7 +1548,16 @@ private:
     if(mPendingUp)
     {
       Feed(Dali::PointState::UP, mTouchAt);
-      mPendingUp = false;
+      mPendingUp    = false;
+      mPendingCheck = true;
+      return;
+    }
+    if(mPendingCheck)
+    {
+      // The click signal of an InteractiveView comes with the UP event.
+      mPendingCheck  = false;
+      const bool hit = !mVerifyClick || mClicked;
+      Report(mClickStep, hit, "click " + mClickId + (hit ? "" : ": the touch did not click it (another view covers it?)"));
       return;
     }
     if(mSkip > 0)
@@ -1547,6 +1567,11 @@ private:
     }
     if(mNext >= mSteps.size())
     {
+      // Let pending screenshots finish, for up to 3 s.
+      if(mShotsPending > 0 && mFinishWait++ < 3000 / TICK_MS)
+      {
+        return;
+      }
       std::printf("UITEST RESULT %s (%zu steps, %d failed)\\n", mFailures ? "FAIL" : "PASS", mSteps.size(), mFailures);
       std::fflush(stdout);
       mDone = true;
@@ -1586,6 +1611,25 @@ private:
       Report(index, false, "click " + id + ": no view with this automation ID");
       return;
     }
+    if(!view.IsEffectivelyVisible())
+    {
+      Report(index, false, "click " + id + ": the view is hidden");
+      return;
+    }
+    Dali::Ui::InteractiveView interactive = Dali::Ui::InteractiveView::DownCast(view);
+    if(interactive && (!interactive.IsClickable() || interactive.IsPseudoDisabled()))
+    {
+      Report(index, false, "click " + id + ": the view is disabled");
+      return;
+    }
+    // An InteractiveView reports the click, so the step checks that the touch
+    // reached it; other views only receive the touch.
+    mVerifyClick = static_cast<bool>(interactive);
+    mClicked     = false;
+    if(interactive && mWatched.insert(interactive.GetId()).second)
+    {
+      interactive.ConnectClickedSignal(this, [this](Dali::Ui::View, Dali::Ui::InputEvent) { mClicked = true; });
+    }
     // Centre of the view on screen; the screen position is that of the pivot.
     const Dali::Vector2 position = view.GetScreenPosition();
     const Dali::Vector3 size     = view.GetCurrentSize();
@@ -1593,7 +1637,8 @@ private:
     mTouchAt                     = Dali::Vector2(position.x + size.x * (0.5f - pivot.x), position.y + size.y * (0.5f - pivot.y));
     Feed(Dali::PointState::DOWN, mTouchAt);
     mPendingUp = true;
-    Report(index, true, "click " + id);
+    mClickStep = index;
+    mClickId   = id;
   }
 
   void Expect(size_t index, const std::string& id, const std::string& expected)
@@ -1645,6 +1690,47 @@ private:
     }
     std::printf("UITEST %s step %zu: %s\\n", ok ? "ok" : "FAIL", index + 1, what.c_str());
     std::fflush(stdout);
+    if(!ok)
+    {
+      Shot(index);
+    }
+  }
+
+  // Saves the window as it looks when a step fails.
+  void Shot(size_t index)
+  {
+    if(mShotPrefix.empty())
+    {
+      return;
+    }
+    Dali::Layer         root    = mApplication.GetWindow().GetRootLayer();
+    const Dali::Vector3 size    = root.GetCurrentSize();
+    const std::string   path    = mShotPrefix + "-step" + std::to_string(index + 1) + ".png";
+    Dali::Capture       capture = Dali::Capture::New();
+    capture.FinishedSignal().Connect(this, &Runner::OnShot);
+    mShots.emplace_back(capture, std::make_pair(index + 1, path));
+    ++mShotsPending;
+    capture.Start(root, Dali::Vector2(size.x, size.y), path.c_str());
+  }
+
+  void OnShot(Dali::Capture capture, Dali::Capture::FinishState state)
+  {
+    for(auto& shot : mShots)
+    {
+      if(shot.first == capture)
+      {
+        if(state == Dali::Capture::FinishState::SUCCEEDED)
+        {
+          std::printf("UITEST SHOT step %zu: %s\\n", shot.second.first, shot.second.second.c_str());
+        }
+        else
+        {
+          std::printf("UITEST SHOT-FAILED step %zu\\n", shot.second.first);
+        }
+        std::fflush(stdout);
+      }
+    }
+    --mShotsPending;
   }
 
   Dali::Application&                         mApplication;
@@ -1658,6 +1744,18 @@ private:
   bool                                       mPendingUp = false;
   Dali::Vector2                              mTouchAt;
   int                                        mTime = 0;
+  // click verification
+  bool               mPendingCheck = false;
+  bool               mVerifyClick  = false;
+  bool               mClicked      = false;
+  size_t             mClickStep    = 0;
+  std::string        mClickId;
+  std::set<uint32_t> mWatched;
+  // screenshots of failed steps
+  std::string                                                            mShotPrefix;
+  std::vector<std::pair<Dali::Capture, std::pair<size_t, std::string>>> mShots;
+  int                                                                    mShotsPending = 0;
+  int                                                                    mFinishWait   = 0;
 };
 } // namespace DaliUiTest
 
@@ -2154,7 +2252,13 @@ function parseUitestLog(text) {
   const errors = [...text.matchAll(/UITEST ERROR (.*?)\r?$/gm)].map(
     (m) => m[1],
   );
-  return { steps, result, errors };
+  const shots = Object.fromEntries(
+    [...text.matchAll(/UITEST SHOT step (\d+): (.*?)\r?$/gm)].map((m) => [
+      Number(m[1]),
+      m[2],
+    ]),
+  );
+  return { steps, result, errors, shots };
 }
 
 /**
@@ -2226,11 +2330,21 @@ function uitestFailureReason(parsed, out, timeout) {
   if (out.error) return `could not start the app: ${out.error}`;
   if (parsed.errors.length) return parsed.errors.join("; ");
   if (out.timedOut && !parsed.result)
-    return `no result within ${timeout}s; it stopped after step ${parsed.steps.length}`;
+    return `no result within ${timeout}s; it stopped after step ${parsed.steps.length}${out.stuck ? ", and the app did not end when killed (a crashed app the system crash reporter still holds stays like this)" : ""}`;
   if (!parsed.result)
     return `the app ended after step ${parsed.steps.length} without a result (exit ${exit})`;
   if (out.code !== 0) return `the app exited with ${exit} after its result`;
   return null;
+}
+
+/**
+ * The last lines of a script's log without DALi's INFO lines, which fill it
+ * (every frame and touch): what the app and the hook printed last.
+ */
+function uitestLogTail(log, n = 15) {
+  return tailFile(log, 400)
+    .filter((l) => !/\bINFO:/.test(l))
+    .slice(-n);
 }
 
 /** Why --width/--height are refused (run, uitest), or null. */
@@ -2246,7 +2360,13 @@ function windowSizeProblem(width, height) {
   return null;
 }
 
-/** Runs the app on one script until it quits or timeoutMs passes. */
+/**
+ * Runs the app on one script until it quits or timeoutMs passes. After the
+ * timeout it kills the app and waits STOP_GRACE_MS at most: a crashed app the
+ * macOS crash reporter still holds ignores even SIGKILL and sends no exit.
+ */
+const STOP_GRACE_MS = 5000;
+
 function runUitestScript(binary, cwd, env, log, timeoutMs) {
   return new Promise((resolve) => {
     const fd = fs.openSync(log, "w");
@@ -2258,15 +2378,22 @@ function runUitestScript(binary, cwd, env, log, timeoutMs) {
     fs.closeSync(fd);
     let timedOut = false;
     let done = false;
+    let grace;
     const finish = (out) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      clearTimeout(grace);
       resolve({ ...out, timedOut });
     };
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill();
+      grace = setTimeout(() => {
+        child.kill("SIGKILL");
+        child.unref();
+        finish({ code: null, signal: null, stuck: true });
+      }, STOP_GRACE_MS);
     }, timeoutMs);
     child.on("error", (e) => finish({ code: null, error: e.message }));
     child.on("exit", (code, signal) => finish({ code, signal }));
@@ -2331,6 +2458,11 @@ async function uitest({
   for (const file of scripts) {
     const name = path.basename(file, path.extname(file));
     const log = path.join(bld, `uitest-${name}.log`);
+    const shotPrefix = path.join(bld, `uitest-${name}`);
+    for (const old of fs.readdirSync(bld)) {
+      if (old.startsWith(`uitest-${name}-step`) && old.endsWith(".png"))
+        fs.rmSync(path.join(bld, old), { force: true });
+    }
     const out = await runUitestScript(
       built.binary,
       projectDir,
@@ -2338,6 +2470,7 @@ async function uitest({
         DALI_WINDOW_WIDTH: String(width || WINDOW_WIDTH),
         DALI_WINDOW_HEIGHT: String(height || WINDOW_HEIGHT),
         DALI_UITEST_SCRIPT: file,
+        DALI_UITEST_SHOTS: shotPrefix,
       }),
       log,
       Number(timeout) * 1000,
@@ -2355,21 +2488,27 @@ async function uitest({
       log,
       passed: parsed.result === "PASS" && !reason,
       steps: parsed.steps.length,
-      failed_steps: parsed.steps.filter((s) => !s.ok),
+      failed_steps: parsed.steps
+        .filter((s) => !s.ok)
+        .map((s) => ({ ...s, screenshot: parsed.shots[s.step] || null })),
       reason,
     });
   }
 
   const failed = results.filter((r) => !r.passed);
   if (failed.length) {
-    const details = failed.flatMap((r) => [
-      ...r.failed_steps.map(
-        (s) => `${path.basename(r.script)}: step ${s.step}: ${s.text}`,
-      ),
-      ...(r.reason
-        ? [`${path.basename(r.script)}: ${r.reason}`, ...tailFile(r.log, 20)]
-        : []),
-    ]);
+    const details = [
+      ...warnings,
+      ...failed.flatMap((r) => [
+        ...r.failed_steps.map(
+          (s) =>
+            `${path.basename(r.script)}: step ${s.step}: ${s.text}${s.screenshot ? ` (screenshot: ${s.screenshot})` : ""}`,
+        ),
+        ...(r.reason
+          ? [`${path.basename(r.script)}: ${r.reason}`, ...uitestLogTail(r.log)]
+          : []),
+      ]),
+    ];
     return formatError(
       COMMAND,
       "test_failed",
@@ -3017,6 +3156,7 @@ module.exports = {
   parseCtestOutput,
   parseUitestLog,
   uitestFailureReason,
+  uitestLogTail,
   uitestHookProblem,
   uitestScripts,
   UITEST_HEADER,

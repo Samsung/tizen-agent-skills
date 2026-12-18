@@ -20,7 +20,10 @@ below use those release tags.
   `-DDALI_UITEST=ON` in `build-uitest/` and runs each `uitests/*.txt` in the real window: `click`
   touches a view found by automation ID, `expect` compares a `Label`'s text and `wait` pauses. It
   returns `total`/`passed`, or `test_failed` with every failed step and its expected and actual
-  text. The hook is `src/dali-uitest.h` plus one `DALI_UITEST_ENABLE(application);` line; without
+  text. A `click` fails on a hidden or disabled view and when the touch does not click the view;
+  each failed step saves a screenshot, and a script whose app crashes or hangs ends with the last
+  step reached and the log tail, also when the macOS crash reporter keeps the crashed app from
+  ending. The hook is `src/dali-uitest.h` plus one `DALI_UITEST_ENABLE(application);` line; without
   `DALI_UITEST` the macro compiles to nothing, so `build`, `run`, `debug` and package builds carry
   no test code. `create --template counter` now includes the hook and `uitests/counter.txt`, an
   app without the hook is refused with the lines to add, and the skill tells agents to write new
