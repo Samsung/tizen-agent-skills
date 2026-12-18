@@ -333,6 +333,7 @@ public class Win32Capture {
     }
 
     private static IntPtr FoundWindow = IntPtr.Zero;
+    private static string VmName = "";
 
     private static bool EnumCallback(IntPtr hWnd, IntPtr lParam) {
         if (!IsWindowVisible(hWnd)) return true;
@@ -343,20 +344,22 @@ public class Win32Capture {
 
         if (title.Contains("Tizen Emulator") || title.Contains("emulator-x86") ||
             title.Contains("Tizen VM") || title.Contains("Tizen Mobile") ||
-            title.Contains("Tizen Wearable") || title.Contains("Tizen TV")) {
+            title.Contains("Tizen Wearable") || title.Contains("Tizen TV") ||
+            (VmName.Length > 0 && title.IndexOf(VmName, StringComparison.OrdinalIgnoreCase) >= 0)) {
             FoundWindow = hWnd;
             return false;
         }
         return true;
     }
 
-    public static string CaptureEmulator(string outFile) {
+    public static string CaptureEmulator(string outFile, string vmName) {
         // Make this process DPI-aware so GetWindowRect returns physical pixels
         // (without this, on high-DPI displays, the rect is in logical pixels but
         // CopyFromScreen uses physical pixels, causing the screenshot to be cropped)
         try { SetProcessDPIAware(); } catch { }
 
         FoundWindow = IntPtr.Zero;
+        VmName = vmName ?? "";
         EnumWindows(new EnumWindowsProc(EnumCallback), IntPtr.Zero);
 
         if (FoundWindow == IntPtr.Zero) return null;
@@ -392,9 +395,17 @@ public class Win32Capture {
         }
     }
 
+    # The window title may carry only the VM name, which sdb lists as the
+    # third column of this serial's `sdb devices` line.
+    $vmName = ""
+    foreach ($line in @(Invoke-Native -Exe $SdbPath -Arguments @('devices'))) {
+        $cols = "$line".Trim() -split '\s+'
+        if ($cols.Count -ge 3 -and $cols[0] -eq $DeviceSerial) { $vmName = $cols[2]; break }
+    }
+
     # Capture the emulator window
     $tempPng = New-TempPath ".png"
-    $result = [Win32Capture]::CaptureEmulator($tempPng)
+    $result = [Win32Capture]::CaptureEmulator($tempPng, $vmName)
 
     if (-not $result) {
         Write-Warn "No emulator window found or capture failed - skipping"

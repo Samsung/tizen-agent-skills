@@ -108,6 +108,16 @@ below use those release tags.
 
 ### Fixed
 
+- **Emulator screenshots no longer stay black when the window holds GL content.** With GPU
+  acceleration the emulator draws its display with GL, so the window's own buffer and the
+  on-device dumps can come back solid black. `tizen-screenshot` now cuts the window out of a
+  root-window capture on Linux when `xwd -id` returns one flat color, and adds a macOS
+  host-side step: it finds the emulator window with CoreGraphics, captures it with
+  `screencapture -l` and, when that is solid, captures the window's screen area with
+  `screencapture -R`. That step needs the Screen Recording permission and says so when it is
+  missing. On every OS the emulator window is also matched by the VM name `sdb devices` lists
+  for the serial.
+
 - **The `dali-demo` Platform template no longer stays black on Tizen 11.** Tizen 11 creates the
   first DALi window hidden at 1×1 when no home screen shows it. The template now calls
   `window.Show()`, and `window.Maximize(true)` when the DALi headers have it (DALi 3 / Tizen 11;
