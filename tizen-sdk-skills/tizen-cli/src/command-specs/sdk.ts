@@ -444,11 +444,11 @@ export const SDK_SPECS: CommandSpec[] = [
       },
       {
         flags: "--width <px>",
-        description: "Window width (run; default: 480)",
+        description: "Window width (run; default: 1920)",
       },
       {
         flags: "--height <px>",
-        description: "Window height (run; default: 800)",
+        description: "Window height (run; default: 1080)",
       },
       {
         flags: "--break <spec>",

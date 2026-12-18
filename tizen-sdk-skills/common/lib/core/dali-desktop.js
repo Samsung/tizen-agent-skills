@@ -130,6 +130,9 @@ const APT_PACKAGES = [
 const APP_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 const READY_MARKER = "Adaptor::Start: Started";
 const GRACE_MS = 2000;
+// TV emulator resolution (1080p).
+const WINDOW_WIDTH = 1920;
+const WINDOW_HEIGHT = 1080;
 // Libraries and apps are built with debug info so an app can be stepped into.
 const BUILD_TYPE = "Debug";
 const LAUNCH_NAME = "DALi: Debug";
@@ -1431,8 +1434,8 @@ function vscodeFileContents(target, paths, host) {
           cwd: "${workspaceFolder}",
           env: {
             ...runEnv,
-            DALI_WINDOW_WIDTH: "480",
-            DALI_WINDOW_HEIGHT: "800",
+            DALI_WINDOW_WIDTH: String(WINDOW_WIDTH),
+            DALI_WINDOW_HEIGHT: String(WINDOW_HEIGHT),
           },
           preLaunchTask: BUILD_TASK,
         },
@@ -1617,8 +1620,8 @@ async function run({ project, workspace, width, height, timeout = 20 } = {}) {
   const child = spawn(built.binary, [], {
     cwd: projectDir,
     env: daliEnvVars(paths, host, {
-      DALI_WINDOW_WIDTH: String(width || 480),
-      DALI_WINDOW_HEIGHT: String(height || 800),
+      DALI_WINDOW_WIDTH: String(width || WINDOW_WIDTH),
+      DALI_WINDOW_HEIGHT: String(height || WINDOW_HEIGHT),
     }),
     detached: true,
     stdio: ["ignore", fd, fd],
@@ -1650,7 +1653,10 @@ async function run({ project, workspace, width, height, timeout = 20 } = {}) {
     binary: built.binary,
     pid: child.pid,
     log,
-    window: { width: Number(width || 480), height: Number(height || 800) },
+    window: {
+      width: Number(width || WINDOW_WIDTH),
+      height: Number(height || WINDOW_HEIGHT),
+    },
     stop_command:
       host.platform === "win32"
         ? `taskkill /PID ${child.pid}`
@@ -1915,8 +1921,8 @@ async function debug({
   const win = host.platform === "win32";
   const runEnv = {
     ...(win ? {} : daliOnlyEnv(paths, host)),
-    DALI_WINDOW_WIDTH: String(width || 480),
-    DALI_WINDOW_HEIGHT: String(height || 800),
+    DALI_WINDOW_WIDTH: String(width || WINDOW_WIDTH),
+    DALI_WINDOW_HEIGHT: String(height || WINDOW_HEIGHT),
   };
   const res = await runLldb(lldbArgs(built.binary, runEnv, breaks, prints), {
     env: win ? daliEnvVars(paths, host) : undefined,

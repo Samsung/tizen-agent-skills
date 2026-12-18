@@ -192,7 +192,7 @@ stops with an assert when the window is created.
 tizen-sdk dali-desktop --action run --project ~/dali-apps/HelloDali
 ```
 
-A 480×800 window opens (`--width`, `--height` to change it). Clicking the red button turns the blue
+A 1920×1080 window opens (`--width`, `--height` to change it). Clicking the red button turns the blue
 square green. `run` waits for DALi's start-up log and succeeds only when the app is still alive two
 seconds later. The result carries the `pid`, the log (`build/run.log`) and `stop_command`. The app
 keeps running, so stop it before the next `run`.

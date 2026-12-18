@@ -328,7 +328,7 @@ then runs `dali-desktop --action create`. The app holds `CMakeLists.txt`, `src/m
 ### DALi Desktop: Run App
 
 Asks for the app folder, then runs `dali-desktop --action run`: it builds the app and opens a
-480×800 window. The result gives the `pid` and the command that stops the app.
+1920×1080 window. The result gives the `pid` and the command that stops the app.
 
 ### DALi Desktop: Debug App
 

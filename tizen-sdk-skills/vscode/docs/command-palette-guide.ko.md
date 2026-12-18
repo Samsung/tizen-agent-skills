@@ -327,7 +327,7 @@ DALi 빌드 여부(`dali_env_ready`)를 보여 주고, `next_step`이 다음에 
 
 ### DALi Desktop: Run App
 
-앱 폴더를 물은 뒤 `dali-desktop --action run`을 실행합니다. 앱을 빌드하고 480×800 창을 띄웁니다.
+앱 폴더를 물은 뒤 `dali-desktop --action run`을 실행합니다. 앱을 빌드하고 1920×1080 창을 띄웁니다.
 결과에 `pid`와 앱을 종료하는 명령이 나옵니다.
 
 ### DALi Desktop: Debug App
