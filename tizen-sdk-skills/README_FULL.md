@@ -525,6 +525,7 @@ before the plugin moved to this repository are not republished here.
 - [.NET Setup E2E](docs/sdk-install/DOTNET_SETUP_E2E.en.md)
 - [Development Environments](docs/DEVELOPMENT_ENVIRONMENTS.en.md) — the six app development environments (DotNET, Web, Native, TV, GBS, DALi desktop) compared
 - [DALi Desktop Development Guide](docs/dali-desktop/dali-desktop-guide.en.md) — DALi3 C++ apps in a desktop window on macOS, Ubuntu or Windows
+- [DALi Desktop App UI Test Guide](docs/dali-desktop/dali-desktop-uitest-guide.en.md) — UI test scripts for DALi desktop apps, step by step, and what each failure means
 - [TV SDK Setup](docs/tv-setup/TV_SDK_SETUP.en.md)
 - [WSL Emulator Guide](docs/wsl/WSL_EMULATOR_GUIDE.en.md)
 - [RDS / Fast Deploy Plan](docs/rds/RDS_FAST_DEPLOY_PLAN.en.md)

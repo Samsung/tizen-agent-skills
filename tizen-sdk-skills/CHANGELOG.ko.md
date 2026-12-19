@@ -15,6 +15,20 @@
 
 ### 추가
 
+- **DALi 데스크톱 앱 UI 테스트 (`dali-desktop uitest`).** `uitest`는 `build-uitest/`에서
+  `-DDALI_UITEST=ON`으로 앱을 빌드하고 `uitests/*.txt`를 실제 창에서 실행합니다. `click`은
+  automation ID로 찾은 View를 누르고, `expect`는 `Label` 글자를 비교하고, `wait`는 기다립니다.
+  `total`/`passed`를, 실패하면 실패한 모든 단계와 기대값·실제값을 담은 `test_failed`를 돌려줍니다.
+  `click`은 숨은 View, 비활성 View, 클릭으로 이어지지 않은 터치를 실패로 보고, 실패한 단계마다
+  스크린샷을 남깁니다. 앱이 죽거나 멈추면 마지막 단계와 로그 끝부분을 돌려주며, macOS 크래시
+  리포터가 죽은 앱을 잡고 있어도 기다리다 멈추지 않습니다.
+  훅은 `src/dali-uitest.h`와 `DALI_UITEST_ENABLE(application);` 한 줄이며, `DALI_UITEST`가 없으면
+  매크로가 빈 코드가 되므로 `build`, `run`, `debug`와 패키지 빌드에는 테스트 코드가 들어가지
+  않습니다. `create --template counter`가 훅과 `uitests/counter.txt`를 함께 만들고, 훅이 없는 앱은
+  추가할 줄을 알려 주며 거부합니다. 스킬은 에이전트가 새 앱을 처음부터 automation ID와 UI 테스트
+  스크립트를 넣어 작성하게 합니다. macOS에서는 `Dali::Timer`가 울리지 않아(adaptor의
+  `TimerMac::Start()`가 새 타이머를 건너뜀) 훅은 작업 스레드와 `EventThreadCallback`으로 단계를
+  진행합니다. macOS(Apple Silicon)에서 검증했습니다.
 - **DALi 데스크톱 개발 (`tizen-dali-desktop`).** 새 스킬과 runner(`dali-desktop-cli.js`)가
   개발자 PC에서 DALi3 라이브러리(dalihub `dali-core`, `dali-adaptor`, `dali-ui`, master)를
   빌드하고, DALi C++ 앱을 만들고 빌드해 데스크톱 창으로 실행합니다. 에뮬레이터, 패키징, 서명이

@@ -10,6 +10,7 @@
  *   node <plugin>/lib/cli/dali-desktop-cli.js create --name <AppName> [--parent-path <dir>] [--template basic|counter]
  *   node <plugin>/lib/cli/dali-desktop-cli.js build  --project <dir> [--workspace <dir>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js test   --project <dir> [--workspace <dir>]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js uitest --project <dir> [--script <file>] [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir> [--workspace <dir>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
@@ -27,6 +28,7 @@ const {
   create,
   build,
   test,
+  uitest,
   run,
   vscode,
   debug,
@@ -38,6 +40,7 @@ const USAGE =
   "check [--workspace <dir>] | setup [--workspace <dir>] [--skip-deps] [--latest] [--jobs <n>] | " +
   "create --name <AppName> [--parent-path <dir>] [--template basic|counter] | build --project <dir> [--workspace <dir>] | " +
   "test --project <dir> [--workspace <dir>] | " +
+  "uitest --project <dir> [--script <file>] [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>] | " +
   "run --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>] | " +
   "vscode --project <dir> [--workspace <dir>] | " +
   "debug --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>] [--workspace <dir>]";
@@ -58,12 +61,23 @@ const { options, positional } = parseArgsOrExit(
     "--timeout": "timeout",
     "--break": "breakAt",
     "--print": "print",
+    "--script": "script",
   },
   { "--skip-deps": "skipDeps", "--latest": "latest" },
 );
 
 const [action = "check", ...extra] = positional;
-const actions = { check, setup, create, build, test, run, vscode, debug };
+const actions = {
+  check,
+  setup,
+  create,
+  build,
+  test,
+  uitest,
+  run,
+  vscode,
+  debug,
+};
 if (!actions[action] || extra.length) {
   exitWithUsageError(
     COMMAND,

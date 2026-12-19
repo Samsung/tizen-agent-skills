@@ -406,19 +406,20 @@ export const SDK_SPECS: CommandSpec[] = [
   {
     name: "dali-desktop",
     description:
-      "DALi3 desktop development without an emulator: check the host, set up (build dalihub dali-core, dali-adaptor and dali-ui into <workspace>/dali-env; 30-90 min the first time, incremental after), create a DALi C++ app (optionally with a DALi-free model and its unit test), build it, run its unit tests, run it in a desktop window, debug it with lldb (stop at a breakpoint or crash and return the stack and variables), or write the VS Code debugging files (CodeLLDB). Everything is built with debug info. Verified on macOS (Apple Silicon), Ubuntu and Windows.",
+      "DALi3 desktop development without an emulator: check the host, set up (build dalihub dali-core, dali-adaptor and dali-ui into <workspace>/dali-env; 30-90 min the first time, incremental after), create a DALi C++ app (optionally with a DALi-free model and its unit test), build it, run its unit tests, run its UI tests (click and check views by automation ID in the real window), run it in a desktop window, debug it with lldb (stop at a breakpoint or crash and return the stack and variables), or write the VS Code debugging files (CodeLLDB). Everything is built with debug info. Verified on macOS (Apple Silicon), Ubuntu and Windows.",
     requiresSdk: false,
     options: [
       {
         flags: "--action <action>",
         description:
-          "Action: check (host and workspace state), setup (build DALi), create (new app), build (build an app), test (build and run the app's CTest tests), run (build and open the app window), debug (run under lldb; report the stop, stack and variables) or vscode (write .vscode launch/tasks files for CodeLLDB debugging)",
+          "Action: check (host and workspace state), setup (build DALi), create (new app), build (build an app), test (build and run the app's CTest tests), uitest (build with the UI test hook and run uitests/*.txt in the app window), run (build and open the app window), debug (run under lldb; report the stop, stack and variables) or vscode (write .vscode launch/tasks files for CodeLLDB debugging)",
         choices: [
           "check",
           "setup",
           "create",
           "build",
           "test",
+          "uitest",
           "run",
           "vscode",
           "debug",
@@ -436,7 +437,8 @@ export const SDK_SPECS: CommandSpec[] = [
       },
       {
         flags: "--parent-path <dir>",
-        description: "Folder to create the app in (create; default: cwd)",
+        description:
+          "Folder to create the app in (create; default: ~/dali-apps)",
       },
       {
         flags: "--template <template>",
@@ -447,15 +449,20 @@ export const SDK_SPECS: CommandSpec[] = [
       {
         flags: "--project <dir>",
         description:
-          "App folder with CMakeLists.txt (build, test, run, vscode, debug)",
+          "App folder with CMakeLists.txt (build, test, uitest, run, vscode, debug)",
+      },
+      {
+        flags: "--script <file>",
+        description:
+          "One UI test script to run (uitest; default: every uitests/*.txt)",
       },
       {
         flags: "--width <px>",
-        description: "Window width (run; default: 1920)",
+        description: "Window width (run, uitest; default: 1280)",
       },
       {
         flags: "--height <px>",
-        description: "Window height (run; default: 1080)",
+        description: "Window height (run, uitest; default: 720)",
       },
       {
         flags: "--break <spec>",
@@ -470,7 +477,7 @@ export const SDK_SPECS: CommandSpec[] = [
       {
         flags: "--timeout <s>",
         description:
-          "Seconds to wait: for start-up (run; default 20) or for a stop (debug; default 60)",
+          "Seconds to wait: for start-up (run; default 20), for a stop (debug; default 60) or for each UI test script (uitest; default 60)",
       },
       {
         flags: "--skip-deps",
@@ -498,6 +505,7 @@ export const SDK_SPECS: CommandSpec[] = [
         latest: !!o.latest,
         breakAt: o.break,
         print: o.print,
+        script: o.script,
         ...(o.timeout !== undefined ? { timeout: o.timeout } : {}),
       };
       return daliDesktop[o.action](opts);

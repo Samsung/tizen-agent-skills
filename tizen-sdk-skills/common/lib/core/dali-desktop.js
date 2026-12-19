@@ -1015,9 +1015,28 @@ add_test(NAME counter_model COMMAND ${name}-model-test)
 `;
 }
 
+/**
+ * The UI test hook switch. Off by default, so build, run, debug and any
+ * package build leave src/dali-uitest.h out; the uitest action turns it on in
+ * its own build folder.
+ */
+function cmakeUitestBlock(name) {
+  return `
+# UI test hook (src/dali-uitest.h). Off by default: only the dali-desktop
+# uitest action builds with -DDALI_UITEST=ON, so no other binary carries it.
+option(DALI_UITEST "Build the UI test hook" OFF)
+if(DALI_UITEST)
+  target_compile_definitions(${name} PRIVATE DALI_UITEST)
+endif()
+`;
+}
+
 function cmakeListsTemplate(name, template = "basic") {
   return (
-    cmakeAppBlock(name) + (template === "counter" ? cmakeTestBlock(name) : "")
+    cmakeAppBlock(name) +
+    (template === "counter"
+      ? cmakeUitestBlock(name) + cmakeTestBlock(name)
+      : "")
   );
 }
 
@@ -1190,6 +1209,7 @@ const COUNTER_MAIN_CPP = `#include <dali-ui-foundation/dali-ui-foundation.h>
 #include <string>
 
 #include "counter_model.h"
+#include "dali-uitest.h"
 
 using namespace Dali;
 using namespace Dali::Ui;
@@ -1312,6 +1332,9 @@ int DALI_EXPORT_API main(int argc, char** argv)
   UiConfig config = UiConfig::New();
   config.Apply();
   AppController controller(application);
+  // Runs uitests/*.txt under the dali-desktop uitest action; compiles to
+  // nothing unless the app is built with -DDALI_UITEST=ON.
+  DALI_UITEST_ENABLE(application);
   application.MainLoop();
   return 0;
 }
@@ -1384,13 +1407,388 @@ int main()
 }
 `;
 
+/**
+ * The UI test hook an app includes. It drives the real window: views are
+ * found by automation ID, touch goes in through EventFeeder and text is read
+ * back, one step every TICK_MS. A worker thread paces the steps through
+ * EventThreadCallback because Dali::Timer never fires on macOS: the adaptor's
+ * TimerMac::Start() skips a timer that CFRunLoopTimerIsValid() already reports
+ * as valid, which a new timer is.
+ */
+const UITEST_HEADER = `#pragma once
+
+// UI test hook. Built only with -DDALI_UITEST (the dali-desktop uitest
+// action); otherwise DALI_UITEST_ENABLE expands to nothing and no test code
+// reaches the binary.
+//
+// The script (path in DALI_UITEST_SCRIPT) has one step per line; # starts a
+// comment:
+//   click  <automation-id>          touch the centre of the view; fails when the
+//                                   view is hidden or disabled, or when the touch
+//                                   does not click it (another view covers it)
+//   expect <automation-id> <text>   the view's text equals <text>
+//   wait   <ms>                     let an animation or a load finish
+// Each step prints a "UITEST ok|FAIL step N: ..." line and the run ends with
+// "UITEST RESULT PASS|FAIL"; then the app quits. With DALI_UITEST_SHOTS set, a
+// failed step saves the window as <DALI_UITEST_SHOTS>-step<N>.png and prints
+// "UITEST SHOT step N: <path>".
+
+#ifdef DALI_UITEST
+
+#include <dali-ui-foundation/dali-ui-foundation.h>
+#include <dali/devel-api/adaptor-framework/application.h>
+#include <dali/devel-api/adaptor-framework/event-feeder.h>
+#include <dali/devel-api/adaptor-framework/event-thread-callback.h>
+#include <dali/devel-api/events/touch-point.h>
+#include <dali/public-api/adaptor-framework/capture.h>
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <memory>
+#include <set>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace DaliUiTest
+{
+// One step every TICK_MS. A worker thread wakes the event thread through
+// EventThreadCallback; Dali::Timer is not used because it never fires on macOS.
+constexpr int TICK_MS = 200;
+
+class Runner : public Dali::ConnectionTracker
+{
+public:
+  explicit Runner(Dali::Application& application)
+  : mApplication(application)
+  {
+    const char* script = std::getenv("DALI_UITEST_SCRIPT");
+    if(!script)
+    {
+      return;
+    }
+    std::ifstream in(script);
+    if(!in)
+    {
+      std::printf("UITEST ERROR cannot read %s\\n", script);
+      std::fflush(stdout);
+      return;
+    }
+    for(std::string line; std::getline(in, line);)
+    {
+      if(!line.empty() && line.back() == '\\r')
+      {
+        line.pop_back();
+      }
+      const size_t first = line.find_first_not_of(" \\t");
+      if(first != std::string::npos && line[first] != '#')
+      {
+        mSteps.push_back(line.substr(first));
+      }
+    }
+    if(const char* shots = std::getenv("DALI_UITEST_SHOTS"))
+    {
+      mShotPrefix = shots;
+    }
+    mApplication.InitSignal().Connect(this, &Runner::OnInit);
+    mApplication.TerminateSignal().Connect(this, &Runner::OnTerminate);
+  }
+
+  ~Runner()
+  {
+    Stop();
+  }
+
+private:
+  void OnInit(Dali::Application)
+  {
+    // Let the first frames lay out the views before touching them.
+    mSkip    = 500 / TICK_MS;
+    mTrigger = std::make_unique<Dali::EventThreadCallback>(Dali::MakeCallback(this, &Runner::OnTick));
+    mTicker  = std::thread([this] {
+      while(!mDone)
+      {
+        std::this_thread::sleep_for(std::chrono::milliseconds(TICK_MS));
+        if(!mDone)
+        {
+          mTrigger->Trigger();
+        }
+      }
+    });
+  }
+
+  // Stop() runs on TerminateSignal and again on destruction, so the worker
+  // thread is joined even if the main loop ends without that signal.
+  void OnTerminate(Dali::Application)
+  {
+    Stop();
+  }
+
+  void Stop()
+  {
+    mDone = true;
+    if(mTicker.joinable())
+    {
+      mTicker.join();
+    }
+    mTrigger.reset();
+  }
+
+  void OnTick()
+  {
+    if(mDone)
+    {
+      return;
+    }
+    if(mPendingUp)
+    {
+      Feed(Dali::PointState::UP, mTouchAt);
+      mPendingUp    = false;
+      mPendingCheck = true;
+      return;
+    }
+    if(mPendingCheck)
+    {
+      // The click signal of an InteractiveView comes with the UP event.
+      mPendingCheck  = false;
+      const bool hit = !mVerifyClick || mClicked;
+      Report(mClickStep, hit, "click " + mClickId + (hit ? "" : ": the touch did not click it (another view covers it?)"));
+      return;
+    }
+    if(mSkip > 0)
+    {
+      --mSkip;
+      return;
+    }
+    if(mNext >= mSteps.size())
+    {
+      // Let pending screenshots finish, for up to 3 s.
+      if(mShotsPending > 0 && mFinishWait++ < 3000 / TICK_MS)
+      {
+        return;
+      }
+      std::printf("UITEST RESULT %s (%zu steps, %d failed)\\n", mFailures ? "FAIL" : "PASS", mSteps.size(), mFailures);
+      std::fflush(stdout);
+      mDone = true;
+      mApplication.Quit();
+      return;
+    }
+    const size_t       index = mNext++;
+    std::istringstream step(mSteps[index]);
+    std::string        verb, id;
+    step >> verb >> id;
+    if(verb == "click")
+    {
+      Click(index, id);
+    }
+    else if(verb == "expect")
+    {
+      std::string text;
+      std::getline(step >> std::ws, text);
+      Expect(index, id, text);
+    }
+    else if(verb == "wait")
+    {
+      mSkip = std::atoi(id.c_str()) / TICK_MS;
+      Report(index, true, "wait " + id);
+    }
+    else
+    {
+      Report(index, false, "unknown step: " + mSteps[index]);
+    }
+  }
+
+  void Click(size_t index, const std::string& id)
+  {
+    Dali::Ui::View view = Find(id);
+    if(!view)
+    {
+      Report(index, false, "click " + id + ": no view with this automation ID");
+      return;
+    }
+    if(!view.IsEffectivelyVisible())
+    {
+      Report(index, false, "click " + id + ": the view is hidden");
+      return;
+    }
+    Dali::Ui::InteractiveView interactive = Dali::Ui::InteractiveView::DownCast(view);
+    if(interactive && (!interactive.IsClickable() || interactive.IsPseudoDisabled()))
+    {
+      Report(index, false, "click " + id + ": the view is disabled");
+      return;
+    }
+    // An InteractiveView reports the click, so the step checks that the touch
+    // reached it; other views only receive the touch.
+    mVerifyClick = static_cast<bool>(interactive);
+    mClicked     = false;
+    if(interactive && mWatched.insert(interactive.GetId()).second)
+    {
+      interactive.ConnectClickedSignal(this, [this](Dali::Ui::View, Dali::Ui::InputEvent) { mClicked = true; });
+    }
+    // Centre of the view on screen; the screen position is that of the pivot.
+    const Dali::Vector2 position = view.GetScreenPosition();
+    const Dali::Vector3 size     = view.GetCurrentSize();
+    const Dali::Vector3 pivot    = view.GetPivot();
+    mTouchAt                     = Dali::Vector2(position.x + size.x * (0.5f - pivot.x), position.y + size.y * (0.5f - pivot.y));
+    Feed(Dali::PointState::DOWN, mTouchAt);
+    mPendingUp = true;
+    mClickStep = index;
+    mClickId   = id;
+  }
+
+  void Expect(size_t index, const std::string& id, const std::string& expected)
+  {
+    Dali::Ui::Label label = Dali::Ui::Label::DownCast(Find(id));
+    if(!label)
+    {
+      Report(index, false, "expect " + id + ": no label with this automation ID");
+      return;
+    }
+    const std::string actual = label.GetText().CStr();
+    Report(index, actual == expected, "expect " + id + " \\"" + expected + "\\", got \\"" + actual + "\\"");
+  }
+
+  Dali::Ui::View Find(const std::string& id)
+  {
+    return Search(mApplication.GetWindow().GetRootLayer(), id);
+  }
+
+  static Dali::Ui::View Search(Dali::Actor actor, const std::string& id)
+  {
+    Dali::Ui::View view = Dali::Ui::View::DownCast(actor);
+    if(view && std::string(view.GetAutomationId().CStr()) == id)
+    {
+      return view;
+    }
+    for(uint32_t i = 0; i < actor.GetChildCount(); ++i)
+    {
+      Dali::Ui::View found = Search(actor.GetChildAt(i), id);
+      if(found)
+      {
+        return found;
+      }
+    }
+    return Dali::Ui::View();
+  }
+
+  void Feed(Dali::PointState::Type state, Dali::Vector2 at)
+  {
+    Dali::TouchPoint point(0, state, at.x, at.y);
+    Dali::EventFeeder::FeedTouchPoint(point, ++mTime * TICK_MS);
+  }
+
+  void Report(size_t index, bool ok, const std::string& what)
+  {
+    if(!ok)
+    {
+      ++mFailures;
+    }
+    std::printf("UITEST %s step %zu: %s\\n", ok ? "ok" : "FAIL", index + 1, what.c_str());
+    std::fflush(stdout);
+    if(!ok)
+    {
+      Shot(index);
+    }
+  }
+
+  // Saves the window as it looks when a step fails.
+  void Shot(size_t index)
+  {
+    if(mShotPrefix.empty())
+    {
+      return;
+    }
+    Dali::Layer         root    = mApplication.GetWindow().GetRootLayer();
+    const Dali::Vector3 size    = root.GetCurrentSize();
+    const std::string   path    = mShotPrefix + "-step" + std::to_string(index + 1) + ".png";
+    Dali::Capture       capture = Dali::Capture::New();
+    capture.FinishedSignal().Connect(this, &Runner::OnShot);
+    mShots.emplace_back(capture, std::make_pair(index + 1, path));
+    ++mShotsPending;
+    capture.Start(root, Dali::Vector2(size.x, size.y), path.c_str());
+  }
+
+  void OnShot(Dali::Capture capture, Dali::Capture::FinishState state)
+  {
+    for(auto& shot : mShots)
+    {
+      if(shot.first == capture)
+      {
+        if(state == Dali::Capture::FinishState::SUCCEEDED)
+        {
+          std::printf("UITEST SHOT step %zu: %s\\n", shot.second.first, shot.second.second.c_str());
+        }
+        else
+        {
+          std::printf("UITEST SHOT-FAILED step %zu\\n", shot.second.first);
+        }
+        std::fflush(stdout);
+      }
+    }
+    --mShotsPending;
+  }
+
+  Dali::Application&                         mApplication;
+  std::vector<std::string>                   mSteps;
+  std::unique_ptr<Dali::EventThreadCallback> mTrigger;
+  std::thread                                mTicker;
+  std::atomic<bool>                          mDone{false};
+  size_t                                     mNext      = 0;
+  int                                        mSkip      = 0;
+  int                                        mFailures  = 0;
+  bool                                       mPendingUp = false;
+  Dali::Vector2                              mTouchAt;
+  int                                        mTime = 0;
+  // click verification
+  bool               mPendingCheck = false;
+  bool               mVerifyClick  = false;
+  bool               mClicked      = false;
+  size_t             mClickStep    = 0;
+  std::string        mClickId;
+  std::set<uint32_t> mWatched;
+  // screenshots of failed steps
+  std::string                                                            mShotPrefix;
+  std::vector<std::pair<Dali::Capture, std::pair<size_t, std::string>>> mShots;
+  int                                                                    mShotsPending = 0;
+  int                                                                    mFinishWait   = 0;
+};
+} // namespace DaliUiTest
+
+#define DALI_UITEST_ENABLE(application) DaliUiTest::Runner daliUiTestRunner(application)
+
+#else
+
+#define DALI_UITEST_ENABLE(application) ((void)0)
+
+#endif
+`;
+
+const COUNTER_UITEST = `# UI test of the counter: the buttons change the value shown.
+# Run it with the dali-desktop uitest action.
+expect counter-value Count: 0
+click  counter-increment
+click  counter-increment
+expect counter-value Count: 2
+click  counter-decrement
+expect counter-value Count: 1
+click  counter-reset
+expect counter-value Count: 0
+`;
+
 /** Files of a template, relative to the app folder. */
 function templateFiles(name, template) {
   const files = { "CMakeLists.txt": cmakeListsTemplate(name, template) };
   if (template === "counter") {
     files["src/main.cpp"] = COUNTER_MAIN_CPP;
     files["src/counter_model.h"] = COUNTER_MODEL_H;
+    files["src/dali-uitest.h"] = UITEST_HEADER;
     files["tests/counter_model_test.cpp"] = COUNTER_TEST_CPP;
+    files["uitests/counter.txt"] = COUNTER_UITEST;
   } else {
     files["src/main.cpp"] = MAIN_CPP;
   }
@@ -1460,11 +1858,11 @@ function appTargetName(projectDir) {
   return m ? m[1] : null;
 }
 
-function binaryPath(projectDir, target, host) {
+function binaryPath(projectDir, target, host, buildDir = "build") {
   // The Visual Studio generator puts each configuration in its own folder.
   return host.platform === "win32"
-    ? path.join(projectDir, "build", BUILD_TYPE, `${target}.exe`)
-    : path.join(projectDir, "build", target);
+    ? path.join(projectDir, buildDir, BUILD_TYPE, `${target}.exe`)
+    : path.join(projectDir, buildDir, target);
 }
 
 // Ninja on Windows needs a Visual Studio developer prompt to find MSVC; the
@@ -1583,7 +1981,18 @@ function staleCache(bld, configureArgs) {
   );
 }
 
-function buildApp(env, projectDir, paths, host) {
+/**
+ * Configures and builds the app in <projectDir>/<buildDir>. uitest builds in
+ * its own folder with -DDALI_UITEST=ON, so the build/ binary of build, run
+ * and debug never carries the UI test hook.
+ */
+function buildApp(
+  env,
+  projectDir,
+  paths,
+  host,
+  { buildDir = "build", cmakeArgs = [] } = {},
+) {
   if (!fs.existsSync(path.join(projectDir, "CMakeLists.txt"))) {
     return {
       failure: formatError(
@@ -1623,10 +2032,10 @@ function buildApp(env, projectDir, paths, host) {
       ),
     };
   }
-  const bld = path.join(projectDir, "build");
+  const bld = path.join(projectDir, buildDir);
   // A build folder configured with another generator (Ninja from an older
   // plugin) or platform makes CMake refuse to configure: drop only its cache.
-  const args = appConfigureArgs(host);
+  const args = [...appConfigureArgs(host), ...cmakeArgs];
   if (staleCache(bld, args)) {
     fs.rmSync(path.join(bld, "CMakeCache.txt"), { force: true });
     fs.rmSync(path.join(bld, "CMakeFiles"), { recursive: true, force: true });
@@ -1673,7 +2082,10 @@ function buildApp(env, projectDir, paths, host) {
       ),
     };
   }
-  return { binary: binaryPath(projectDir, target, host), log: res.log };
+  return {
+    binary: binaryPath(projectDir, target, host, buildDir),
+    log: res.log,
+  };
 }
 
 async function build({ project, workspace } = {}) {
@@ -1821,6 +2233,306 @@ async function test({ project, workspace } = {}) {
     log: res.log,
     status: "passed",
   });
+}
+
+// -------------------------------------------------------------- uitest ----
+
+const UITEST_BUILD_DIR = "build-uitest";
+
+/**
+ * The step lines, result and errors one uitests/*.txt run printed (see
+ * UITEST_HEADER). result is null when the app ended before the last step:
+ * a crash or a timeout.
+ */
+function parseUitestLog(text) {
+  const steps = [
+    ...text.matchAll(/UITEST (ok|FAIL) step (\d+): (.*?)\r?$/gm),
+  ].map((m) => ({ ok: m[1] === "ok", step: Number(m[2]), text: m[3] }));
+  const result = (text.match(/UITEST RESULT (PASS|FAIL)\b/) || [])[1] || null;
+  const errors = [...text.matchAll(/UITEST ERROR (.*?)\r?$/gm)].map(
+    (m) => m[1],
+  );
+  const shots = Object.fromEntries(
+    [...text.matchAll(/UITEST SHOT step (\d+): (.*?)\r?$/gm)].map((m) => [
+      Number(m[1]),
+      m[2],
+    ]),
+  );
+  return { steps, result, errors, shots };
+}
+
+/**
+ * What an app lacks to run UI tests, as the lines to add, or null when it has
+ * the hook: the CMake switch and the DALI_UITEST_ENABLE call. The header
+ * itself the uitest action writes when it is missing.
+ */
+function uitestHookProblem(projectDir, target) {
+  const missing = [];
+  let cmake = "";
+  try {
+    cmake = fs.readFileSync(path.join(projectDir, "CMakeLists.txt"), "utf8");
+  } catch {
+    // buildApp reports the missing CMakeLists.txt
+  }
+  if (!/\bDALI_UITEST\b/.test(cmake)) {
+    missing.push(
+      `CMakeLists.txt, after add_executable(${target} ...):${cmakeUitestBlock(target)}`,
+    );
+  }
+  const src = path.join(projectDir, "src");
+  const calls = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return false;
+    }
+    return entries.some((e) =>
+      e.isDirectory()
+        ? calls(path.join(dir, e.name))
+        : /\.(cpp|cc|cxx|h|hpp)$/.test(e.name) &&
+          fs
+            .readFileSync(path.join(dir, e.name), "utf8")
+            .includes("DALI_UITEST_ENABLE("),
+    );
+  };
+  if (!calls(src)) {
+    missing.push(
+      '#include "dali-uitest.h" in the file with main(), and in main() after the app controller is created: DALI_UITEST_ENABLE(application);',
+    );
+  }
+  return missing.length
+    ? `${projectDir} has no UI test hook. Add:\n- ${missing.join("\n- ")}\nThe views a test touches or reads need an automation ID (View::SetAutomationId); create --template counter shows a complete example.`
+    : null;
+}
+
+/** The uitests/*.txt scripts, or the one --script names. */
+function uitestScripts(projectDir, script) {
+  if (script) return [path.resolve(projectDir, script)];
+  const dir = path.join(projectDir, "uitests");
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((n) => n.endsWith(".txt"));
+  } catch {
+    // no uitests folder: no scripts
+  }
+  return names.sort().map((n) => path.join(dir, n));
+}
+
+/**
+ * Why a script run failed apart from its steps, or null: the app did not
+ * start, the hook reported an error, no result came before the timeout or
+ * the app ended without one, or it exited non-zero (a crash while quitting
+ * counts too, even after "UITEST RESULT PASS").
+ */
+function uitestFailureReason(parsed, out, timeout) {
+  const exit = out.code ?? out.signal;
+  if (out.error) return `could not start the app: ${out.error}`;
+  if (parsed.errors.length) return parsed.errors.join("; ");
+  if (out.timedOut && !parsed.result)
+    return `no result within ${timeout}s; it stopped after step ${parsed.steps.length}${out.stuck ? ", and the app did not end when killed (a crashed app the system crash reporter still holds stays like this)" : ""}`;
+  if (!parsed.result)
+    return `the app ended after step ${parsed.steps.length} without a result (exit ${exit})`;
+  if (out.code !== 0) return `the app exited with ${exit} after its result`;
+  return null;
+}
+
+/**
+ * The last lines of a script's log without DALi's INFO lines, which fill it
+ * (every frame and touch): what the app and the hook printed last.
+ */
+function uitestLogTail(log, n = 15) {
+  return tailFile(log, 400)
+    .filter((l) => !/\bINFO:/.test(l))
+    .slice(-n);
+}
+
+/** Why --width/--height are refused (run, uitest), or null. */
+function windowSizeProblem(width, height) {
+  for (const [flag, v] of [
+    ["--width", width],
+    ["--height", height],
+  ]) {
+    if (v !== undefined && !/^[1-9][0-9]{1,4}$/.test(String(v))) {
+      return `${flag} must be a positive integer.`;
+    }
+  }
+  return null;
+}
+
+const STOP_GRACE_MS = 5000;
+
+/**
+ * Runs the app on one script until it quits or timeoutMs passes. After the
+ * timeout it kills the app and waits STOP_GRACE_MS at most: a crashed app the
+ * macOS crash reporter still holds ignores even SIGKILL and sends no exit.
+ */
+function runUitestScript(binary, cwd, env, log, timeoutMs) {
+  return new Promise((resolve) => {
+    const fd = fs.openSync(log, "w");
+    const child = spawn(binary, [], {
+      cwd,
+      env,
+      stdio: ["ignore", fd, fd],
+    });
+    fs.closeSync(fd);
+    let timedOut = false;
+    let done = false;
+    let grace;
+    const finish = (out) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      clearTimeout(grace);
+      resolve({ ...out, timedOut });
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+      grace = setTimeout(() => {
+        child.kill("SIGKILL");
+        child.unref();
+        finish({ code: null, signal: null, stuck: true });
+      }, STOP_GRACE_MS);
+    }, timeoutMs);
+    child.on("error", (e) => finish({ code: null, error: e.message }));
+    child.on("exit", (code, signal) => finish({ code, signal }));
+  });
+}
+
+async function uitest({
+  project,
+  workspace,
+  script,
+  width,
+  height,
+  timeout = 60,
+} = {}) {
+  const env = new Envelope(COMMAND);
+  const host = detectHost();
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const projectDir = path.resolve(project || process.cwd());
+  const hasCmake = fs.existsSync(path.join(projectDir, "CMakeLists.txt"));
+  const target = hasCmake && appTargetName(projectDir);
+  const problem =
+    windowSizeProblem(width, height) ||
+    (!hasCmake && `${projectDir} has no CMakeLists.txt.`) ||
+    (target && uitestHookProblem(projectDir, target));
+  if (problem) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      problem,
+      null,
+      env.startTime,
+    );
+  }
+  const scripts = uitestScripts(projectDir, script);
+  const unreadable = scripts.find((s) => !fs.existsSync(s));
+  if (!scripts.length || unreadable) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      unreadable
+        ? `${unreadable} does not exist.`
+        : `${projectDir} has no UI test scripts: add uitests/<name>.txt with click/expect/wait steps (see src/dali-uitest.h).`,
+      null,
+      env.startTime,
+    );
+  }
+  const warnings = [];
+  const header = path.join(projectDir, "src", "dali-uitest.h");
+  if (!fs.existsSync(header)) {
+    fs.mkdirSync(path.dirname(header), { recursive: true });
+    fs.writeFileSync(header, UITEST_HEADER);
+    warnings.push(`Wrote ${header}, the UI test hook the app includes.`);
+  }
+  const built = buildApp(env, projectDir, paths, host, {
+    buildDir: UITEST_BUILD_DIR,
+    cmakeArgs: ["-DDALI_UITEST=ON"],
+  });
+  if (built.failure) return built.failure;
+
+  const bld = path.join(projectDir, UITEST_BUILD_DIR);
+  const results = [];
+  for (const file of scripts) {
+    const name = path.basename(file, path.extname(file));
+    const log = path.join(bld, `uitest-${name}.log`);
+    const shotPrefix = path.join(bld, `uitest-${name}`);
+    for (const old of fs.readdirSync(bld)) {
+      if (old.startsWith(`uitest-${name}-step`) && old.endsWith(".png"))
+        fs.rmSync(path.join(bld, old), { force: true });
+    }
+    const out = await runUitestScript(
+      built.binary,
+      projectDir,
+      daliEnvVars(paths, host, {
+        DALI_WINDOW_WIDTH: String(width || WINDOW_WIDTH),
+        DALI_WINDOW_HEIGHT: String(height || WINDOW_HEIGHT),
+        DALI_UITEST_SCRIPT: file,
+        DALI_UITEST_SHOTS: shotPrefix,
+      }),
+      log,
+      Number(timeout) * 1000,
+    );
+    let text = "";
+    try {
+      text = fs.readFileSync(log, "utf8");
+    } catch {
+      // no log: nothing parsed
+    }
+    const parsed = parseUitestLog(text);
+    const reason = uitestFailureReason(parsed, out, timeout);
+    results.push({
+      script: file,
+      log,
+      passed: parsed.result === "PASS" && !reason,
+      steps: parsed.steps.length,
+      failed_steps: parsed.steps
+        .filter((s) => !s.ok)
+        .map((s) => ({ ...s, screenshot: parsed.shots[s.step] || null })),
+      reason,
+    });
+  }
+
+  const failed = results.filter((r) => !r.passed);
+  if (failed.length) {
+    const details = [
+      ...warnings,
+      ...failed.flatMap((r) => [
+        ...r.failed_steps.map(
+          (s) =>
+            `${path.basename(r.script)}: step ${s.step}: ${s.text}${s.screenshot ? ` (screenshot: ${s.screenshot})` : ""}`,
+        ),
+        ...(r.reason
+          ? [`${path.basename(r.script)}: ${r.reason}`, ...uitestLogTail(r.log)]
+          : []),
+      ]),
+    ];
+    return formatError(
+      COMMAND,
+      "test_failed",
+      `${failed.length} of ${results.length} UI test script(s) failed: ${failed.map((r) => path.basename(r.script)).join(", ")}. Logs: ${failed.map((r) => r.log).join(", ")}`,
+      null,
+      env.startTime,
+      details,
+    );
+  }
+  return env.success(
+    {
+      project_path: projectDir,
+      total: results.length,
+      passed: results.length,
+      failed: 0,
+      scripts: results.map((r) => ({
+        script: r.script,
+        steps: r.steps,
+        log: r.log,
+      })),
+      status: "passed",
+    },
+    { warnings },
+  );
 }
 
 // -------------------------------------------------------------- vscode ----
@@ -2051,19 +2763,15 @@ async function run({ project, workspace, width, height, timeout = 20 } = {}) {
   const host = detectHost();
   const paths = workspacePaths(resolveWorkspace(workspace));
   const projectDir = path.resolve(project || process.cwd());
-  for (const [flag, v] of [
-    ["--width", width],
-    ["--height", height],
-  ]) {
-    if (v !== undefined && !/^[1-9][0-9]{1,4}$/.test(String(v))) {
-      return formatError(
-        COMMAND,
-        "invalid_parameters",
-        `${flag} must be a positive integer.`,
-        null,
-        env.startTime,
-      );
-    }
+  const sizeProblem = windowSizeProblem(width, height);
+  if (sizeProblem) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      sizeProblem,
+      null,
+      env.startTime,
+    );
   }
   const built = buildApp(env, projectDir, paths, host);
   if (built.failure) return built.failure;
@@ -2441,10 +3149,17 @@ module.exports = {
   build,
   run,
   test,
+  uitest,
   vscode,
   debug,
   // exported for tests
   parseCtestOutput,
+  parseUitestLog,
+  uitestFailureReason,
+  uitestLogTail,
+  uitestHookProblem,
+  uitestScripts,
+  UITEST_HEADER,
   failedChecks,
   removeCtestFiles,
   appTargetName,

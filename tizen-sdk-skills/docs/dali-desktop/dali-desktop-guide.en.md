@@ -113,14 +113,15 @@ again: it continues incrementally.
 
 Each action is available in three ways.
 
-| Action | Prompt example                          | CLI                                                                      | VS Code palette (Tizen AI:)     |
-| ------ | --------------------------------------- | ------------------------------------------------------------------------ | ------------------------------- |
-| Check  | "Check my DALi development environment" | `tizen-sdk dali-desktop --action check`                                  | DALi Desktop: Check Environment |
-| Set up | "Set up DALi development on my Mac"     | `--action setup`                                                         | DALi Desktop: Set Up            |
-| Create | "Make a DALi app called HelloDali"      | `--action create --name HelloDali --parent-path <dir>`                   | DALi Desktop: Create App        |
-| Run    | "Run this app on the desktop"           | `--action run --project <app dir>`                                       | DALi Desktop: Run App           |
-| Test   | "Run the tests of this DALi app"        | `--action test --project <app dir>`                                      | —                               |
-| Debug  | "Stop at line 39 and show mTarget"      | `--action debug --project <app dir> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
+| Action  | Prompt example                          | CLI                                                                      | VS Code palette (Tizen AI:)     |
+| ------- | --------------------------------------- | ------------------------------------------------------------------------ | ------------------------------- |
+| Check   | "Check my DALi development environment" | `tizen-sdk dali-desktop --action check`                                  | DALi Desktop: Check Environment |
+| Set up  | "Set up DALi development on my Mac"     | `--action setup`                                                         | DALi Desktop: Set Up            |
+| Create  | "Make a DALi app called HelloDali"      | `--action create --name HelloDali --parent-path <dir>`                   | DALi Desktop: Create App        |
+| Run     | "Run this app on the desktop"           | `--action run --project <app dir>`                                       | DALi Desktop: Run App           |
+| Test    | "Run the tests of this DALi app"        | `--action test --project <app dir>`                                      | —                               |
+| UI test | "Run the UI tests of this DALi app"     | `--action uitest --project <app dir>`                                    | —                               |
+| Debug   | "Stop at line 39 and show mTarget"      | `--action debug --project <app dir> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 
 The runner inside the plugin works too: `node <plugin>/lib/cli/dali-desktop-cli.js <action> …`.
 
@@ -231,6 +232,7 @@ Code from DALi2 samples often does not compile against DALi3. The headers in
 | `view.SetPosition()`, `view.SetSize()`        | Deleted on `View`, as the layout owns geometry. Size: `SetRequestedWidth`/`SetRequestedHeight`. Position: `SetRequestedX`/`SetRequestedY` with `LayoutMode::STANDALONE` |
 | `animation.SetLooping(true)`                  | `SetLoopCount(Animation::INFINITE_LOOP)` and `SetLoopingMode(Animation::LoopingMode::RESTART)` (or `AUTO_REVERSE`)                                                      |
 | `Timer::TickSignal` callback returning `void` | The signal is `bool()`: return `true` to keep ticking, `false` to stop                                                                                                  |
+| `Dali::Timer` on macOS                        | Never fires: the adaptor's `TimerMac::Start()` skips a new timer. Drive repeated work from a worker thread through `EventThreadCallback`, as `src/dali-uitest.h` does   |
 
 On Windows the app is compiled with `/vmg`, so member function callbacks work as on other hosts.
 
@@ -251,6 +253,64 @@ Keep logic that needs no window in headers that do not include DALi, like
 `add_executable()` and `add_test()` after the app's `add_executable()`; the app must stay the first
 one, because `build`, `run` and `debug` read it. A project without `enable_testing()` and `add_test()` is refused.
 On Windows the first `test` of an app takes about two minutes, like its first build.
+
+### 4.6 UI tests
+
+> For a walkthrough, script-writing tips and what to do about each failure message, see the
+> [UI test guide](dali-desktop-uitest-guide.en.md).
+
+```bash
+tizen-sdk dali-desktop --action uitest --project ~/dali-apps/CounterApp
+```
+
+`uitest` checks the UI in the real window: it touches views and reads what they show. Each script
+in `uitests/*.txt` has one step per line:
+
+```
+# uitests/counter.txt
+expect counter-value Count: 0
+click  counter-increment
+click  counter-increment
+expect counter-value Count: 2
+```
+
+| Step                            | What it does                                            |
+| ------------------------------- | ------------------------------------------------------- |
+| `click <automation-id>`         | Touches the centre of the view with that automation ID  |
+| `expect <automation-id> <text>` | Passes when that `Label` shows exactly `<text>`         |
+| `wait <ms>`                     | Waits, for example for an animation or an image to load |
+
+Views are found by automation ID, so give every view a test touches or reads one
+(`button.SetAutomationId("counter-increment")`). The app runs the script through a small hook:
+
+- `src/dali-uitest.h`, included in the file with `main()`;
+- `DALI_UITEST_ENABLE(application);` in `main()`, after the app controller is created;
+- in `CMakeLists.txt`, the `DALI_UITEST` option (off) that defines `DALI_UITEST` for the app.
+
+`create --template counter` writes all three and `uitests/counter.txt`. For another app, `uitest`
+writes a missing `src/dali-uitest.h` and otherwise lists the lines to add.
+
+`uitest` builds in `build-uitest/` with `-DDALI_UITEST=ON`, then runs the app once per script: the
+window opens, the steps run about five per second, and the app quits by itself. It returns `total`,
+`passed` and each script's `steps`. When a step fails it returns `test_failed`; `errors[0].details`
+holds each failed step, such as
+`counter.txt: step 4: expect counter-value "Count: 2", got "Count: 1"`. Each script's full output
+is in `build-uitest/uitest-<script>.log`.
+
+Failures are reported like this:
+
+- `click` fails when the view is hidden (`the view is hidden`) or disabled
+  (`the view is disabled`), and when the touch does not click it (`the touch did not click it`:
+  another view covers it).
+- Each failed step saves the window as `build-uitest/uitest-<script>-step<N>.png` and adds
+  `(screenshot: …)` to that step in `details`.
+- When the app crashes or hangs and ends without a result, the reason reads like
+  `no result within 60s; it stopped after step 6`, followed by the last log lines without DALi's
+  `INFO` lines. On macOS the system crash reporter holds a crashed app, which then ignores even
+  `SIGKILL`; the result still comes within 5 seconds after `--timeout`.
+
+`build`, `run`, `debug` and a package build do not define `DALI_UITEST`, so the macro compiles to
+nothing and the test code is not in those binaries.
 
 ## 5. Debugging
 
@@ -446,6 +506,7 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 
 ## 7. Related documents
 
+- [DALi desktop app UI test guide](dali-desktop-uitest-guide.en.md)
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - Skill reference: [SKILLS_REFERENCE.en.md](../SKILLS_REFERENCE.en.md) — 34. tizen-dali-desktop
 - Debugging native apps on a Tizen device: [debug/scenario-native-debug-walkthrough.en.md](../debug/scenario-native-debug-walkthrough.en.md)

@@ -503,6 +503,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 - [.NET 설정 E2E](docs/sdk-install/DOTNET_SETUP_E2E.md)
 - [개발 환경 소개](docs/DEVELOPMENT_ENVIRONMENTS.md) — 앱 개발 환경 6개(DotNET, Web, Native, TV, GBS, DALi 데스크톱) 비교
 - [DALi 데스크톱 개발 가이드](docs/dali-desktop/dali-desktop-guide.md) — macOS, Ubuntu, Windows에서 DALi3 C++ 앱을 데스크톱 창으로 개발
+- [DALi 데스크톱 앱 UI 테스트 가이드](docs/dali-desktop/dali-desktop-uitest-guide.md) — DALi 데스크톱 앱 UI 테스트 스크립트 따라하기와 실패 메시지별 대처
 - [TV SDK 설정](docs/tv-setup/TV_SDK_SETUP.md)
 - [WSL 에뮬레이터 가이드](docs/wsl/WSL_EMULATOR_GUIDE.md)
 

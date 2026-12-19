@@ -16,6 +16,20 @@ below use those release tags.
 
 ### Added
 
+- **UI tests for DALi desktop apps (`dali-desktop uitest`).** `uitest` builds the app with
+  `-DDALI_UITEST=ON` in `build-uitest/` and runs each `uitests/*.txt` in the real window: `click`
+  touches a view found by automation ID, `expect` compares a `Label`'s text and `wait` pauses. It
+  returns `total`/`passed`, or `test_failed` with every failed step and its expected and actual
+  text. A `click` fails on a hidden or disabled view and when the touch does not click the view;
+  each failed step saves a screenshot, and a script whose app crashes or hangs ends with the last
+  step reached and the log tail, also when the macOS crash reporter keeps the crashed app from
+  ending. The hook is `src/dali-uitest.h` plus one `DALI_UITEST_ENABLE(application);` line; without
+  `DALI_UITEST` the macro compiles to nothing, so `build`, `run`, `debug` and package builds carry
+  no test code. `create --template counter` now includes the hook and `uitests/counter.txt`, an
+  app without the hook is refused with the lines to add, and the skill tells agents to write new
+  apps with automation IDs and UI test scripts from the start. The hook paces its steps with a
+  worker thread and `EventThreadCallback`, because `Dali::Timer` never fires on macOS (the
+  adaptor's `TimerMac::Start()` skips a new timer). Verified on macOS (Apple Silicon).
 - **DALi desktop development (`tizen-dali-desktop`).** A new skill and runner
   (`dali-desktop-cli.js`) build the DALi3 libraries — dalihub `dali-core`, `dali-adaptor` and
   `dali-ui` (master) — on the developer's own machine and create, build and run DALi C++ apps

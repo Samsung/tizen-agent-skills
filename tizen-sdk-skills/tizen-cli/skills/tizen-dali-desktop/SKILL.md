@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, unit-test (CTest), run and debug DALi C++ apps in a desktop window — no emulator or device. For a Tizen package or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi UI test. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, unit-test (CTest), run and debug DALi C++ apps in a desktop window — no emulator or device. For a Tizen package or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 metadata:
   author: Samsung Electronics
   last-updated: "2026-12-18"
@@ -23,31 +23,40 @@ A desktop binary does not run on Tizen. When a DALi (달리) app request does no
 ## Command
 
 ```
-tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|test|run|vscode|debug>
+tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|test|uitest|run|vscode|debug>
 ```
 
 | Option | Required | Default | Description |
 |---|---|---|---|
-| `--action <action>` | no | `check` | `check`, `setup`, `create`, `build`, `test`, `run`, `vscode` or `debug` |
+| `--action <action>` | no | `check` | `check`, `setup`, `create`, `build`, `test`, `uitest`, `run`, `vscode` or `debug` |
 | `--workspace <dir>` | no | `~/dali-workspace` | DALi workspace (`dali-env`, sources, vcpkg, logs) |
 | `--name <name>` | create | — | App name: a letter, then letters, digits, `-` or `_` |
-| `--parent-path <dir>` | no | cwd | Folder to create the app in (create) |
-| `--template <name>` | no | `basic` | App template (create): `basic` (one-file sample) or `counter` (adds `src/counter_model.h` without DALi and its unit test in `tests/`) |
-| `--project <dir>` | build, test, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
-| `--width <px>` / `--height <px>` | no | 1920 / 1080 | Window size (run, debug) |
+| `--parent-path <dir>` | no | `~/dali-apps` | Folder to create the app in (create) |
+| `--template <name>` | no | `basic` | App template (create): `basic` (one-file sample) or `counter` (adds `src/counter_model.h` without DALi and its unit test in `tests/`, plus the UI test hook `src/dali-uitest.h` and `uitests/counter.txt`) |
+| `--project <dir>` | build, test, uitest, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
+| `--width <px>` / `--height <px>` | no | 1280 / 720 | Window size (run, uitest, debug) |
+| `--script <file>` | no | every `uitests/*.txt` | One UI test script, relative to the app folder (uitest) |
 | `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check, or the winget installs and `install.ps1`; rebuild DALi only (setup) |
 | `--latest` | no | off | Clone the branch tips instead of the pinned commits verified to build together (setup; new clones only) |
 | `--break <spec>` | no | — | Breakpoints for debug: `<file>:<line>` or a function name, comma-separated |
 | `--print <expr>` | no | — | Expressions printed at the stop (debug), separated by `;` |
-| `--timeout <s>` | no | 20 (run) / 60 (debug) | Start-up wait (run) or stop wait (debug) |
+| `--timeout <s>` | no | 20 (run) / 60 (debug, uitest) | Start-up wait (run), stop wait (debug) or wait per script (uitest) |
 
 Flow: `check` → `setup` when `result.dali_env_ready` is `false` → `create --name <App>` →
 `run --project <dir>`. The first `setup` takes 30–90 minutes: set the Bash tool timeout to
 600000 ms and re-run the same command after a timeout — it is incremental.
 
-"Run the tests" for a DALi desktop app maps to `test` (not `tizen-gtest`). Add
+"Run the tests" for a DALi desktop app maps to `test` (not `tizen-gtest`), then also `uitest` when
+the app has a `uitests/` folder. Add
 `--template counter` to `create` when the user wants unit tests. A project without
 `enable_testing()` and `add_test()` is refused: offer `create --template counter` as the example.
+
+UI test requests ("UI 테스트", "test the UI") map to `uitest`: it builds with `-DDALI_UITEST=ON`
+in `build-uitest/` and runs each `uitests/*.txt` (`click <automation-id>`, `expect <automation-id>
+<text>`, `wait <ms>`) in the app window. An app without the hook (`#include "dali-uitest.h"`,
+`DALI_UITEST_ENABLE(application);` in `main()`, the `DALI_UITEST` CMake option) is refused with the
+lines to add. Other builds leave the hook out. A `click` fails on a hidden or disabled view, or
+when the touch does not click it.
 
 Debug requests map to `debug`: "why does it crash" → no `--break`; "stop at line N and show X" →
 `--break main.cpp:N --print "X"`. A breakpoint in code that runs on a click needs the user to
@@ -62,6 +71,9 @@ click in the app window before `--timeout`: tell them before running.
 - `create`: `project_path`, `template`, `files` (with `.vscode/launch.json`/`tasks.json`).
 - `test`: `total`, `passed`, `log`; on `test_failed`, `errors[0].details` holds every failed
   check (`/abs/path/file.cpp:line: CHECK failed: …`): report them.
+- `uitest`: `total`, `passed`, `scripts` (each with `steps` and `log`); on `test_failed`,
+  `errors[0].details` holds every failed step with the expected and actual text and a
+  `screenshot:` PNG, or why a script stopped (crash, hang) with the last log lines: report them.
 - `run`: `pid`, `log`, `window`, `stop_command`; the app keeps running.
 - `vscode`: `written`, `skipped`, `launch_configuration`, `codelldb` (extension, pinned VSIX and its SHA-256).
 - `debug`: `status` `stopped`, `crashed`, `exited` or `timeout`; `stop_reason`, `frames`,
