@@ -542,6 +542,7 @@ before the plugin moved to this repository are not republished here.
 - [Emulator Manager](docs/emulator/emulator-manager-walkthrough.en.md)
 - [Playwright Test](docs/test/scenario-playwright-test-walkthrough.en.md)
 - [Platform GBS Build](docs/platform-gbs-build.en.md)
+- [GBS on macOS](docs/platform-gbs-macos-guide.en.md) — set up the Ubuntu container once, then build Platform projects on a Mac
 
 **Architecture & reference**
 

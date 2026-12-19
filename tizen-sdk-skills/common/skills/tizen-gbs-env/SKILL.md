@@ -94,7 +94,7 @@ On a failure envelope, return it and STOP: `errors[0].message` names the full lo
 2. Under it, add a summary of the result in **1–2 lines**.
 3. If needed, add a one-line suggestion of next steps.
 
-Full guide: [docs/platform-gbs-build.en.md](../../../docs/platform-gbs-build.en.md#gbs-on-macos).
+Full guide for users (step by step, troubleshooting): [docs/platform-gbs-macos-guide.en.md](../../../docs/platform-gbs-macos-guide.en.md).
 
 ## Handoff
 

@@ -1665,6 +1665,8 @@ node <plugin>/lib/cli/gbs-env-cli.js remove --confirm
 
 **Dependencies:** Homebrew; on Apple Silicon, Rosetta
 
+**Guide:** [GBS on macOS guide](platform-gbs-macos-guide.en.md)
+
 ---
 
 ## Skill Dependency Flow

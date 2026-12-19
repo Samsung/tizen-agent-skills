@@ -64,7 +64,8 @@ On a Mac, see [GBS on macOS](#gbs-on-macos) below.
 #### GBS on macOS
 
 GBS and its tools are published for x86_64 Ubuntu only. The `tizen-gbs-env` skill keeps them in a
-container on the Mac, and `tizen-build-project` uses that container by itself:
+container on the Mac, and `tizen-build-project` uses that container by itself. For a step-by-step
+walkthrough, see the [GBS on macOS guide](platform-gbs-macos-guide.en.md).
 
 ```bash
 node <plugin>/lib/cli/gbs-env-cli.js check   # what is installed, result.next_step
@@ -554,6 +555,7 @@ cat ~/GBS-ROOT/local/repos/tizen/<arch>/logs/fail/<app-name>-<version>-1/log.txt
 
 ## Related Documents
 
+- [GBS on macOS Guide](platform-gbs-macos-guide.en.md)
 - [Blocking DALi C++17 Build Failures](figma2dali/dali-cxx17-preflight.en.md)
 - [DALi Demo End-to-End Guide](tizen-cli/dali-demo-e2e-walkthrough.en.md)
 - [Skills Reference](SKILLS_REFERENCE.en.md)

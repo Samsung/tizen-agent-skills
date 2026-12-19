@@ -1651,6 +1651,8 @@ node <plugin>/lib/cli/gbs-env-cli.js remove --confirm
 
 **의존성:** Homebrew, Apple Silicon에서는 Rosetta
 
+**가이드:** [macOS GBS 가이드](platform-gbs-macos-guide.md)
+
 ---
 
 ## 스킬 의존성 흐름
