@@ -21,7 +21,7 @@ All skills return responses in **Standard JSON Envelope** format, ensuring consi
 ## Features
 
 - ✅ **One-command SDK setup** — Node.js check → disk space check → SDK install, fully automated
-- ✅ **35 skills** covering the full Tizen development lifecycle (build, deploy, debug, screenshot capture, log analysis, platform/rootstrap install)
+- ✅ **36 skills** covering the full Tizen development lifecycle (build, deploy, debug, screenshot capture, log analysis, platform/rootstrap install)
 
 - ✅ **Cross-platform** — Windows (PowerShell/cmd), Linux, macOS
 - ✅ **Multi-harness support** — Claude Code, Cline, Codex CLI, Gemini CLI, tizen-cli (one shared `common/`; per-harness setup is `common/setup/setup.{sh,ps1} --harness <name>`)
@@ -1636,6 +1636,34 @@ node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:
 **Notes:** On Apple Silicon every build tool runs with `arch -arm64`, also when Node runs under Rosetta. A first `setup` takes 30–90 minutes and is incremental afterwards. A desktop binary does not run on Tizen; for a device or emulator, build the Platform `dali-demo` project with GBS (`tizen-create-project --type platform`, `tizen-build-project`).
 
 **Dependencies:** None (no SDK or device required)
+
+---
+
+### 35. tizen-gbs-env
+
+**Description:** Sets up GBS on a Mac: Colima and the Docker CLI (Homebrew), a `tizen-gbs` VM (Apple Virtualization, Rosetta on Apple Silicon) and an x86_64 Ubuntu 24.04 image with `gbs`. Platform (GBS) projects then build to RPMs on macOS through `tizen-build-project`.
+
+**Use Case:** "Set up GBS on my Mac", "build this Platform project on macOS", "make an RPM on the Mac". macOS only: on Linux, install `gbs` itself.
+
+**CLI Runner:**
+
+```
+node <plugin>/lib/cli/gbs-env-cli.js check
+node <plugin>/lib/cli/gbs-env-cli.js setup  [--cpu <n>] [--memory <GiB>] [--disk <GiB>]
+node <plugin>/lib/cli/gbs-env-cli.js start
+node <plugin>/lib/cli/gbs-env-cli.js stop
+node <plugin>/lib/cli/gbs-env-cli.js remove --confirm
+```
+
+**Automated Steps:**
+
+1. `setup` — install Colima and the Docker CLI with Homebrew when missing (no Homebrew or Rosetta → `needs_action` with the install command), create or start the `tizen-gbs` VM, build the `tizen-gbs-env:1` image; every step logs to `~/.tizen-gbs-env/logs/<step>.log`
+2. `tizen-build-project` on a Mac without `gbs` on `PATH` puts the `gbs` shim (`scripts/tizen-gbs-env/bin/gbs`) first on `PATH`. The shim runs `gbs` in the container with the project's git tree mounted at its own path, `~/.gbs.conf` read-only, and the GBS build root as a Docker volume at the host build-root path; afterwards `local/repos` (the RPMs) is copied back to the Mac, so `result.artifacts` holds host paths
+3. `stop`/`start` — stop or start the VM (a build starts a stopped VM itself); `remove --confirm` deletes the VM with its image and build roots
+
+**Notes:** Colima shares only the home folder with the VM, so projects must be under `~`. Verified on macOS (Apple Silicon) for `-A x86_64`: a DALi3 app against the Tizen snapshot builds in about 1 minute once the build root exists (4 minutes the first time).
+
+**Dependencies:** Homebrew; on Apple Silicon, Rosetta
 
 ---
 

@@ -25,7 +25,7 @@ Tizen platform will be added over time.
 <!-- plugins:start -->
 | Plugin | What it does | Hosts | Version | Install & docs |
 |---|---|---|---|---|
-| [`tizen-sdk-skills/`](tizen-sdk-skills/) | Automates the Tizen SDK end to end: SDK install, project creation, build, emulator and device management, app install, remote debugging (GDB / netcoredbg / CDP), certificates, dlog analysis, Playwright testing. 35 skills, 29 agents, a standalone `tizen-sdk` CLI and the Tizen AI Extension for VS Code. | Claude Code, Cline, Codex CLI, Gemini CLI, VS Code, standalone CLI | 1.13.0 | [Quick Start](tizen-sdk-skills/README_FULL.md#quick-start) · [README](tizen-sdk-skills/README.md) · [한국어](tizen-sdk-skills/README.ko.md) · [Skills reference](tizen-sdk-skills/docs/SKILLS_REFERENCE.en.md) |
+| [`tizen-sdk-skills/`](tizen-sdk-skills/) | Automates the Tizen SDK end to end: SDK install, project creation, build, emulator and device management, app install, remote debugging (GDB / netcoredbg / CDP), certificates, dlog analysis, Playwright testing. 36 skills, 30 agents, a standalone `tizen-sdk` CLI and the Tizen AI Extension for VS Code. | Claude Code, Cline, Codex CLI, Gemini CLI, VS Code, standalone CLI | 1.13.0 | [Quick Start](tizen-sdk-skills/README_FULL.md#quick-start) · [README](tizen-sdk-skills/README.md) · [한국어](tizen-sdk-skills/README.ko.md) · [Skills reference](tizen-sdk-skills/docs/SKILLS_REFERENCE.en.md) |
 | [`tizen-action-skills/`](tizen-action-skills/) | Builds Tizen Action Framework providers: picks a default Action category or authors custom `.action`/`.entity` schemas, generates `actionc`/TIDL stubs for C#, C++, JavaScript or Flutter-Tizen/Dart, registers provider metadata and verifies with `action-tool`. 1 skill. | Claude Code | 1.0.0 | [README](tizen-action-skills/README.md) · [한국어](tizen-action-skills/README.ko.md) |
 <!-- plugins:end -->
 
@@ -58,7 +58,7 @@ To hear about new versions, choose **Watch → Custom → Releases** on this rep
 |---|---|
 | SDK setup (10) | `tizen-sdk-install`, `tizen-sdk-install-custom-repo`, `tizen-sdk-init`, `tizen-update-package`, `tizen-platform-install`, `tizen-download-emulator-package`, `tizen-download-mobile-platform`, `tizen-tv-sdk-install`, `tizen-tv-sdk-install-from-zip`, `tizen-install-rootstrap` |
 | Environment checks (3) | `tizen-check-node`, `tizen-check-disk-space`, `tizen-dotnet-setup` |
-| Project & build (2) | `tizen-create-project` (Web, Native, .NET, TV, RPK, Platform/GBS), `tizen-build-project` |
+| Project & build (3) | `tizen-create-project` (Web, Native, .NET, TV, RPK, Platform/GBS), `tizen-build-project`, `tizen-gbs-env` (GBS on macOS in an Ubuntu container) |
 | Emulator & device (7) | `tizen-create-emulator`, `tizen-launch-emulator`, `tizen-device-manager`, `tizen-remote-device`, `tizen-sdb-helper`, `tizen-file-transfer`, `tizen-screenshot` |
 | Install, debug & test (7) | `tizen-install-app`, `tizen-gdb-debug` (Native), `tizen-dotnet-debug` (.NET / netcoredbg), `tizen-webapp-debug` (Web / RWI / CDP), `tizen-playwright-test`, `tizen-gtest` (native gtest), `tizen-dlog-analyzer` |
 | Certificates (1) | `tizen-certificate-manager` (local and Samsung online-CA profiles) |

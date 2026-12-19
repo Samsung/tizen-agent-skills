@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Samsung Electronics Co., Ltd.
+#
+# gbs on macOS: runs GBS in the tizen-gbs container (lib/core/gbs-env.js).
+# tizen-build-project puts this folder on PATH for Platform builds on a Mac.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec node "$here/../../../lib/cli/gbs-env-cli.js" exec -- "$@"

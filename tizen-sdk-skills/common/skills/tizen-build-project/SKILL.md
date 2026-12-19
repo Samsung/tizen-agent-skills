@@ -176,7 +176,8 @@ tizen_resource_project.yaml means an RPK resource project; tizen_dotnet_project.
 csproj project files mean DotNET; tizen_native_project.yaml or project_def.prop means Native;
 config.xml or index.html means a WebApp project (all three build and pack through the runner);
 the packaging spec file plus CMakeLists.txt at the root or nested (for example the DALi variant at
-build/tizen/CMakeLists.txt) means a Platform GBS project (Linux only). GBS is used only
+build/tizen/CMakeLists.txt) means a Platform GBS project (Linux, or macOS through the
+tizen-gbs-env container). GBS is used only
 for Platform projects. A Native/DotNET/WebApp/RPK build never runs GBS: tizen-manifest.xml is
 present in every Native app and is not a Platform marker. A native build that takes a
 minute is just the tz build compiler at work — not GBS. Do not describe it as a GBS build.
@@ -381,8 +382,10 @@ Rules:
 - SDK or `tz` not found → `tizen-sdk-install`
 - DotNET build fails with exit 3 (dotnet not found) → `tizen-dotnet-setup` then retry
 - Platform build fails with `gbs_not_found` (exit 6: no tizen-cli GBS plugin and no `gbs`
-  on PATH) → show the user `suggested_fix.command` (it adds the Tizen tools apt repository
-  and installs `gbs`, so it needs `sudo`); do not retry the build until GBS is installed
+  on PATH) → on Linux, show the user `suggested_fix.command` (it adds the Tizen tools apt
+  repository and installs `gbs`, so it needs `sudo`); on macOS, run **tizen-gbs-env** `setup`
+  (Colima VM + Ubuntu container with gbs; the build then uses it by itself). Do not retry the
+  build until GBS is installed
 - Build reports `toolchain_host_libs_missing` (macOS Apple Silicon, `TIZEN_SDK_BUILD_E003`:
   dyld kills the SDK's Intel toolchain, every compile "Abort trap: 6") → do NOT retry and
   do NOT touch the project; relay `errors[0].message` (it carries the confirm command and

@@ -59,6 +59,47 @@ sudo apt-get install gbs
 
 ```
 
+On a Mac, see [GBS on macOS](#gbs-on-macos) below.
+
+#### GBS on macOS
+
+GBS and its tools are published for x86_64 Ubuntu only. The `tizen-gbs-env` skill keeps them in a
+container on the Mac, and `tizen-build-project` uses that container by itself:
+
+```bash
+node <plugin>/lib/cli/gbs-env-cli.js check   # what is installed, result.next_step
+node <plugin>/lib/cli/gbs-env-cli.js setup   # 3-5 minutes the first time
+```
+
+Or ask the agent: "Set up GBS on my Mac".
+
+| `setup` step                | What it does                                                              |
+| --------------------------- | ------------------------------------------------------------------------- |
+| Homebrew `colima`, `docker` | Open-source VM manager and Docker CLI (no Docker Desktop licence needed)  |
+| Colima VM `tizen-gbs`       | Apple Virtualization; on Apple Silicon, Rosetta runs the x86_64 container |
+| Image `tizen-gbs-env:1`     | Ubuntu 24.04 (x86_64) with `gbs` from `download.tizen.org/tools`          |
+
+After that, build as on Linux (`tizen-build-project`, `build --project <dir>`). With no `gbs` on
+`PATH`, the build runs a `gbs` shim that starts the container with:
+
+- the project's git tree at the same path, so `gbs` output paths are Mac paths;
+- `~/.gbs.conf` read-only and `HOME` set to your home, so `~` in it means the same folder;
+- the GBS build root as a Docker volume (chroots need a Linux file system), one per build root, at
+  the build-root path. After each build its `local/repos` is copied back to that path on the Mac,
+  so the RPMs are, for example, in `~/GBS-ROOT/local/repos/<profile>/x86_64/RPMS/`.
+
+Things to know:
+
+- Colima shares only your home folder with the VM: keep projects under `~`.
+- Point `buildroot` in `.gbs.conf` under `~` too (the default `~/GBS-ROOT/` is); a build root
+  elsewhere keeps its RPMs inside the VM.
+- `-A x86_64` (the emulator) is verified on Apple Silicon. Other targets are not verified yet.
+- The VM keeps running after a build. `gbs-env-cli.js stop` stops it, and the next build starts it
+  again. `remove --confirm` deletes the VM, the image and all build roots in it.
+- Colima makes its Docker context (`colima-tizen-gbs`) current for the `docker` command. The
+  runner does not depend on it; switch back with `docker context use <name>` if you use another
+  Docker engine.
+
 ### 2. Git Repository
 
 GBS requires a **Git repository** to build. The build script automatically initializes one:

@@ -146,9 +146,13 @@ fs.writeFileSync(path.join(web, "config.xml"), "");
       error.error_category,
       "gbs_not_found",
     );
+    // On a Mac the fix is the GBS container (gbs-env setup), elsewhere apt.
     check(
       "platform, exit 6: suggested fix installs gbs",
-      /apt-get install gbs/.test(error.suggested_fix?.command || ""),
+      (process.platform === "darwin"
+        ? /gbs-env-cli\.js setup/
+        : /apt-get install gbs/
+      ).test(error.suggested_fix?.command || ""),
       true,
     );
     scriptFailure.status = 1;

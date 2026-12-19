@@ -16,6 +16,15 @@ below use those release tags.
 
 ### Added
 
+- **GBS on macOS (`tizen-gbs-env`).** A new skill and runner (`gbs-env-cli.js`) set up GBS on
+  a Mac: Colima and the Docker CLI from Homebrew, a `tizen-gbs` VM (Apple Virtualization, with
+  Rosetta on Apple Silicon) and an x86_64 Ubuntu 24.04 image with `gbs`. Actions: `check`,
+  `setup`, `start`, `stop` and `remove --confirm`. On a Mac without `gbs` on `PATH`,
+  `tizen-build-project` now builds Platform projects through a `gbs` shim that runs gbs in the
+  container with the project at its own path and the build root in a Docker volume, then copies
+  the RPMs back to the host build root, so `result.artifacts` holds Mac paths. `gbs_not_found`
+  on a Mac points to `tizen-gbs-env setup`. Verified on macOS (Apple Silicon) with `-A x86_64`:
+  a DALi3 app against the Tizen snapshot builds to an RPM.
 - **UI tests for DALi desktop apps (`dali-desktop uitest`).** `uitest` builds the app with
   `-DDALI_UITEST=ON` in `build-uitest/` and runs each `uitests/*.txt` in the real window: `click`
   touches a view found by automation ID, `expect` compares a `Label`'s text and `wait` pauses. It
