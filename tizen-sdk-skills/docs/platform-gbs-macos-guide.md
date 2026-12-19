@@ -213,7 +213,7 @@ Mac에서 `PATH`에 `gbs`가 없고 `setup`이 끝난 상태로 Platform 프로�
 | "… is outside your home folder"                                  | 프로젝트가 `~` 밖에 있음                                         | `~` 아래로 옮기기                                                                               |
 | "the project is in the git repository of your home folder"       | `~` 자체가 git 저장소라 gbs가 홈 전체를 빌드하려 함              | 프로젝트 폴더에서 `git init`                                                                    |
 | `setup`이 `brew-install`, `colima-start`, `image-build`에서 실패 | 네트워크, 디스크 공간, Homebrew 문제                             | `errors[0].message`의 로그(`~/.tizen-gbs-env/logs/<단계>.log`)를 보고 고친 뒤 `setup` 다시 실행 |
-| 빌드는 됐는데 RPM을 못 찾음                                      | `.gbs.conf`의 `buildroot`가 `~` 밖                               | `buildroot`를 `~` 아래로                                                                        |
+| gbs는 끝났는데 `Package file not found after GBS build`로 실패   | `.gbs.conf`의 `buildroot`가 `~` 밖                               | `buildroot`를 `~` 아래로                                                                        |
 | `Bad exit status … (%build)`                                     | 컴파일 오류나 `BuildRequires` 누락                               | Mac의 `<buildroot>/local/repos/<profile>/x86_64/logs/fail/…/log.txt` 확인                       |
 | 내 `docker` 명령이 다른 엔진으로 감                              | Colima가 `colima-tizen-gbs`를 현재 Docker context로 바꿈         | `docker context use <이름>`. 러너는 context가 필요 없음                                         |
 | Mac 메모리가 부족함                                              | VM이 실행 중에 8 GiB를 잡음                                      | `stop`, 또는 더 작게 다시 만들기 (`remove` 후 `setup --memory 4`)                               |
