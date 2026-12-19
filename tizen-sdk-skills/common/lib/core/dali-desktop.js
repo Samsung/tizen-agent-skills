@@ -3490,6 +3490,8 @@ const CLASS_DEF_RE =
   /^\s*(?:template\s*<[^>]*>\s*)?(?:class|struct)\s+(?:[A-Z][A-Z0-9_]*\s+)*([A-Za-z_]\w*)\s*(?:final\s*)?(?::\s*([^{;]*))?\{?\s*$/;
 const NAMESPACE_DEF_RE = /^\s*namespace\s+([A-Za-z_]\w*)\s*\{?\s*$/;
 const ENUM_DEF_RE = /^\s*enum\s+(?:class\s+|struct\s+)?([A-Za-z_]\w*)\b[^;]*$/;
+// `enum { ... }` without a name: DALi's Property indices (Actor::Property::POSITION).
+const ANON_ENUM_RE = /^\s*enum\s*(?::\s*[\w:]+\s*)?\{?\s*$/;
 const MEMBER_RE = /\b(~?[A-Za-z_]\w*)\s*\(/g;
 // A constant: `static constexpr Vector4 WHITE(...)`, `const float X = ...`.
 const CONSTANT_RE =
@@ -3611,12 +3613,22 @@ function scanHeader(text) {
       inComment = true;
     }
     if (!line.trim()) return;
-    const parent = stack.length ? stack[stack.length - 1].name : null;
+    const outer = stack.length ? stack[stack.length - 1] : null;
+    const parent = outer ? outer.name : null;
     const ns = line.match(NAMESPACE_DEF_RE);
     const en = !ns && line.match(ENUM_DEF_RE);
     const cls =
       !ns && !en && !/^\s*enum\b/.test(line) && line.match(CLASS_DEF_RE);
-    if (ns) {
+    if (ANON_ENUM_RE.test(line)) {
+      // Its enumerators belong to the enclosing scope.
+      pending = outer && {
+        name: outer.name,
+        parent: outer.parent,
+        kind: "enum",
+        ownerKind: outer.ownerKind || outer.kind,
+        anonymous: true,
+      };
+    } else if (ns) {
       pending = { name: ns[1], line: i, bases: [], kind: "namespace", parent };
     } else if (en) {
       pending = { name: en[1], line: i, bases: [], kind: "enum", parent };
@@ -3641,7 +3653,13 @@ function scanHeader(text) {
       // Only lines at the scope's own depth: calls in inline bodies are not members.
       const top = stack[stack.length - 1];
       const add = (name) =>
-        members.push({ name, owner: top.name, ownerKind: top.kind, line: i });
+        members.push({
+          name,
+          owner: top.name,
+          ownerKind: top.ownerKind || top.kind,
+          ownerParent: top.parent,
+          line: i,
+        });
       if (top.kind === "enum") {
         const e = line.match(ENUMERATOR_RE);
         if (e) add(e[1]);
@@ -3660,8 +3678,14 @@ function scanHeader(text) {
       if (ch === "{") {
         depth++;
         if (pending) {
-          stack.push({ name: pending.name, kind: pending.kind, depth });
-          classes.push(pending);
+          stack.push({
+            name: pending.name,
+            kind: pending.kind,
+            parent: pending.parent,
+            ownerKind: pending.ownerKind || null,
+            depth,
+          });
+          if (!pending.anonymous) classes.push(pending);
           pending = null;
         }
       } else if (ch === "}") {
@@ -3766,6 +3790,8 @@ function searchApi(index, includeDir, query) {
   const parts = query.split("::");
   const token = parts[parts.length - 1];
   const cls = parts.length > 1 ? parts[parts.length - 2] : null;
+  // Actor in Actor::Property::POSITION: its own Property struct first.
+  const outer = parts.length > 2 ? parts[parts.length - 3] : null;
   const matches = [];
   let members = null;
   const chain = cls ? classChain(index, cls) : null;
@@ -3795,10 +3821,22 @@ function searchApi(index, includeDir, query) {
         }),
       );
     }
-    const kind = defs[0].kind;
+    // Members of the first match only: not every Property struct in DALi.
+    const { kind, parent } = defs[0];
+    const files = new Set(
+      defs
+        .filter((d) => d.kind === kind && d.parent === parent)
+        .map((d) => d.file),
+    );
     const names = new Set(
       index.members
-        .filter((m) => m.owner === token && m.ownerKind === kind)
+        .filter(
+          (m) =>
+            m.owner === token &&
+            m.ownerKind === kind &&
+            m.ownerParent === parent &&
+            files.has(m.file),
+        )
         .map((m) => m.name),
     );
     members = [...names].sort();
@@ -3806,6 +3844,7 @@ function searchApi(index, includeDir, query) {
     hits.sort(
       (a, b) =>
         (chain ? chain.indexOf(a.owner) - chain.indexOf(b.owner) : 0) ||
+        (outer ? (b.ownerParent === outer) - (a.ownerParent === outer) : 0) ||
         apiLevel(a.file) - apiLevel(b.file),
     );
     for (const m of hits) {

@@ -717,6 +717,15 @@ public:
    */
   void SetPosition(const Vector3& position);
   void Raise() = delete;
+
+  struct Property
+  {
+    enum
+    {
+      PARENT_ORIGIN = 1, ///< The origin in the parent.
+      POSITION,          ///< The actor's position.
+    };
+  };
 };
 
 class DALI_CORE_API CustomActor : public Actor
@@ -770,6 +779,14 @@ public:
     return mImpl.Lookup(0);
   }
   bool Empty() const { return Size() == 0; }
+
+  struct Property
+  {
+    enum : int
+    {
+      POSITION = 10, ///< The view's own position index.
+    };
+  };
 };
 } // namespace Ui
 } // namespace Dali
@@ -913,6 +930,29 @@ test("api: calls in inline bodies are not members; scopes nest in their class", 
     ],
   );
   assert.ok(!raise.warnings.some((w) => /deleted/.test(w)));
+});
+
+test("api: enumerators of an unnamed enum belong to the enclosing struct", async () => {
+  const ws = apiWorkspace();
+  const pos = async (query) =>
+    (await dali.api({ query, workspace: ws })).result.matches.map((m) => [
+      m.file,
+      m.brief,
+    ]);
+  assert.deepStrictEqual(await pos("Actor::Property::POSITION"), [
+    ["dali/public-api/actors/actor.h", "The actor's position."],
+    [
+      "dali-ui-foundation/public-api/views/view.h",
+      "The view's own position index.",
+    ],
+  ]);
+  assert.deepStrictEqual((await pos("View::Property::POSITION"))[0], [
+    "dali-ui-foundation/public-api/views/view.h",
+    "The view's own position index.",
+  ]);
+  const prop = await dali.api({ query: "Actor::Property", workspace: ws });
+  assert.strictEqual(prop.result.matches.length, 1);
+  assert.deepStrictEqual(prop.result.members, ["PARENT_ORIGIN", "POSITION"]);
 });
 
 test("api: refuses a non-C++ query and a workspace without DALi", async () => {
