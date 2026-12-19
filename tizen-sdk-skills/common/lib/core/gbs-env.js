@@ -466,6 +466,8 @@ function execGbs(args, cwd = process.cwd()) {
   }
   const vm = vmState();
   if (!vm) {
+    // Drop a stale marker so the next build reports gbs_not_found.
+    fs.rmSync(IMAGE_MARKER, { force: true });
     say(`no ${PROFILE} VM: run the gbs-env setup action first.`);
     return 6;
   }
@@ -480,6 +482,7 @@ function execGbs(args, cwd = process.cwd()) {
     }
   }
   if (!imageReady()) {
+    fs.rmSync(IMAGE_MARKER, { force: true });
     say(`image ${IMAGE} is missing: run the gbs-env setup action.`);
     return 6;
   }
