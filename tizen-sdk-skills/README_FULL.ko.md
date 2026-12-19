@@ -519,6 +519,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 - [에뮬레이터 매니저](docs/emulator/emulator-manager-walkthrough.ko.md)
 - [Playwright 테스트](docs/test/scenario-playwright-test-walkthrough.md)
 - [플랫폼 GBS 빌드](docs/platform-gbs-build.md)
+- [macOS GBS](docs/platform-gbs-macos-guide.md) — Ubuntu 컨테이너를 한 번 구성하고 Mac에서 Platform 프로젝트 빌드
 
 **아키텍처 & 레퍼런스**
 

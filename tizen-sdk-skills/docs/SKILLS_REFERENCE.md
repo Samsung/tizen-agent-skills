@@ -20,7 +20,7 @@
 ## 주요 기능
 
 - ✅ **원커맨드 SDK 설정** — Node.js 체크 → 디스크 공간 체크 → SDK 설치, 완전 자동화
-- ✅ **35개 스킬**로 Tizen 개발 전체 라이프사이클 커버 (빌드, 배포, 디버깅, 스크린샷 캡처, 로그 분석, 플랫폼/루트스트랩 설치)
+- ✅ **36개 스킬**로 Tizen 개발 전체 라이프사이클 커버 (빌드, 배포, 디버깅, 스크린샷 캡처, 로그 분석, 플랫폼/루트스트랩 설치)
 
 - ✅ **크로스 플랫폼** — Windows (PowerShell/cmd), Linux, macOS
 - ✅ **멀티 하네스 지원** — Claude Code, Cline, Codex CLI, Gemini CLI, tizen-cli (하나의 `common/`을 공유, 하네스별 setup은 `common/setup/setup.{sh,ps1} --harness <이름>`)
@@ -1622,6 +1622,36 @@ node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:
 **참고:** Apple Silicon에서는 Node가 Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. 첫 `setup`은 30~90분 걸리고 이후에는 증분 빌드입니다. 데스크톱 바이너리는 Tizen에서 실행되지 않으며, 기기나 에뮬레이터용은 Platform `dali-demo` 프로젝트를 GBS로 빌드합니다(`tizen-create-project --type platform`, `tizen-build-project`).
 
 **의존성:** 없음 (SDK나 디바이스 불필요)
+
+---
+
+### 35. tizen-gbs-env
+
+**설명:** Mac에 GBS 환경을 구성합니다. Homebrew로 Colima와 Docker CLI를 설치하고, `tizen-gbs` VM(Apple 가상화, Apple Silicon에서는 Rosetta)과 `gbs`가 들어 있는 x86_64 Ubuntu 24.04 이미지를 만듭니다. 그러면 Platform(GBS) 프로젝트를 macOS에서도 `tizen-build-project`로 RPM까지 빌드할 수 있습니다.
+
+**사용 사례:** "맥에서 GBS 환경 구성해줘", "이 Platform 프로젝트 맥에서 빌드해줘", "맥에서 RPM 만들어줘". macOS 전용이며, Linux에서는 `gbs`를 직접 설치합니다.
+
+**CLI Runner:**
+
+```
+node <plugin>/lib/cli/gbs-env-cli.js check
+node <plugin>/lib/cli/gbs-env-cli.js setup  [--cpu <n>] [--memory <GiB>] [--disk <GiB>]
+node <plugin>/lib/cli/gbs-env-cli.js start
+node <plugin>/lib/cli/gbs-env-cli.js stop
+node <plugin>/lib/cli/gbs-env-cli.js remove --confirm
+```
+
+**자동화 단계:**
+
+1. `setup` — Colima와 Docker CLI가 없으면 Homebrew로 설치하고(Homebrew나 Rosetta가 없으면 설치 명령을 담은 `needs_action`), `tizen-gbs` VM을 만들거나 시작한 뒤 `tizen-gbs-env:1` 이미지를 빌드합니다. 단계마다 `~/.tizen-gbs-env/logs/<단계>.log`에 기록합니다
+2. `gbs`가 `PATH`에 없는 Mac에서 `tizen-build-project`는 `gbs` shim(`scripts/tizen-gbs-env/bin/gbs`)을 `PATH` 맨 앞에 둡니다. shim은 프로젝트 git 트리를 같은 경로로, `~/.gbs.conf`를 읽기 전용으로, GBS 빌드 루트를 호스트 빌드 루트 경로의 Docker 볼륨으로 붙여 컨테이너에서 `gbs`를 실행합니다. 끝나면 `local/repos`(RPM)를 Mac으로 복사하므로 `result.artifacts`에는 호스트 경로가 들어갑니다
+3. `stop`/`start` — VM을 멈추거나 시작합니다(빌드는 멈춘 VM을 스스로 시작). `remove --confirm`은 VM과 이미지, 빌드 루트를 지웁니다
+
+**참고:** Colima는 홈 폴더만 VM과 공유하므로 프로젝트는 `~` 아래에 있어야 합니다. macOS(Apple Silicon)에서 `-A x86_64`로 검증했습니다. Tizen snapshot 대상 DALi3 앱이 빌드 루트가 있으면 약 1분(처음에는 4분)에 빌드됩니다.
+
+**의존성:** Homebrew, Apple Silicon에서는 Rosetta
+
+**가이드:** [macOS GBS 가이드](platform-gbs-macos-guide.md)
 
 ---
 

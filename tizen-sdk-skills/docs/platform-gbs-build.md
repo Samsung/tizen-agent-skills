@@ -59,6 +59,52 @@ sudo apt-get install gbs
 
 ```
 
+Mac에서는 아래 [macOS에서 GBS](#macos에서-gbs)를 보세요.
+
+#### macOS에서 GBS
+
+GBS와 그 도구는 x86_64 Ubuntu용으로만 배포됩니다. `tizen-gbs-env` 스킬이 Mac에 컨테이너로 이
+환경을 만들어 두고, `tizen-build-project`가 그 컨테이너를 알아서 씁니다. 단계별 따라 하기는
+[macOS GBS 가이드](platform-gbs-macos-guide.md)를 보세요.
+
+```bash
+node <plugin>/lib/cli/gbs-env-cli.js check   # 설치 상태와 result.next_step
+node <plugin>/lib/cli/gbs-env-cli.js setup   # 처음에는 3~5분
+```
+
+에이전트에게 "맥에서 GBS 환경 구성해줘"라고 해도 됩니다.
+
+| `setup` 단계                | 하는 일                                                                |
+| --------------------------- | ---------------------------------------------------------------------- |
+| Homebrew `colima`, `docker` | 오픈소스 VM 관리 도구와 Docker CLI (Docker Desktop 라이선스 필요 없음) |
+| Colima VM `tizen-gbs`       | Apple 가상화. Apple Silicon에서는 Rosetta가 x86_64 컨테이너를 실행     |
+| 이미지 `tizen-gbs-env:1`    | `download.tizen.org/tools`의 `gbs`가 들어 있는 Ubuntu 24.04 (x86_64)   |
+
+그다음에는 Linux와 똑같이 빌드합니다(`tizen-build-project`, `build --project <dir>`). `PATH`에
+`gbs`가 없으면 빌드는 `gbs` shim을 실행하고, shim은 다음처럼 컨테이너를 띄웁니다.
+
+- 프로젝트 git 트리를 같은 경로로 붙여, `gbs` 출력의 경로가 Mac 경로가 됩니다.
+- `~/.gbs.conf`를 읽기 전용으로 붙이고 `HOME`을 사용자 홈으로 두어, 그 안의 `~`가 같은 폴더를
+  가리킵니다.
+- GBS 빌드 루트는 Docker 볼륨(chroot에는 Linux 파일 시스템이 필요)으로, 빌드 루트마다 하나씩
+  빌드 루트 경로에 붙입니다. 빌드가 끝나면 그 `local/repos`를 Mac의 같은 경로로 복사하므로, RPM은
+  예를 들어 `~/GBS-ROOT/local/repos/<profile>/x86_64/RPMS/`에 생깁니다.
+
+알아 둘 점:
+
+- Colima는 홈 폴더만 VM과 공유합니다. 프로젝트는 `~` 아래에 두세요. 홈 폴더 자체가 git
+  저장소라면 프로젝트를 따로 저장소로 만드세요(프로젝트 폴더에서 `git init`). gbs는 git 트리
+  전체를 빌드합니다.
+- 새 이미지가 필요한 플러그인 업데이트 뒤에는 `setup`을 다시 실행할 때까지 Platform 빌드가
+  `gbs_not_found`를 돌려줍니다.
+- `.gbs.conf`의 `buildroot`도 `~` 아래로 지정하세요(기본값 `~/GBS-ROOT/`는 해당). 다른 곳이면
+  RPM이 VM 안에만 남습니다.
+- Apple Silicon에서 `-A x86_64`(에뮬레이터)를 검증했습니다. 다른 대상은 아직 검증하지 않았습니다.
+- 빌드 뒤에도 VM은 계속 실행됩니다. `gbs-env-cli.js stop`으로 멈추면 다음 빌드가 다시 시작합니다.
+  `remove --confirm`은 VM과 이미지, 그 안의 빌드 루트를 모두 지웁니다.
+- Colima는 `docker` 명령의 현재 컨텍스트를 `colima-tizen-gbs`로 바꿉니다. runner는 이 설정에
+  의존하지 않으며, 다른 Docker 엔진을 쓴다면 `docker context use <이름>`으로 되돌리세요.
+
 ### 2. Git 저장소
 
 GBS는 빌드를 위해 **Git 저장소**가 필요합니다. 빌드 스크립트가 자동으로 Git 저장소를 초기화합니다:
@@ -500,6 +546,7 @@ cat ~/GBS-ROOT/local/repos/tizen/<arch>/logs/fail/<app-name>-<version>-1/log.txt
 
 ## 관련 문서
 
+- [macOS GBS 가이드](platform-gbs-macos-guide.md)
 - [DALi C++17 빌드 실패 사전 차단](figma2dali/dali-cxx17-preflight.md)
 - [DALi Demo 엔드투엔드 가이드](tizen-cli/dali-demo-e2e-walkthrough.md)
 - [스킬 레퍼런스](SKILLS_REFERENCE.md)

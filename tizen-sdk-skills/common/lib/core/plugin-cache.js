@@ -213,6 +213,7 @@ function resolveScript(group) {
  * @param {string} winArgs - Windows PowerShell arguments (example: '-Check -SdkPath "..."')
  * @param {string} unixArgs - Linux/macOS bash arguments (example: '--check --sdk-path="..."')
  * @param {object} [opts]
+ * @param {object} [opts.env] - environment for the script (default: this process's)
  * @param {boolean} [opts.captureViaTempFile] - capture stdout/stderr via temp file instead of pipe.
  *   REQUIRED when script spawns long-lived child processes (emulator qemu, sdb server, etc.):
  *   if child inherits pipe write handle, pipe doesn't close when script exits and execSync blocks
@@ -262,6 +263,7 @@ function execPluginScript(scriptPath, winArgs, unixArgs, opts = {}) {
     if (!jobLog) {
       return execSync(command, {
         encoding: "utf-8",
+        env: opts.env,
         stdio: ["pipe", "pipe", "pipe"],
         // Provide headroom to avoid default 1MB buffer overflow on large-output scripts like builds
         maxBuffer: 64 * 1024 * 1024,
@@ -279,6 +281,7 @@ function execPluginScript(scriptPath, winArgs, unixArgs, opts = {}) {
     try {
       execSync(`${command} > "${jobLog}"`, {
         encoding: "utf-8",
+        env: opts.env,
         stdio: ["ignore", "ignore", "pipe"],
         maxBuffer: 64 * 1024 * 1024,
         timeout: timeout,
@@ -297,6 +300,7 @@ function execPluginScript(scriptPath, winArgs, unixArgs, opts = {}) {
   command += ` > "${tmpFile}" 2>&1`;
   try {
     execSync(command, {
+      env: opts.env,
       stdio: ["ignore", "ignore", "ignore"],
       timeout: timeout,
       windowsHide: true,

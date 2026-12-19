@@ -15,6 +15,16 @@
 
 ### 추가
 
+- **macOS에서 GBS (`tizen-gbs-env`).** 새 스킬과 runner(`gbs-env-cli.js`)가 Mac에 GBS 환경을
+  구성합니다. Homebrew로 Colima와 Docker CLI를 설치하고, `tizen-gbs` VM(Apple 가상화, Apple
+  Silicon에서는 Rosetta)과 `gbs`가 들어 있는 x86_64 Ubuntu 24.04 이미지를 만듭니다. 동작은
+  `check`, `setup`, `start`, `stop`, `remove --confirm`입니다. `PATH`에 `gbs`가 없는 Mac에서는
+  `tizen-build-project`가 Platform 프로젝트를 `gbs` shim으로 빌드합니다. shim은 프로젝트를 같은
+  경로로, 빌드 루트를 Docker 볼륨으로 붙여 컨테이너에서 gbs를 실행하고, RPM을 호스트 빌드 루트로
+  복사하므로 `result.artifacts`에는 Mac 경로가 들어갑니다. Mac의 `gbs_not_found`는
+  `tizen-gbs-env setup`을 안내하고, 에이전트는 사용자가 동의한 뒤에 실행합니다. macOS(Apple Silicon)에서 `-A x86_64`로 Tizen snapshot 대상
+  DALi3 앱을 RPM까지 빌드해 검증했습니다. 구성, 빌드, 측정 시간, 문제 해결, 제거를 단계별로
+  설명하는 가이드를 추가했습니다(`docs/platform-gbs-macos-guide{,.en}.md`).
 - **DALi 데스크톱 앱 UI 테스트 (`dali-desktop uitest`).** `uitest`는 `build-uitest/`에서
   `-DDALI_UITEST=ON`으로 앱을 빌드하고 `uitests/*.txt`를 실제 창에서 실행합니다. `click`은
   automation ID로 찾은 View를 누르고, `expect`는 `Label` 글자를 비교하고, `wait`는 기다립니다.

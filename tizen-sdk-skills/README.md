@@ -22,7 +22,7 @@ flowchart LR
         direction TB
         Dev["Developer<br/>① Natural-language request<br/>② Run tizen-sdk CLI directly"]
         Host["AI host<br/>Claude Code · Cline<br/>Codex CLI · Gemini CLI"]
-        Skill["35 skills · 29 agents<br/>request → skill routing"]
+        Skill["36 skills · 30 agents<br/>request → skill routing"]
         Runner["CLI runner (common/lib/cli)<br/>38 commands"]
         Tools["Tizen SDK tools<br/>tz · sdb · em-cli<br/>gbs (Platform builds only)"]
         Dev -->|①| Host --> Skill --> Runner

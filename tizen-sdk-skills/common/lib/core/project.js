@@ -280,6 +280,34 @@ const GBS_NOT_FOUND_EXIT = 6;
 const GBS_INSTALL_COMMAND =
   'echo "deb [trusted=yes] https://download.tizen.org/tools/latest-release/Ubuntu_$(lsb_release -rs)/ /" | sudo tee /etc/apt/sources.list.d/tizen-tools.list && sudo apt-get update && sudo apt-get install gbs';
 
+const MAC_GBS_SETUP_MESSAGE =
+  "GBS is not set up on this Mac. Platform projects build with GBS, which runs on x86_64 Ubuntu. " +
+  "The tizen-gbs-env skill's setup action installs Colima and the Docker CLI with Homebrew and creates a VM " +
+  "with an Ubuntu container (a few minutes, a few GB of disk): run it once the user agrees, then re-run the build.";
+
+/**
+ * The build script's environment for a Platform build. On a Mac without gbs on
+ * PATH whose tizen-gbs-env VM exists, the gbs shim (scripts/tizen-gbs-env/bin)
+ * goes first on PATH, so the script runs gbs in the container. Otherwise
+ * undefined: the script inherits this process's environment.
+ */
+function gbsShimEnv(scriptPath, { platform, hasGbs, envReady, env }) {
+  if (platform !== "darwin" || hasGbs || !envReady) return undefined;
+  const shimDir = path.join(
+    path.dirname(scriptPath),
+    "..",
+    "tizen-gbs-env",
+    "bin",
+  );
+  try {
+    // A plugin copy may have lost the execute bit.
+    fs.chmodSync(path.join(shimDir, "gbs"), 0o755);
+  } catch {
+    // the script then reports gbs as not found
+  }
+  return { ...env, PATH: `${shimDir}${path.delimiter}${env.PATH || ""}` };
+}
+
 /**
  * Standalone RPK resource projects are packaged by the legacy `tizen` CLI
  * (`tizen package -t rpk`), not by `tz build`/`tz pack`. Mirrors the marker
@@ -1865,10 +1893,21 @@ async function buildProject(
       const archArgUnix = arch ? ` --arch="${arch}"` : "";
       const cleanArgWin = clean ? " -Clean" : "";
       const cleanArgUnix = clean ? " --clean" : "";
+      const scriptEnv = platformProject
+        ? gbsShimEnv(resolved.scriptPath, {
+            platform: process.platform,
+            hasGbs: spawnSync("which", ["gbs"]).status === 0,
+            // Lazy: gbs-env.js loads this module for resolveGbsBuildRoot.
+            envReady:
+              process.platform === "darwin" && require("./gbs-env").ready(),
+            env: process.env,
+          })
+        : undefined;
       output = execPluginScript(
         resolved.scriptPath,
         `-w "${winPath}" -b ${normalizedType}${profileArgWin}${archArgWin}${cleanArgWin}`,
         `-w "${normalizedProjectPath}" -b ${normalizedType}${profileArgUnix}${archArgUnix}${cleanArgUnix}`,
+        { env: scriptEnv },
       );
     } catch (error) {
       // Failure: the full log still goes to a file, but the envelope has to stand
@@ -1879,16 +1918,21 @@ async function buildProject(
         .join("\n");
       const logPath = saveBuildLog(fullOutput);
       if (platformProject && error.status === GBS_NOT_FOUND_EXIT) {
+        const mac = process.platform === "darwin";
         return formatError(
           command,
           "gbs_not_found",
           formatBuildFailureMessage(
-            "GBS is not installed. Platform projects are built with GBS on a Linux host. " +
-              "Install it (Ubuntu: add the Tizen tools repository, then apt-get install gbs) and re-run the build.",
+            mac
+              ? MAC_GBS_SETUP_MESSAGE
+              : "GBS is not installed. Platform projects are built with GBS on a Linux host. " +
+                  "Install it (Ubuntu: add the Tizen tools repository, then apt-get install gbs) and re-run the build.",
             [],
             logPath,
           ),
-          GBS_INSTALL_COMMAND,
+          mac
+            ? "node <plugin>/lib/cli/gbs-env-cli.js setup"
+            : GBS_INSTALL_COMMAND,
           startTime,
         );
       }
@@ -3057,6 +3101,7 @@ module.exports = {
   validatePackageId,
   isPlatformProject,
   resolveGbsBuildRoot,
+  gbsShimEnv,
   parseGbsLocalRepoDirs,
   gbsOutputDirs,
   findGbsArtifacts,
