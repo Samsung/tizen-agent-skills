@@ -3500,19 +3500,15 @@ const MEMBER_RE = /\b(~?[A-Za-z_]\w*)\s*\(/g;
 const CONSTANT_RE =
   /^\s*(?:static\s+|extern\s+|inline\s+)*(?:constexpr|const)\b.*?\b([A-Za-z_]\w*)\s*(?:=|\(|\{|;|\[)/;
 const ENUMERATOR_RE = /^\s*([A-Za-z_]\w*)\s*(?:=|,|$)/;
-const NOT_MEMBERS = new Set([
-  "if",
-  "for",
-  "while",
-  "switch",
-  "return",
-  "sizeof",
-  "decltype",
-  "static_assert",
-  "operator",
-  "DALI_ASSERT_ALWAYS",
-  "DALI_ASSERT_DEBUG",
-]);
+// Keywords, fundamental types (Signal<void(View)>) and macros are not members.
+const NOT_MEMBERS = new Set(
+  (
+    "if for while switch return sizeof decltype static_assert alignof noexcept " +
+    "operator const void bool char wchar_t char16_t char32_t short int long " +
+    "float double signed unsigned auto size_t int8_t int16_t int32_t int64_t " +
+    "uint8_t uint16_t uint32_t uint64_t DALI_ASSERT_ALWAYS DALI_ASSERT_DEBUG"
+  ).split(" "),
+);
 
 function listFiles(dir, exts, out = []) {
   let entries;
@@ -3670,6 +3666,7 @@ function scanHeader(text) {
       // Only lines at the scope's own depth: calls in inline bodies are not members.
       const top = stack[stack.length - 1];
       const add = (name) =>
+        !NOT_MEMBERS.has(name) &&
         members.push({
           name,
           owner: top.name,
@@ -3687,7 +3684,7 @@ function scanHeader(text) {
         else {
           for (const m of line.split("{")[0].matchAll(MEMBER_RE)) {
             // DALI_ macros (export, asserts) are not members.
-            if (!NOT_MEMBERS.has(m[1]) && !m[1].startsWith("DALI_")) add(m[1]);
+            if (!m[1].startsWith("DALI_")) add(m[1]);
           }
         }
       }

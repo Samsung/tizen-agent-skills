@@ -724,6 +724,8 @@ public:
     UP,
   };
   using SizeType = Vector2;
+  Signal<void(Actor, bool)>& TouchedSignal();
+  const Actor& operator=(const Actor& rhs);
   typedef int Index;
 
   struct Property
@@ -994,8 +996,18 @@ test("api: unscoped enum values in the enclosing scope, aliases, array constants
   assert.strictEqual((await look("View::STANDALONE")).result.found, false);
 
   const actor = await look("Actor");
-  for (const name of ["DOWN", "SizeType", "Index", "SetPosition"]) {
+  for (const name of [
+    "DOWN",
+    "SizeType",
+    "Index",
+    "SetPosition",
+    "TouchedSignal",
+  ]) {
     assert.ok(actor.result.members.includes(name), name);
+  }
+  // Template arguments and operators are not members.
+  for (const name of ["void", "bool", "operator"]) {
+    assert.ok(!actor.result.members.includes(name), name);
   }
 });
 
