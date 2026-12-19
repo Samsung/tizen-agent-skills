@@ -3489,13 +3489,16 @@ const API_DOC_LINES = 15;
 const CLASS_DEF_RE =
   /^\s*(?:template\s*<[^>]*>\s*)?(?:class|struct)\s+(?:[A-Z][A-Z0-9_]*\s+)*([A-Za-z_]\w*)\s*(?:final\s*)?(?::\s*([^{;]*))?\{?\s*$/;
 const NAMESPACE_DEF_RE = /^\s*namespace\s+([A-Za-z_]\w*)\s*\{?\s*$/;
-const ENUM_DEF_RE = /^\s*enum\s+(?:class\s+|struct\s+)?([A-Za-z_]\w*)\b[^;]*$/;
+const ENUM_DEF_RE = /^\s*enum\s+(class\s+|struct\s+)?([A-Za-z_]\w*)\b[^;]*$/;
+// Type aliases: `using WindowSize = Int32Pair;`, `typedef int Index;`.
+const ALIAS_RE =
+  /^\s*(?:using\s+([A-Za-z_]\w*)\s*=|typedef\b[^;(]*?\b([A-Za-z_]\w*)\s*;)/;
 // `enum { ... }` without a name: DALi's Property indices (Actor::Property::POSITION).
 const ANON_ENUM_RE = /^\s*enum\s*(?::\s*[\w:]+\s*)?\{?\s*$/;
 const MEMBER_RE = /\b(~?[A-Za-z_]\w*)\s*\(/g;
-// A constant: `static constexpr Vector4 WHITE(...)`, `const float X = ...`.
+// A constant: `static constexpr Vector4 WHITE(...)`, `const float X = ...`, `const char X[]`.
 const CONSTANT_RE =
-  /^\s*(?:static\s+|extern\s+|inline\s+)*(?:constexpr|const)\b.*?\b([A-Za-z_]\w*)\s*(?:=|\(|\{|;)/;
+  /^\s*(?:static\s+|extern\s+|inline\s+)*(?:constexpr|const)\b.*?\b([A-Za-z_]\w*)\s*(?:=|\(|\{|;|\[)/;
 const ENUMERATOR_RE = /^\s*([A-Za-z_]\w*)\s*(?:=|,|$)/;
 const NOT_MEMBERS = new Set([
   "if",
@@ -3573,11 +3576,17 @@ function briefOf(doc) {
 /** The declaration starting at lines[i], up to its `;` or `{` (4 lines at most). */
 function declarationAt(lines, i) {
   // An enumerator ends at its comma.
-  const first = lines[i].replace(/\/\/.*$/, "").trim();
+  const first = lines[i]
+    .replace(/\/\*.*?\*\//g, "")
+    .replace(/\/\/.*$/, "")
+    .trim();
   if (/^[A-Za-z_]\w*\s*(=[^(]*)?,?$/.test(first)) return first;
   const parts = [];
   for (let k = i; k < lines.length && k < i + 4; k++) {
-    const l = lines[k].replace(/\/\/.*$/, "").trim();
+    const l = lines[k]
+      .replace(/\/\*.*?\*\//g, "")
+      .replace(/\/\/.*$/, "")
+      .trim();
     const end = l.search(/[;{]/);
     parts.push(end >= 0 ? l.slice(0, end + 1) : l);
     if (end >= 0) break;
@@ -3631,7 +3640,15 @@ function scanHeader(text) {
     } else if (ns) {
       pending = { name: ns[1], line: i, bases: [], kind: "namespace", parent };
     } else if (en) {
-      pending = { name: en[1], line: i, bases: [], kind: "enum", parent };
+      // An unscoped enum's values are also names of the enclosing scope (KeyEvent::DOWN).
+      pending = {
+        name: en[2],
+        line: i,
+        bases: [],
+        kind: "enum",
+        parent,
+        alsoIn: en[1] ? null : parent,
+      };
     } else if (cls && !line.trim().endsWith(";")) {
       const bases = (cls[2] || "")
         .split(",")
@@ -3658,14 +3675,15 @@ function scanHeader(text) {
           owner: top.name,
           ownerKind: top.ownerKind || top.kind,
           ownerParent: top.parent,
+          alsoIn: top.alsoIn || null,
           line: i,
         });
       if (top.kind === "enum") {
         const e = line.match(ENUMERATOR_RE);
         if (e) add(e[1]);
       } else {
-        const c = line.match(CONSTANT_RE);
-        if (c) add(c[1]);
+        const c = line.match(ALIAS_RE) || line.match(CONSTANT_RE);
+        if (c) add(c[1] || c[2]);
         else {
           for (const m of line.split("{")[0].matchAll(MEMBER_RE)) {
             // DALI_ macros (export, asserts) are not members.
@@ -3683,6 +3701,7 @@ function scanHeader(text) {
             kind: pending.kind,
             parent: pending.parent,
             ownerKind: pending.ownerKind || null,
+            alsoIn: pending.alsoIn || null,
             depth,
           });
           if (!pending.anonymous) classes.push(pending);
@@ -3748,7 +3767,10 @@ function includeLine(includeDir, file) {
 
 function apiEntry(index, includeDir, file, line, extra) {
   const lines = index.files.get(file);
-  const trailing = lines[line].match(/\/\/\/<\s*(.*)$/);
+  // A trailing `///< doc` or `/**< doc */`.
+  const trailing = lines[line].match(
+    /(?:\/\/\/<|\/\*\*<)\s*(.*?)\s*(?:\*\/\s*)?$/,
+  );
   const doc = trailing ? [trailing[1].trim()] : docAbove(lines, line);
   const declaration = declarationAt(lines, line);
   return {
@@ -3795,8 +3817,13 @@ function searchApi(index, includeDir, query) {
   const matches = [];
   let members = null;
   const chain = cls ? classChain(index, cls) : null;
+  // The scope a member is reached through: its owner, or the scope that an
+  // unscoped enum puts its values in.
+  const via = (m) => (!chain || chain.includes(m.owner) ? m.owner : m.alsoIn);
   const hits = index.members.filter(
-    (m) => m.name === token && (!chain || chain.includes(m.owner)),
+    (m) =>
+      m.name === token &&
+      (!chain || chain.includes(m.owner) || chain.includes(m.alsoIn)),
   );
 
   // A scope by name, also qualified (Dali::Ui::View) when no member matches.
@@ -3832,10 +3859,11 @@ function searchApi(index, includeDir, query) {
       index.members
         .filter(
           (m) =>
-            m.owner === token &&
-            m.ownerKind === kind &&
-            m.ownerParent === parent &&
-            files.has(m.file),
+            files.has(m.file) &&
+            ((m.owner === token &&
+              m.ownerKind === kind &&
+              m.ownerParent === parent) ||
+              m.alsoIn === token),
         )
         .map((m) => m.name),
     );
@@ -3843,14 +3871,14 @@ function searchApi(index, includeDir, query) {
   } else {
     hits.sort(
       (a, b) =>
-        (chain ? chain.indexOf(a.owner) - chain.indexOf(b.owner) : 0) ||
+        (chain ? chain.indexOf(via(a)) - chain.indexOf(via(b)) : 0) ||
         (outer ? (b.ownerParent === outer) - (a.ownerParent === outer) : 0) ||
         apiLevel(a.file) - apiLevel(b.file),
     );
     for (const m of hits) {
       matches.push(
         apiEntry(index, includeDir, m.file, m.line, {
-          symbol: `${m.owner}::${m.name}`,
+          symbol: `${via(m)}::${m.name}`,
           kind: "member",
         }),
       );

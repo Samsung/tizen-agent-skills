@@ -718,6 +718,14 @@ public:
   void SetPosition(const Vector3& position);
   void Raise() = delete;
 
+  enum State
+  {
+    DOWN, ///< Pressed.
+    UP,
+  };
+  using SizeType = Vector2;
+  typedef int Index;
+
   struct Property
   {
     enum
@@ -746,7 +754,16 @@ public:
 namespace Color
 {
 static constexpr Vector4 WHITE(1.0f, 1.0f, 1.0f, 1.0f);
+inline static constexpr char NAME[] = "white";
 } // namespace Color
+namespace PointState
+{
+enum Type
+{
+  STARTED, ///< Touch started.
+  FINISHED, /**< Touch stopped */
+};
+} // namespace PointState
 } // namespace Dali
 `,
   );
@@ -953,6 +970,33 @@ test("api: enumerators of an unnamed enum belong to the enclosing struct", async
   const prop = await dali.api({ query: "Actor::Property", workspace: ws });
   assert.strictEqual(prop.result.matches.length, 1);
   assert.deepStrictEqual(prop.result.members, ["PARENT_ORIGIN", "POSITION"]);
+});
+
+test("api: unscoped enum values in the enclosing scope, aliases, array constants", async () => {
+  const ws = apiWorkspace();
+  const look = (query) => dali.api({ query, workspace: ws });
+  const down = await look("Actor::DOWN");
+  assert.strictEqual(down.result.matches[0].symbol, "Actor::DOWN");
+  assert.strictEqual(down.result.matches[0].brief, "Pressed.");
+  assert.strictEqual((await look("View::DOWN")).result.found, true);
+  assert.strictEqual((await look("Actor::State::UP")).result.found, true);
+  assert.strictEqual(
+    (await look("PointState::STARTED")).result.matches[0].brief,
+    "Touch started.",
+  );
+  const fin = (await look("PointState::Type::FINISHED")).result.matches[0];
+  assert.strictEqual(fin.declaration, "FINISHED,");
+  assert.strictEqual(fin.brief, "Touch stopped");
+  assert.strictEqual((await look("Actor::SizeType")).result.found, true);
+  assert.strictEqual((await look("Actor::Index")).result.found, true);
+  assert.strictEqual((await look("Color::NAME")).result.found, true);
+  // An enum class keeps its values to itself.
+  assert.strictEqual((await look("View::STANDALONE")).result.found, false);
+
+  const actor = await look("Actor");
+  for (const name of ["DOWN", "SizeType", "Index", "SetPosition"]) {
+    assert.ok(actor.result.members.includes(name), name);
+  }
 });
 
 test("api: refuses a non-C++ query and a workspace without DALi", async () => {
