@@ -482,20 +482,157 @@ test("package: hasGbsConf sees the project's and the home folder's", () => {
   assert.strictEqual(dali.hasGbsConf(project, home), true);
 });
 
-test("package: mainRpm skips debuginfo, debugsource and source RPMs", () => {
+test("package: mainRpm matches the exact package name and architecture", () => {
   const dir = "/r/RPMS";
   const a = (n) => ({ path: `${dir}/${n}` });
-  const arts = [
-    a("PkgApp-debuginfo-1.0.0-1.x86_64.rpm"),
-    a("PkgApp-debugsource-1.0.0-1.x86_64.rpm"),
-    a("PkgApp-1.0.0-1.src.rpm"),
-    a("PkgApp-1.0.0-1.x86_64.rpm"),
+  const others = [
+    a("Pkg-App-tools-1.0.0-1.x86_64.rpm"),
+    a("Pkg-App-debuginfo-1.0.0-1.x86_64.rpm"),
+    a("Pkg-App-debugsource-1.0.0-1.x86_64.rpm"),
+    a("Pkg-App-1.0.0-1.src.rpm"),
+    a("Pkg-App-1.0.0-1.aarch64.rpm"),
   ];
+  const expected = a("Pkg-App-1.0.0-1.2.x86_64.rpm");
   assert.strictEqual(
-    dali.mainRpm(arts, "PkgApp").path,
-    `${dir}/PkgApp-1.0.0-1.x86_64.rpm`,
+    dali.mainRpm([...others, expected], "Pkg-App", "x86_64"),
+    expected,
   );
-  assert.strictEqual(dali.mainRpm(arts.slice(0, 3), "PkgApp"), null);
+  assert.strictEqual(dali.mainRpm(others, "Pkg-App", "x86_64"), null);
+});
+
+function cpioArchive(entries) {
+  const align = (length) => Buffer.alloc((4 - (length % 4)) % 4);
+  return Buffer.concat(
+    [...entries, ["TRAILER!!!", Buffer.alloc(0)]].flatMap(([name, data]) => {
+      const pathname = Buffer.from(`${name}\0`);
+      const fields = [
+        0,
+        0o100755,
+        0,
+        0,
+        1,
+        0,
+        data.length,
+        0,
+        0,
+        0,
+        0,
+        pathname.length,
+        0,
+      ];
+      const header = Buffer.from(
+        `070701${fields.map((value) => value.toString(16).padStart(8, "0")).join("")}`,
+      );
+      return [
+        header,
+        pathname,
+        align(header.length + pathname.length),
+        data,
+        align(data.length),
+      ];
+    }),
+  );
+}
+
+test("package: verifies the app and shared libraries from an existing spec", async () => {
+  if (process.platform === "win32") return;
+  const dir = tmpDir();
+  const tools = path.join(dir, "tools");
+  const packaging = path.join(dir, "packaging");
+  fs.mkdirSync(tools);
+  fs.mkdirSync(packaging);
+  const spec = path.join(packaging, "PkgApp.spec");
+  const customSpec = "Name: PkgApp\n";
+  fs.writeFileSync(spec, customSpec);
+  fs.writeFileSync(
+    path.join(dir, "CMakeLists.txt"),
+    "add_executable(PkgApp main.cpp)\n",
+  );
+  for (const [tool, command] of [
+    ["bsdtar", 'cat "${4#@}"'],
+    ["rpm2cpio", 'cat "$1"'],
+  ]) {
+    fs.writeFileSync(path.join(tools, tool), `#!/bin/sh\n${command}\n`, {
+      mode: 0o755,
+    });
+  }
+
+  const project = require("../core/project");
+  const buildProject = project.buildProject;
+  const oldPath = process.env.PATH;
+  const rpm = path.join(dir, "PkgApp-1.0.0-1.x86_64.rpm");
+  const elf = Buffer.from([0x7f, 0x45, 0x4c, 0x46]);
+  const app = "./usr/bin/PkgApp";
+  const library = "./usr/lib/libpkgapp.so";
+  const marker = Buffer.from("DALI_UITEST_SCRIPT");
+  let artifacts = [{ path: `${dir}/PkgApp-debuginfo-1.0.0-1.x86_64.rpm` }];
+  process.env.PATH = `${tools}${path.delimiter}${oldPath}`;
+  project.buildProject = async () => ({
+    status: "success",
+    result: { artifacts },
+  });
+  try {
+    const missing = await dali.package({ project: dir });
+    assert.strictEqual(missing.errors[0].error_category, "build_failed");
+    assert.match(
+      missing.errors[0].message,
+      /did not produce the PkgApp binary RPM/,
+    );
+
+    artifacts = [{ path: rpm }];
+    const unreadable = await dali.package({ project: dir });
+    assert.strictEqual(unreadable.errors[0].error_category, "build_failed");
+    assert.match(unreadable.errors[0].message, /Could not verify/);
+
+    fs.writeFileSync(rpm, cpioArchive([]));
+    const empty = await dali.package({ project: dir });
+    assert.strictEqual(empty.errors[0].error_category, "build_failed");
+    assert.match(
+      empty.errors[0].details[0],
+      /does not contain an ELF executable/,
+    );
+
+    fs.writeFileSync(rpm, cpioArchive([[app, Buffer.concat([elf, marker])]]));
+    const hooked = await dali.package({ project: dir });
+    assert.strictEqual(
+      hooked.errors[0].error_category,
+      "uitest_hook_in_package",
+    );
+
+    const hookedLibrary = cpioArchive([
+      [app, elf],
+      [library, Buffer.concat([elf, Buffer.alloc(64 * 1024 - 5), marker])],
+    ]);
+    fs.writeFileSync(rpm, hookedLibrary);
+    const libraryFailure = await dali.package({ project: dir });
+    assert.strictEqual(
+      libraryFailure.errors[0].error_category,
+      "uitest_hook_in_package",
+    );
+    assert.match(libraryFailure.errors[0].message, /\/usr\/lib\/libpkgapp\.so/);
+
+    fs.writeFileSync(rpm, hookedLibrary.subarray(0, -10));
+    const truncated = await dali.package({ project: dir });
+    assert.strictEqual(truncated.errors[0].error_category, "build_failed");
+    assert.match(truncated.errors[0].details[0], /Truncated CPIO payload/);
+
+    fs.writeFileSync(
+      rpm,
+      cpioArchive([
+        [app, elf],
+        [library, elf],
+        ["./usr/share/doc/pkgapp.txt", marker],
+      ]),
+    );
+    const clean = await dali.package({ project: dir });
+    assert.strictEqual(clean.result.rpm, rpm);
+    assert.strictEqual(clean.result.uitest_hook, "absent");
+    assert.strictEqual(fs.readFileSync(spec, "utf8"), customSpec);
+  } finally {
+    process.env.PATH = oldPath;
+    project.buildProject = buildProject;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("package: failures name the hook and a profile without DALi3", () => {

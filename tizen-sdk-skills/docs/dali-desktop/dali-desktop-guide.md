@@ -339,10 +339,12 @@ DALi3(`dali3-ui-foundation`)는 Tizen snapshot에만 있으므로 GBS 프로파�
 Apple Silicon 측정값(counter 앱, snapshot 빌드 루트가 이미 있을 때): 78초. RPM에는 `/usr/bin/<앱>`만
 있고, 바이너리에 `DALI_UITEST_SCRIPT`나 `DaliUiTest` 문자열이 없습니다.
 
-테스트 hook은 패키지에 들어갈 수 없습니다. spec이 `-DDALI_UITEST=OFF`로 빌드하고, `%install`에서
-hook이 읽는 변수 이름 `DALI_UITEST_SCRIPT`가 바이너리에 있는지 검사합니다. `CMakeLists.txt`가 옵션
-밖에서 `DALI_UITEST`를 정의하면 빌드가 `uitest_hook_in_package`로 실패합니다. spec이 아니라
-`CMakeLists.txt`를 고치세요.
+생성된 spec은 `-DDALI_UITEST=OFF`로 빌드하고 `%install`에서 `DALI_UITEST_SCRIPT`를 검사합니다.
+GBS 빌드가 끝나면 `package`는 요청한 아키텍처의 앱 RPM을 선택하고 `/usr/bin/<앱>`이 있는지 확인합니다.
+기존 spec을 사용한 경우에도 공유 라이브러리를 포함한 RPM 안의 모든 ELF 파일에서 같은 문자열을 검사합니다.
+macOS에서는 `bsdtar`, Ubuntu에서는 `rpm2cpio`를 사용합니다. 앱 RPM이 없거나 RPM 내용을 읽을 수 없으면
+실패합니다. hook이 있으면 `uitest_hook_in_package`와 해당 파일 경로를 반환합니다. `CMakeLists.txt`에서
+`DALI_UITEST`를 해당 옵션 블록 안에서만 정의하세요.
 
 spec의 `Version`(`1.0.0`)과 `License`(`Apache-2.0`)는 기본값이니 앱에 맞게 바꾸세요.
 이미지 같은 다른 파일을 넣으려면 spec의 `%install`과 `%files`를 고치세요. RPM을 실행하려면 DALi3가

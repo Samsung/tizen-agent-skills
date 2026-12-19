@@ -3148,6 +3148,8 @@ async function debug({
 // test code.
 const UITEST_MARKER = "DALI_UITEST_SCRIPT";
 const HOOK_FOUND = "contains the UI test hook";
+const UITEST_BUILD_FIX =
+  "CMakeLists.txt must define DALI_UITEST only inside the DALI_UITEST option (if(DALI_UITEST) ... endif()); remove any other DALI_UITEST definition.";
 
 /** packaging/<target>.spec: a Release build without the UI test hook. */
 function rpmSpec(target) {
@@ -3227,19 +3229,125 @@ function hasGbsConf(projectDir, home = os.homedir()) {
   ].some((f) => fs.existsSync(f));
 }
 
-/** The app's own RPM among the GBS artifacts (not debuginfo or source). */
-function mainRpm(artifacts, target) {
+/** GBS names RPMs NAME-VERSION-RELEASE.ARCH.rpm. Only NAME may contain hyphens. */
+function mainRpm(artifacts, target, arch) {
   return (
     artifacts.find((a) => {
-      const base = path.basename(a.path);
-      return (
-        base.startsWith(`${target}-`) &&
-        base.endsWith(".rpm") &&
-        !base.endsWith(".src.rpm") &&
-        !/-debug(info|source)-/.test(base)
+      const match = /^(.+)-[^-]+-[^-]+\.([^.]+)\.rpm$/.exec(
+        path.basename(a.path),
       );
+      return match && match[1] === target && match[2] === arch;
     }) || null
   );
+}
+
+/** Inspect the regular ELF files in a streamed newc CPIO payload. */
+async function inspectRpmPayload(stream, target) {
+  const chunks = stream[Symbol.asyncIterator]();
+  let pending = Buffer.alloc(0);
+  async function read(length) {
+    const parts = [];
+    const total = length;
+    while (length > pending.length) {
+      parts.push(pending);
+      length -= pending.length;
+      const next = await chunks.next();
+      if (next.done) throw new Error("Truncated CPIO payload.");
+      pending = next.value;
+    }
+    const part = pending.subarray(0, length);
+    pending = pending.subarray(length);
+    return parts.length ? Buffer.concat([...parts, part], total) : part;
+  }
+
+  const padding = (size) => (4 - (size % 4)) % 4;
+  const elfMagic = Buffer.from([0x7f, 0x45, 0x4c, 0x46]);
+  const marker = Buffer.from(UITEST_MARKER);
+  const app = `usr/bin/${target}`;
+  let foundApp = false;
+  let hookFile = null;
+  try {
+    for (;;) {
+      // newc uses a six-byte magic followed by thirteen eight-digit hex fields.
+      const header = (await read(110)).toString("latin1");
+      if (!/^07070[12][0-9a-fA-F]{104}$/.test(header)) {
+        throw new Error("Unsupported CPIO payload header.");
+      }
+      const mode = Number.parseInt(header.slice(14, 22), 16);
+      const size = Number.parseInt(header.slice(54, 62), 16);
+      const nameSize = Number.parseInt(header.slice(94, 102), 16);
+      // The byte count includes the terminating NUL and is bounded by Linux PATH_MAX.
+      if (nameSize < 1 || nameSize > 4096) {
+        throw new Error("Invalid CPIO member path length.");
+      }
+      const pathname = await read(nameSize);
+      if (pathname.indexOf(0) !== nameSize - 1) {
+        throw new Error("Invalid CPIO member path.");
+      }
+      const name = pathname
+        .subarray(0, -1)
+        .toString("utf8")
+        .replace(/^(?:\.\/|\/)+/, "");
+      await read(padding(110 + nameSize));
+      if (name === "TRAILER!!!" && size === 0) break;
+
+      const prefix = await read(Math.min(size, elfMagic.length));
+      const isElf = (mode & 0o170000) === 0o100000 && prefix.equals(elfMagic);
+      if (isElf && name === app) foundApp = true;
+      let tail = prefix;
+      for (let remaining = size - prefix.length; remaining > 0;) {
+        const chunk = await read(Math.min(remaining, 64 * 1024));
+        remaining -= chunk.length;
+        if (isElf && !hookFile) {
+          const data = Buffer.concat([tail, chunk]);
+          if (data.includes(marker)) hookFile = `/${name}`;
+          tail = data.subarray(1 - marker.length);
+        }
+      }
+      await read(padding(size));
+    }
+  } finally {
+    // Let the extractor finish so a late decompression failure is still reported.
+    for (;;) {
+      if ((await chunks.next()).done) break;
+    }
+  }
+  if (!foundApp) {
+    throw new Error(`The RPM does not contain an ELF executable at /${app}.`);
+  }
+  return hookFile;
+}
+
+/** Read the RPM as CPIO without extracting its contents to disk. */
+async function rpmUitestHookFile(rpm, target) {
+  const [cmd, ...args] =
+    process.platform === "darwin"
+      ? ["bsdtar", "--format=newc", "-cf", "-", `@${rpm}`]
+      : ["rpm2cpio", rpm];
+  const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+  let diagnostic = "";
+  child.stderr.setEncoding("utf8").on("data", (chunk) => {
+    diagnostic = (diagnostic + chunk).slice(-2048);
+  });
+  const exit = new Promise((resolve) => {
+    child.once("error", (error) => resolve({ error }));
+    child.once("close", (code, signal) => resolve({ code, signal }));
+  });
+
+  const payload = await inspectRpmPayload(child.stdout, target).then(
+    (hookFile) => ({ hookFile }),
+    (error) => ({ error }),
+  );
+  const { error, code, signal } = await exit;
+  if (error || code !== 0) {
+    throw new Error(
+      error?.message ||
+        diagnostic.trim() ||
+        `${cmd} exited with ${signal || code}.`,
+    );
+  }
+  if (payload.error) throw payload.error;
+  return payload.hookFile;
 }
 
 /** A clearer envelope for the two package failures the build cannot name. */
@@ -3255,7 +3363,7 @@ function packageFailure(res, target, startTime) {
     return formatError(
       COMMAND,
       "uitest_hook_in_package",
-      `${target} was built with the UI test hook, so the package was not made. CMakeLists.txt must define DALI_UITEST only inside the DALI_UITEST option (if(DALI_UITEST) ... endif()); remove any other DALI_UITEST definition.`,
+      `${target} was built with the UI test hook, so the package was not made. ${UITEST_BUILD_FIX}`,
       null,
       startTime,
       err.details || [],
@@ -3319,14 +3427,48 @@ async function packageApp({ project, arch = "x86_64" } = {}) {
   if (res.status !== "success") {
     return packageFailure(res, target, env.startTime);
   }
-  const rpm = mainRpm(res.result.artifacts || [], target);
+  const artifacts = res.result.artifacts || [];
+  const rpm = mainRpm(artifacts, target, arch);
+  if (!rpm) {
+    return formatError(
+      COMMAND,
+      "build_failed",
+      `GBS did not produce the ${target} binary RPM for ${arch}. Check Name and the build architecture in ${spec}.`,
+      null,
+      env.startTime,
+      artifacts.map((artifact) => artifact.path),
+    );
+  }
+  let hookFile;
+  try {
+    hookFile = await rpmUitestHookFile(rpm.path, target);
+  } catch (error) {
+    const tool = process.platform === "darwin" ? "bsdtar" : "rpm2cpio";
+    return formatError(
+      COMMAND,
+      "build_failed",
+      `Could not verify the ELF files in ${rpm.path}. This check requires ${tool}.`,
+      null,
+      env.startTime,
+      [error.message],
+    );
+  }
+  if (hookFile) {
+    return formatError(
+      COMMAND,
+      "uitest_hook_in_package",
+      `${hookFile} in ${rpm.path} ${HOOK_FOUND}. ${UITEST_BUILD_FIX}`,
+      null,
+      env.startTime,
+    );
+  }
   return env.success(
     {
       project_path: projectDir,
       spec,
       created: Object.keys(created).filter((k) => created[k]),
-      rpm: rpm ? rpm.path : null,
-      artifacts: res.result.artifacts,
+      rpm: rpm.path,
+      artifacts,
       arch,
       uitest_hook: "absent",
       build_time_ms: res.result.build_time_ms,

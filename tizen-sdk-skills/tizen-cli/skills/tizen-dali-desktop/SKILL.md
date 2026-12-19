@@ -62,8 +62,9 @@ when the touch does not click it.
 Packaging requests ("RPM 만들어줘", "package the app") map to `package`: it writes the missing
 `packaging/<app>.spec` (Release, `-DDALI_UITEST=OFF`), `.gitignore` and, when no `.gbs.conf`
 exists, a project `.gbs.conf` with the Tizen snapshot profile, then builds the RPM with GBS (Linux,
-or macOS through tizen-gbs-env; Windows is refused). The build fails with `uitest_hook_in_package`
-when the binary carries the UI test hook: report it, never edit the spec around it.
+or macOS through tizen-gbs-env; Windows is refused). Before returning the RPM, `package` checks
+every ELF file, including shared libraries, for the UI test hook. A match reports
+`uitest_hook_in_package` and identifies the file.
 
 Debug requests map to `debug`: "why does it crash" → no `--break`; "stop at line N and show X" →
 `--break main.cpp:N --print "X"`. A breakpoint in code that runs on a click needs the user to

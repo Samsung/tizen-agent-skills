@@ -164,9 +164,10 @@ desktop app to `package`. It writes what is missing and never overwrites: `packa
 a `.gitignore` that keeps `build/` and `build-uitest/` out of the git tree GBS packs, and, when no
 `.gbs.conf` exists in the project or the home folder, a project `.gbs.conf` with the Tizen snapshot
 profile (DALi3 is published there only); `result.created` lists them. Then it builds with GBS like
-**tizen-build-project** and returns `rpm`. The spec builds with `-DDALI_UITEST=OFF` and its
-`%install` fails the build when the binary names `DALI_UITEST_SCRIPT`: that failure is
-`uitest_hook_in_package` (fix the `CMakeLists.txt`, never the spec). `gbs_not_found` on a Mac →
+**tizen-build-project** and returns `rpm`. The generated spec builds with `-DDALI_UITEST=OFF`.
+After GBS finishes, `package` checks all ELF files in the app RPM, including shared libraries,
+for `DALI_UITEST_SCRIPT`, even with an existing spec. A match reports `uitest_hook_in_package`
+and identifies the file. Keep `DALI_UITEST` inside its CMake option. `gbs_not_found` on a Mac →
 ask the user, then **tizen-gbs-env** `setup`. Windows is refused. The RPM installs only the binary
 (`/usr/bin/<app>`); add other files to the spec's `%install` and `%files` yourself. The spec's
 `Version` (`1.0.0`) and `License` (`Apache-2.0`) are defaults: tell the user to set their own. It needs DALi3

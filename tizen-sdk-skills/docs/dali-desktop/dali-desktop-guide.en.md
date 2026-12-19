@@ -343,10 +343,13 @@ package, for example
 Measured on Apple Silicon (counter app, snapshot build root already filled): 78 seconds. The RPM
 holds only `/usr/bin/<app>`, with no `DALI_UITEST_SCRIPT` or `DaliUiTest` string in the binary.
 
-The test hook cannot reach the package: the spec builds with `-DDALI_UITEST=OFF`, and its
-`%install` checks the binary for `DALI_UITEST_SCRIPT`, the variable the hook reads. When
-`CMakeLists.txt` defines `DALI_UITEST` outside its option, the build fails with
-`uitest_hook_in_package`; fix `CMakeLists.txt`, not the spec.
+The generated spec builds with `-DDALI_UITEST=OFF` and checks for `DALI_UITEST_SCRIPT` in
+`%install`. After GBS finishes, `package` selects the app RPM for the requested architecture,
+checks that it contains `/usr/bin/<app>`, and scans every ELF file in the RPM, including shared
+libraries, for the same marker. This check also runs with an existing spec. It uses `bsdtar` on
+macOS and `rpm2cpio` on Ubuntu. A missing app RPM or an unreadable payload fails the action. If
+the hook is present, `package` reports `uitest_hook_in_package` and names the file. Define
+`DALI_UITEST` only inside its option in `CMakeLists.txt`.
 
 The spec's `Version` (`1.0.0`) and `License` (`Apache-2.0`) are defaults: set your app's own.
 To add images or other files to the package, edit the spec's `%install` and `%files`. To run the
