@@ -82,7 +82,8 @@ those are `View` and `SetRequestedWidth`. In `Actor::Property::POSITION`, the `P
 
 ### 4.1 A deleted function
 
-`api --query View::SetPosition`:
+`api --query View::SetPosition` (shortened: `...` marks cut text; `errors`, `command` and
+`duration_ms` are left out):
 
 ```json
 {
@@ -129,7 +130,8 @@ no `samples`.
 
 ### 4.2 A name that does not exist
 
-`api --query Animation::SetLooping`:
+`api --query Animation::SetLooping` (shortened: 4 of the 6 `suggestions`, and only `result` and
+`warnings`):
 
 ```json
 {

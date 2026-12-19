@@ -81,7 +81,8 @@ DALi가 기본 위치 `~/dali-workspace`에 없으면 `--workspace <dir>`를 붙
 
 ### 4.1 삭제된 함수
 
-`api --query View::SetPosition`:
+`api --query View::SetPosition` (일부 생략: `...`은 줄인 부분이고, `errors`, `command`,
+`duration_ms`는 뺐습니다):
 
 ```json
 {
@@ -128,7 +129,8 @@ DALi가 기본 위치 `~/dali-workspace`에 없으면 `--workspace <dir>`를 붙
 
 ### 4.2 없는 이름
 
-`api --query Animation::SetLooping`:
+`api --query Animation::SetLooping` (일부 생략: `suggestions` 6개 중 4개, `result`와
+`warnings`만):
 
 ```json
 {
