@@ -172,8 +172,9 @@ An app made with `create --template counter` is ready. Any other app needs three
    ```
 
 You do not write `src/dali-uitest.h` yourself: `uitest` writes it when it is missing and says so
-in the result's warnings. When 1–3 are incomplete, `uitest` stops before building and lists the
-exact lines to add.
+in the result's warnings. When 1 or 3 is missing, `uitest` stops before building and lists the
+exact lines to add. When only 2 (the include) is missing, the build fails with an error that
+`DALI_UITEST_ENABLE` is not declared: add the include.
 
 ### 4.3 Test code does not ship
 

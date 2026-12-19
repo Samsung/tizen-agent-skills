@@ -170,7 +170,9 @@ mValueLabel.SetAutomationId("counter-value");
    ```
 
 `src/dali-uitest.h`는 직접 만들 필요가 없습니다. 없으면 `uitest`가 써 주고, 결과의 경고에 그 사실을
-적습니다. 1~3 중 빠진 것이 있으면 `uitest`는 빌드하기 전에 멈추고, 추가할 줄을 그대로 알려 줍니다.
+적습니다. 1이나 3이 빠져 있으면 `uitest`는 빌드하기 전에 멈추고, 추가할 줄을 그대로 알려 줍니다.
+2(include)만 빠지면 빌드가 실패하고, 빌드 오류에 `DALI_UITEST_ENABLE`이 선언되지 않았다는 메시지가
+나옵니다. 그때는 include를 추가하세요.
 
 ### 4.3 테스트 코드는 배포물에 들어가지 않습니다
 
