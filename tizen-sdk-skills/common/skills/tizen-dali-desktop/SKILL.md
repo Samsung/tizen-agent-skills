@@ -168,7 +168,8 @@ profile (DALi3 is published there only); `result.created` lists them. Then it bu
 `%install` fails the build when the binary names `DALI_UITEST_SCRIPT`: that failure is
 `uitest_hook_in_package` (fix the `CMakeLists.txt`, never the spec). `gbs_not_found` on a Mac →
 ask the user, then **tizen-gbs-env** `setup`. Windows is refused. The RPM installs only the binary
-(`/usr/bin/<app>`); add other files to the spec's `%install` and `%files` yourself. It needs DALi3
+(`/usr/bin/<app>`); add other files to the spec's `%install` and `%files` yourself. The spec's
+`Version` (`1.0.0`) and `License` (`Apache-2.0`) are defaults: tell the user to set their own. It needs DALi3
 on the device: the Tizen 10.0 emulator has DALi2 only.
 
 **Debugging from a prompt or the CLI.** Map "why does it crash" to `debug` without `--break`,

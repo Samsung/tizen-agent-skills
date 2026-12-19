@@ -451,6 +451,8 @@ test("package spec: Release build without the hook, binary checked for it", () =
     assert.ok(spec.includes(`BuildRequires: ${req}`), req);
   }
   assert.ok(spec.includes("-DCMAKE_BUILD_TYPE=Release -DDALI_UITEST=OFF"));
+  assert.ok(spec.includes("-DCMAKE_SKIP_BUILD_RPATH=ON"));
+  assert.match(spec, /^# .*Version and License are defaults/m);
   assert.ok(spec.includes("--target PkgApp"));
   // The desktop build/ folder may be in the tarball: never reuse it.
   assert.ok(!/-B build\b(?!-)/.test(spec));
@@ -527,7 +529,10 @@ test("package: failures name the hook and a profile without DALi3", () => {
   assert.strictEqual(profile.errors[0].error_category, "build_failed");
   assert.match(profile.errors[0].message, /Tizen snapshot/);
   const other = fail(["main.cpp:3: error: x"]);
-  assert.strictEqual(dali.packageFailure(other, "PkgApp", Date.now()), other);
+  other.command = "tizen-sdk build-project";
+  const passed = dali.packageFailure(other, "PkgApp", Date.now());
+  assert.strictEqual(passed.command, "tizen-sdk dali-desktop");
+  assert.deepStrictEqual(passed.errors, other.errors);
 });
 
 test("CLI: package is an action, takes --arch and needs an app folder", () => {

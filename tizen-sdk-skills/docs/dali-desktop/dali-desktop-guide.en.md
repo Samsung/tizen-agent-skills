@@ -348,6 +348,7 @@ The test hook cannot reach the package: the spec builds with `-DDALI_UITEST=OFF`
 `CMakeLists.txt` defines `DALI_UITEST` outside its option, the build fails with
 `uitest_hook_in_package`; fix `CMakeLists.txt`, not the spec.
 
+The spec's `Version` (`1.0.0`) and `License` (`Apache-2.0`) are defaults: set your app's own.
 To add images or other files to the package, edit the spec's `%install` and `%files`. To run the
 RPM you need an emulator or device with DALi3: the Tizen 10.0 emulator has DALi2 only.
 

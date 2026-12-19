@@ -344,6 +344,7 @@ hook이 읽는 변수 이름 `DALI_UITEST_SCRIPT`가 바이너리에 있는지 �
 밖에서 `DALI_UITEST`를 정의하면 빌드가 `uitest_hook_in_package`로 실패합니다. spec이 아니라
 `CMakeLists.txt`를 고치세요.
 
+spec의 `Version`(`1.0.0`)과 `License`(`Apache-2.0`)는 기본값이니 앱에 맞게 바꾸세요.
 이미지 같은 다른 파일을 넣으려면 spec의 `%install`과 `%files`를 고치세요. RPM을 실행하려면 DALi3가
 있는 에뮬레이터나 기기가 필요합니다. Tizen 10.0 에뮬레이터에는 DALi2만 있습니다.
 

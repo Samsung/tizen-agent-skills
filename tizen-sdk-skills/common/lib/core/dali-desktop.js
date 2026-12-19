@@ -3151,7 +3151,9 @@ const HOOK_FOUND = "contains the UI test hook";
 
 /** packaging/<target>.spec: a Release build without the UI test hook. */
 function rpmSpec(target) {
-  return `Name:       ${target}
+  return `# Written by dali-desktop package. Version and License are defaults:
+# set your app's own. package never overwrites this file.
+Name:       ${target}
 Summary:    ${target} DALi app
 Version:    1.0.0
 Release:    1
@@ -3173,7 +3175,9 @@ ${target} DALi app, packaged from a dali-desktop project.
 
 %build
 # DALI_UITEST=OFF: the UI test hook is not compiled into the package.
-cmake -S . -B build-rpm -DCMAKE_BUILD_TYPE=Release -DDALI_UITEST=OFF
+# CMAKE_SKIP_BUILD_RPATH: the desktop CMakeLists.txt sets a build RPATH, and
+# the installed binary is the build-tree one.
+cmake -S . -B build-rpm -DCMAKE_BUILD_TYPE=Release -DDALI_UITEST=OFF -DCMAKE_SKIP_BUILD_RPATH=ON
 cmake --build build-rpm --target ${target} %{?_smp_mflags}
 
 %install
@@ -3267,7 +3271,8 @@ function packageFailure(res, target, startTime) {
       err.details || [],
     );
   }
-  return res;
+  // The build envelope names build-project; this runner is dali-desktop.
+  return { ...res, command: COMMAND };
 }
 
 async function packageApp({ project, arch = "x86_64" } = {}) {
