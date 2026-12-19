@@ -223,7 +223,31 @@ tizen-sdk dali-desktop --action run --project ~/dali-apps/HelloDali
 ### 4.4 앱 코드 작성: DALi3 API 차이
 
 DALi2 샘플 코드는 DALi3에서 컴파일되지 않는 경우가 많습니다. 기준은
-`<workspace>/dali-env/include/dali3`의 헤더입니다.
+`<workspace>/dali-env/include/dali3`의 헤더이고, `api`가 이 헤더에서 찾아 줍니다.
+
+```
+DALi3에 View::SetPosition 있어?
+```
+
+```bash
+node <plugin>/lib/cli/dali-desktop-cli.js api --query View::SetPosition
+```
+
+| 질의                      | 결과                                                            |
+| ------------------------- | --------------------------------------------------------------- |
+| `View::SetRequestedWidth` | 선언, `#include` 줄, `@brief`. 부모 클래스까지 찾음             |
+| `View`                    | 클래스, 부모 클래스, 모든 멤버 이름(`members`)                  |
+| `Color::WHITE`, `Color`   | 네임스페이스 상수와 네임스페이스                                |
+| `LayoutMode::STANDALONE`  | 열거값과 그 `///<` 설명                                         |
+| `View::SetPosition`       | `deleted: true`와 경고. `View`에서 삭제됨(`= delete`)           |
+| `Animation::SetLooping`   | `found: false`와 `Animation::SetLoopingMode` 같은 `suggestions` |
+
+찾은 항목마다 `dali-ui/samples`의 사용 예를 최대 3개 함께 돌려줍니다. `api`는 `setup`이 설치한
+고정 버전 DALi의 헤더를 읽으므로, 앱이 실제로 컴파일되는 버전과 결과가 같습니다. DALi를 바꾸는
+`setup` 뒤에는 다음 `api` 호출부터 새 헤더를 봅니다. 한 번 찾는 데 1초도 걸리지 않습니다.
+에이전트는 확인하지 않은 DALi 코드를 쓰기 전에 `api`를 실행합니다.
+
+자주 걸리는 차이:
 
 | DALi2 방식                                 | DALi3                                                                                                                                                                          |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

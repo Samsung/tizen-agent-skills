@@ -412,7 +412,7 @@ export const SDK_SPECS: CommandSpec[] = [
       {
         flags: "--action <action>",
         description:
-          "Action: check (host and workspace state), setup (build DALi), create (new app), build (build an app), test (build and run the app's CTest tests), uitest (build with the UI test hook and run uitests/*.txt in the app window), run (build and open the app window), debug (run under lldb; report the stop, stack and variables), vscode (write .vscode launch/tasks files for CodeLLDB debugging) or package (write packaging/<app>.spec and build a Tizen RPM with GBS, without the UI test hook)",
+          "Action: check (host and workspace state), setup (build DALi), create (new app), build (build an app), test (build and run the app's CTest tests), uitest (build with the UI test hook and run uitests/*.txt in the app window), run (build and open the app window), debug (run under lldb; report the stop, stack and variables), vscode (write .vscode launch/tasks files for CodeLLDB debugging), package (write packaging/<app>.spec and build a Tizen RPM with GBS, without the UI test hook) or api (look up a DALi3 class, member, namespace or enum value in the installed headers, with its include line, declaration, brief and sample uses)",
         choices: [
           "check",
           "setup",
@@ -424,6 +424,7 @@ export const SDK_SPECS: CommandSpec[] = [
           "vscode",
           "debug",
           "package",
+          "api",
         ],
         default: "check",
       },
@@ -456,6 +457,11 @@ export const SDK_SPECS: CommandSpec[] = [
         flags: "--script <file>",
         description:
           "One UI test script to run (uitest; default: every uitests/*.txt)",
+      },
+      {
+        flags: "--query <name>",
+        description:
+          "C++ name for api: a class (View), a member (SetRequestedWidth), both (View::SetRequestedWidth) or a constant (Color::WHITE)",
       },
       {
         flags: "--arch <arch>",
@@ -514,6 +520,7 @@ export const SDK_SPECS: CommandSpec[] = [
         print: o.print,
         script: o.script,
         arch: o.arch,
+        query: o.query,
         ...(o.timeout !== undefined ? { timeout: o.timeout } : {}),
       };
       return daliDesktop[o.action](opts);

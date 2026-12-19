@@ -16,6 +16,16 @@ below use those release tags.
 
 ### Added
 
+- **DALi3 API lookup (`dali-desktop api`).** `api --query <Class|member|Class::member>` looks a
+  name up in the headers `setup` installed in `<workspace>/dali-env/include/dali3`: the
+  `#include` line, declaration, `@brief` and doc of each match, `deleted` for an `= delete`
+  member, base classes and member names for a class, and up to 3 uses from `dali-ui/samples`.
+  A member is also searched in the base classes (`View::SetPosition` finds the deleted `View`
+  override and `Actor::SetPosition`), and namespaces and enum values are found too
+  (`Color::WHITE`, `LayoutMode::STANDALONE`). A miss returns `found: false` with similar names.
+  The headers are read on every call, so the answer always matches the pinned DALi the app
+  compiles against; no network, key or index is needed. The skill and agent now look an API up
+  before writing DALi code. Also in `tizen-cli tizen-sdk dali-desktop --action api --query`.
 - **Tizen RPM from a DALi desktop app (`dali-desktop package`).** `package --project <dir>
 [--arch <arch>]` writes what is missing and never overwrites: `packaging/<app>.spec` (Release,
   `-DDALI_UITEST=OFF`, installs `/usr/bin/<app>`), a `.gitignore` that keeps `build/` and
