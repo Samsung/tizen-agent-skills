@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi 통합 테스트, DALi UI test, run DALi app on desktop, build dali-core dali-adaptor dali-ui. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui, master) on the developer's own macOS, Ubuntu or Windows machine, then create, build, unit-test (CTest), UI-test (click and check in the real window), run and debug (lldb) DALi C++ apps in a desktop window — no emulator or device. For a Tizen package (.tpk/.rpm) or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi 통합 테스트, DALi UI test, DALi RPM 패키지, package DALi app as RPM, run DALi app on desktop, build dali-core dali-adaptor dali-ui. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui, master) on the developer's own macOS, Ubuntu or Windows machine, then create, build, unit-test (CTest), UI-test (click and check in the real window), run and debug (lldb) DALi C++ apps in a desktop window, and package them as a Tizen RPM (GBS). To install or run anything ON an emulator/device, use tizen-install-app. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 metadata:
   author: Samsung Electronics
   last-updated: "2026-12-18"
@@ -44,6 +44,7 @@ Say which status applies when you report a result on Ubuntu or Windows.
 | `run` | Build, start the app detached, wait for DALi start-up, return `pid` and `log` | seconds |
 | `debug` | Debug build, run under lldb until a breakpoint, a crash or `--timeout`; return `stop_reason`, `frames`, `variables` and the `--print` values, then stop the app | seconds–`--timeout` |
 | `vscode` | Write the missing `.vscode/launch.json` ("DALi: Debug", CodeLLDB) and `tasks.json` ("DALi: Build") of an app; never overwrites | seconds |
+| `package` | Write `packaging/<app>.spec` (Release, `-DDALI_UITEST=OFF`) and build a Tizen RPM with GBS (Linux, or macOS through **tizen-gbs-env**); the build fails if the binary carries the UI test hook; return `rpm` | 1–5 min |
 
 Workspace default: `~/dali-workspace` (`--workspace <dir>` to change). `setup` is incremental:
 re-running it rebuilds only what changed. It clones each DALi repository at a commit pinned in
@@ -109,6 +110,7 @@ uitest --project <dir> [--script <file>] [--workspace <dir>] [--width <px>] [--h
 run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>]
 vscode --project <dir> [--workspace <dir>]
 debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>] [--workspace <dir>]
+package --project <dir> [--arch x86_64|aarch64|armv7l|i586]
 ```
 
 - `--skip-deps` — skip Homebrew/vcpkg (macOS), apt check (Ubuntu) or the winget installs and `install.ps1` (Windows); rebuild DALi only.
@@ -118,6 +120,7 @@ debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...
 - `--template` — `basic` (default): the one-file sample the debugging guide uses. `counter`: a counter whose logic is in `src/counter_model.h` with a unit test, plus the UI test hook (`src/dali-uitest.h`) and a UI test (`uitests/counter.txt`); pick it when the user wants tests or a starting point that separates logic from UI.
 - `--width`/`--height` — window size, default 1280×720 (use 1920×1080 for the TV emulator resolution). `--timeout` — start-up wait for `run` (default 20 s), stop wait for `debug` (default 60 s), wait per script for `uitest` (default 60 s).
 - `--script` — one UI test script for `uitest`, relative to the app folder; default: every `uitests/*.txt`.
+- `--arch` — RPM architecture for `package`, default `x86_64` (the emulator).
 - `--break` — `main.cpp:39` or `AppController::Create`, comma-separated. `--print` — C++ expressions evaluated at the stop, separated by `;`.
 
 **Long runs.** `setup` takes 30–90 minutes the first time. Claude Code: run it with
@@ -155,6 +158,18 @@ fails when the view is hidden or disabled, or when the touch does not click it (
 it). On `test_failed`, answer with the failed steps in `errors[0].details` (expected and actual
 text, and the `screenshot:` PNG of the window at that step); a script that stops without a result
 (the app crashed or hung) gives the reason and the last log lines.
+
+**Packaging for Tizen.** Map "RPM 만들어줘", "타이젠 패키지로 만들어줘" or "package the app" for a DALi
+desktop app to `package`. It writes what is missing and never overwrites: `packaging/<app>.spec`,
+a `.gitignore` that keeps `build/` and `build-uitest/` out of the git tree GBS packs, and, when no
+`.gbs.conf` exists in the project or the home folder, a project `.gbs.conf` with the Tizen snapshot
+profile (DALi3 is published there only); `result.created` lists them. Then it builds with GBS like
+**tizen-build-project** and returns `rpm`. The spec builds with `-DDALI_UITEST=OFF` and its
+`%install` fails the build when the binary names `DALI_UITEST_SCRIPT`: that failure is
+`uitest_hook_in_package` (fix the `CMakeLists.txt`, never the spec). `gbs_not_found` on a Mac →
+ask the user, then **tizen-gbs-env** `setup`. Windows is refused. The RPM installs only the binary
+(`/usr/bin/<app>`); add other files to the spec's `%install` and `%files` yourself. It needs DALi3
+on the device: the Tizen 10.0 emulator has DALi2 only.
 
 **Debugging from a prompt or the CLI.** Map "why does it crash" to `debug` without `--break`,
 and "stop at line N and show X" to `debug --break main.cpp:N --print "X"`. `result.status`:
@@ -216,12 +231,11 @@ Every new app is written with UI tests from the start:
 
 ## Not covered
 
-- Tizen packages and emulator/device runs — the Platform `dali-demo` project built with GBS
-  (`tizen-create-project --type platform`, `tizen-build-project`, `tizen-install-app --run`).
-  A desktop-built binary does not run on Tizen.
+- Emulator/device runs — install the RPM from `package` with `tizen-install-app --run`. A
+  desktop-built binary does not run on Tizen.
 - C# NUI apps.
 
 ## Handoff
 
 - After `setup` → `create` → `run` (this skill)
-- To ship on Tizen → `tizen-create-project` → `tizen-build-project` → `tizen-install-app`
+- To ship on Tizen → `package` (this skill) → `tizen-install-app`

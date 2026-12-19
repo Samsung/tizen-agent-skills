@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, 맥에서 DALi, macOS/Ubuntu/Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi UI test. Use this agent to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host and create, build, unit-test (CTest), UI-test (click and check in the window), run and debug (lldb, breakpoint or crash → stack and variables) DALi C++ apps in a desktop window — no emulator or device. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, 맥에서 DALi, macOS/Ubuntu/Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi UI test, DALi RPM 패키지, package DALi app as RPM. Use this agent to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host and create, build, unit-test (CTest), UI-test (click and check in the window), run and debug (lldb, breakpoint or crash → stack and variables) DALi C++ apps in a desktop window — no emulator or device — and package such an app as a Tizen RPM with GBS (no UI test hook). A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 tools: Bash, Read, Glob, Grep
 model: sonnet
 maxTurns: 30
@@ -26,6 +26,7 @@ node "$CLI" check
 #   node "$CLI" uitest --project <dir> [--script <file>] [--timeout <s>]
 #   node "$CLI" run    --project <dir> [--workspace <dir>] [--width <px>] [--height <px>]
 #   node "$CLI" debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
+#   node "$CLI" package --project <dir> [--arch x86_64|aarch64|armv7l|i586]      # GBS: 1-5 min
 ```
 
 > **Runner not found?** If none of the `~/.claude`, `~/.cline`, `~/.codex`, `~/.gemini` caches contains the runner, the tizen-sdk-skills plugin is NOT installed on this machine — install it first; do not improvise with other tools. (Contributors working inside the tizen-sdk-skills source repository can use the in-repo runner instead: `node common/lib/cli/<runner>.js`.)
@@ -42,7 +43,8 @@ Exit code: `0` = success envelope, `1` = failure / needs_action / error envelope
 5. "Run the tests" for a DALi desktop app → `test --project <dir>`, then also `uitest` when the app has a `uitests/` folder (not `tizen-gtest`, which tests Tizen native apps on a device). On `test_failed`, report the `file:line: CHECK failed` lines from `errors[0].details`.
 6. UI test requests ("UI 테스트", "버튼 눌러서 확인", "test the UI") → `uitest --project <dir>`: it builds with the UI test hook in `build-uitest/` and runs each `uitests/*.txt` (`click <automation-id>`, `expect <automation-id> <text>`, `wait <ms>`) in the app window. When the app has no hook, return the envelope: `errors[0].message` lists the lines to add. On `test_failed`, report the failed steps from `errors[0].details`. A new app is written with automation IDs, the `DALI_UITEST_ENABLE(application);` call and a `uitests/` script from the start (`create --template counter` shows all of it).
 7. Debug requests ("why does it crash", "stop at line 39 and show mTarget") → `debug --project <dir>` with `--break` and `--print` as asked; no `--break` finds the next crash. `result.status` is `stopped`, `crashed`, `exited` or `timeout`. A breakpoint in code that runs on a click needs the user to click in the window before `--timeout` (default 60 s): tell them before running. Read `frames` from the top and answer with `file:line`.
-8. On a failure envelope, STOP and return it: `errors[0].details` already holds the last log lines.
+8. Packaging requests ("RPM 만들어줘", "타이젠 패키지로", "package the app") → `package --project <dir>` with a 600000 ms Bash timeout. It writes `packaging/<app>.spec` (Release, `-DDALI_UITEST=OFF`) and builds the RPM with GBS; `result.rpm` is the package for `tizen-install-app`. `uitest_hook_in_package` → the app's `CMakeLists.txt` defines `DALI_UITEST` outside its option: report it, do not edit the spec. `gbs_not_found` on a Mac → ask the user before tizen-gbs-env `setup`.
+9. On a failure envelope, STOP and return it: `errors[0].details` already holds the last log lines.
 
 ## Final answer
 

@@ -440,6 +440,112 @@ test("CLI: uitest is an action and takes --script", () => {
   assert.ok(json.errors[0].message.includes("has no CMakeLists.txt"));
 });
 
+test("package spec: Release build without the hook, binary checked for it", () => {
+  const spec = dali.rpmSpec("PkgApp");
+  assert.match(spec, /^Name:\s+PkgApp$/m);
+  for (const req of [
+    "pkgconfig(dali3-ui-foundation)",
+    "pkgconfig(dali3-adaptor)",
+    "pkgconfig(dali3-adaptor-integration)",
+  ]) {
+    assert.ok(spec.includes(`BuildRequires: ${req}`), req);
+  }
+  assert.ok(spec.includes("-DCMAKE_BUILD_TYPE=Release -DDALI_UITEST=OFF"));
+  assert.ok(spec.includes("--target PkgApp"));
+  // The desktop build/ folder may be in the tarball: never reuse it.
+  assert.ok(!/-B build\b(?!-)/.test(spec));
+  assert.ok(
+    spec.includes("grep -q DALI_UITEST_SCRIPT %{buildroot}%{_bindir}/PkgApp"),
+  );
+  assert.match(spec, /^%{_bindir}\/PkgApp$/m);
+  // The marker is what the hook really reads.
+  assert.ok(dali.UITEST_HEADER.includes('getenv("DALI_UITEST_SCRIPT")'));
+  assert.deepStrictEqual(dali.PACKAGE_GITIGNORE.split("\n").filter(Boolean), [
+    "/build/",
+    "/build-uitest/",
+  ]);
+  assert.match(dali.SNAPSHOT_GBS_CONF, /^profile = profile\.tizen-snapshot$/m);
+  assert.match(dali.SNAPSHOT_GBS_CONF, /^buildroot = ~\//m);
+});
+
+test("package: hasGbsConf sees the project's and the home folder's", () => {
+  const project = tmpDir();
+  const home = tmpDir();
+  const etc = fs.existsSync("/etc/gbs.conf");
+  assert.strictEqual(dali.hasGbsConf(project, home), etc);
+  fs.writeFileSync(path.join(home, ".gbs.conf"), "[general]\n");
+  assert.strictEqual(dali.hasGbsConf(project, home), true);
+  fs.rmSync(path.join(home, ".gbs.conf"));
+  fs.writeFileSync(path.join(project, ".gbs.conf"), "[general]\n");
+  assert.strictEqual(dali.hasGbsConf(project, home), true);
+});
+
+test("package: mainRpm skips debuginfo, debugsource and source RPMs", () => {
+  const dir = "/r/RPMS";
+  const a = (n) => ({ path: `${dir}/${n}` });
+  const arts = [
+    a("PkgApp-debuginfo-1.0.0-1.x86_64.rpm"),
+    a("PkgApp-debugsource-1.0.0-1.x86_64.rpm"),
+    a("PkgApp-1.0.0-1.src.rpm"),
+    a("PkgApp-1.0.0-1.x86_64.rpm"),
+  ];
+  assert.strictEqual(
+    dali.mainRpm(arts, "PkgApp").path,
+    `${dir}/PkgApp-1.0.0-1.x86_64.rpm`,
+  );
+  assert.strictEqual(dali.mainRpm(arts.slice(0, 3), "PkgApp"), null);
+});
+
+test("package: failures name the hook and a profile without DALi3", () => {
+  const fail = (details) => ({
+    status: "failure",
+    errors: [
+      { error_category: "build_failed", message: "Build failed", details },
+    ],
+  });
+  const hook = dali.packageFailure(
+    fail(["error: PkgApp contains the UI test hook (DALI_UITEST_SCRIPT): x"]),
+    "PkgApp",
+    Date.now(),
+  );
+  assert.strictEqual(hook.errors[0].error_category, "uitest_hook_in_package");
+  assert.strictEqual(hook.errors[0].error_code, "TIZEN_SDK_BUILD_E004");
+  const header = dali.packageFailure(
+    fail([
+      "/rpmbuild/BUILD/PkgApp-1.0.0/src/dali-uitest.h:25:10: fatal error: dali/devel-api/events/touch-point.h: No such file or directory",
+    ]),
+    "PkgApp",
+    Date.now(),
+  );
+  assert.strictEqual(header.errors[0].error_category, "uitest_hook_in_package");
+  assert.match(hook.errors[0].message, /if\(DALI_UITEST\)/);
+  const profile = dali.packageFailure(
+    fail(["nothing provides pkgconfig(dali3-ui-foundation) needed by PkgApp"]),
+    "PkgApp",
+    Date.now(),
+  );
+  assert.strictEqual(profile.errors[0].error_category, "build_failed");
+  assert.match(profile.errors[0].message, /Tizen snapshot/);
+  const other = fail(["main.cpp:3: error: x"]);
+  assert.strictEqual(dali.packageFailure(other, "PkgApp", Date.now()), other);
+});
+
+test("CLI: package is an action, takes --arch and needs an app folder", () => {
+  const { status, json } = cli([
+    "package",
+    "--project",
+    tmpDir(),
+    "--arch",
+    "x86_64",
+  ]);
+  assert.notStrictEqual(status, 0);
+  assert.strictEqual(json.errors[0].error_category, "invalid_parameters");
+  assert.match(
+    json.errors[0].message,
+    process.platform === "win32" ? /GBS/ : /has no CMakeLists\.txt/,
+  );
+});
+
 test("create refuses an unknown --template", async () => {
   const parent = tmpDir();
   const env = await dali.create({

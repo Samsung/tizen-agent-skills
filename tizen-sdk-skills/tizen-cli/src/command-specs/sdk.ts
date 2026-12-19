@@ -406,13 +406,13 @@ export const SDK_SPECS: CommandSpec[] = [
   {
     name: "dali-desktop",
     description:
-      "DALi3 desktop development without an emulator: check the host, set up (build dalihub dali-core, dali-adaptor and dali-ui into <workspace>/dali-env; 30-90 min the first time, incremental after), create a DALi C++ app (optionally with a DALi-free model and its unit test), build it, run its unit tests, run its UI tests (click and check views by automation ID in the real window), run it in a desktop window, debug it with lldb (stop at a breakpoint or crash and return the stack and variables), or write the VS Code debugging files (CodeLLDB). Everything is built with debug info. Verified on macOS (Apple Silicon), Ubuntu and Windows.",
+      "DALi3 desktop development without an emulator: check the host, set up (build dalihub dali-core, dali-adaptor and dali-ui into <workspace>/dali-env; 30-90 min the first time, incremental after), create a DALi C++ app (optionally with a DALi-free model and its unit test), build it, run its unit tests, run its UI tests (click and check views by automation ID in the real window), run it in a desktop window, debug it with lldb (stop at a breakpoint or crash and return the stack and variables), write the VS Code debugging files (CodeLLDB), or package it as a Tizen RPM with GBS (Linux, or macOS through tizen-gbs-env). Everything is built with debug info. Verified on macOS (Apple Silicon), Ubuntu and Windows.",
     requiresSdk: false,
     options: [
       {
         flags: "--action <action>",
         description:
-          "Action: check (host and workspace state), setup (build DALi), create (new app), build (build an app), test (build and run the app's CTest tests), uitest (build with the UI test hook and run uitests/*.txt in the app window), run (build and open the app window), debug (run under lldb; report the stop, stack and variables) or vscode (write .vscode launch/tasks files for CodeLLDB debugging)",
+          "Action: check (host and workspace state), setup (build DALi), create (new app), build (build an app), test (build and run the app's CTest tests), uitest (build with the UI test hook and run uitests/*.txt in the app window), run (build and open the app window), debug (run under lldb; report the stop, stack and variables), vscode (write .vscode launch/tasks files for CodeLLDB debugging) or package (write packaging/<app>.spec and build a Tizen RPM with GBS, without the UI test hook)",
         choices: [
           "check",
           "setup",
@@ -423,6 +423,7 @@ export const SDK_SPECS: CommandSpec[] = [
           "run",
           "vscode",
           "debug",
+          "package",
         ],
         default: "check",
       },
@@ -449,12 +450,18 @@ export const SDK_SPECS: CommandSpec[] = [
       {
         flags: "--project <dir>",
         description:
-          "App folder with CMakeLists.txt (build, test, uitest, run, vscode, debug)",
+          "App folder with CMakeLists.txt (build, test, uitest, run, vscode, debug, package)",
       },
       {
         flags: "--script <file>",
         description:
           "One UI test script to run (uitest; default: every uitests/*.txt)",
+      },
+      {
+        flags: "--arch <arch>",
+        description:
+          "RPM architecture for package: x86_64 (emulator, default), aarch64, armv7l or i586",
+        choices: ["x86_64", "aarch64", "armv7l", "i586"],
       },
       {
         flags: "--width <px>",
@@ -506,6 +513,7 @@ export const SDK_SPECS: CommandSpec[] = [
         breakAt: o.break,
         print: o.print,
         script: o.script,
+        arch: o.arch,
         ...(o.timeout !== undefined ? { timeout: o.timeout } : {}),
       };
       return daliDesktop[o.action](opts);
