@@ -3768,15 +3768,26 @@ function apiEntry(index, includeDir, file, line, extra) {
   const trailing = lines[line].match(
     /(?:\/\/\/<|\/\*\*<)\s*(.*?)\s*(?:\*\/\s*)?$/,
   );
-  const doc = trailing ? [trailing[1].trim()] : docAbove(lines, line);
   const declaration = declarationAt(lines, line);
+  const deleted = /=\s*delete\s*;/.test(declaration);
+  // Above a group, past `private:` and the other deleted members:
+  // `// ... deleted on View ...` over `private:` and eight `= delete` lines.
+  let top = line;
+  while (
+    top > 0 &&
+    (/^\s*(public|protected|private)\s*:/.test(lines[top - 1]) ||
+      (deleted && /=\s*delete\s*;/.test(lines[top - 1])))
+  ) {
+    top--;
+  }
+  const doc = trailing ? [trailing[1].trim()] : docAbove(lines, top);
   return {
     ...extra,
     file: path.relative(includeDir, file).split(path.sep).join("/"),
     line: line + 1,
     include: includeLine(includeDir, file),
     declaration,
-    deleted: /=\s*delete\s*;/.test(declaration),
+    deleted,
     brief: briefOf(doc),
     doc: doc.slice(0, API_DOC_LINES),
   };
@@ -3931,8 +3942,9 @@ async function api({ query, workspace } = {}) {
     found: total > 0,
     total_matches: total,
     matches: found.matches.slice(0, API_MAX_MATCHES),
+    // Samples match by name only: none for a deleted API.
     samples:
-      total > 0
+      total > 0 && !found.matches[0].deleted
         ? sampleUses(
             path.join(paths.workspace, "dali-ui", "samples"),
             found.token,

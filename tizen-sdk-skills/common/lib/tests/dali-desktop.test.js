@@ -791,7 +791,11 @@ public:
   void SetRequestedWidth(float width);
 
   // The layout owns geometry: use SetRequestedWidth.
+private:
+  void SetSizeWidth(float width) = delete;
   void SetPosition(const Vector3& position) = delete;
+
+public:
 
   int Count() const
   {
@@ -878,6 +882,12 @@ test("api: members through base classes, deleted ones flagged, samples skip comm
     ],
   );
   assert.match(pos.warnings.join("\n"), /deleted/);
+  // The comment over the group of deleted members, and no samples for them.
+  assert.strictEqual(
+    pos.result.matches[0].brief,
+    "The layout owns geometry: use SetRequestedWidth.",
+  );
+  assert.deepStrictEqual(pos.result.samples, []);
   assert.strictEqual(
     pos.result.matches[1].include,
     "#include <dali/public-api/actors/actor.h>",

@@ -245,7 +245,8 @@ node <plugin>/lib/cli/dali-desktop-cli.js api --query View::SetPosition
 찾은 항목마다 `dali-ui/samples`의 사용 예를 최대 3개 함께 돌려줍니다. `api`는 `setup`이 설치한
 고정 버전 DALi의 헤더를 읽으므로, 앱이 실제로 컴파일되는 버전과 결과가 같습니다. DALi를 바꾸는
 `setup` 뒤에는 다음 `api` 호출부터 새 헤더를 봅니다. 한 번 찾는 데 1초도 걸리지 않습니다.
-에이전트는 확인하지 않은 DALi 코드를 쓰기 전에 `api`를 실행합니다.
+에이전트는 확인하지 않은 DALi 코드를 쓰기 전에 `api`를 실행합니다. 질의 방식과 결과 필드는
+[DALi3 API 찾기 가이드](dali-desktop-api-guide.md)에 모두 있습니다.
 
 자주 걸리는 차이:
 
@@ -573,6 +574,7 @@ macOS의 `/usr/bin/lldb`는 보안(SIP) 때문에 `DYLD_*` 변수가 지워진 �
 ## 7. 관련 문서
 
 - [DALi 데스크톱 앱 UI 테스트 가이드](dali-desktop-uitest-guide.md)
+- [DALi3 API 찾기 가이드](dali-desktop-api-guide.md)
 - [macOS GBS 가이드](../platform-gbs-macos-guide.md)
 - 스킬 정의: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - 스킬 레퍼런스: [SKILLS_REFERENCE.md](../SKILLS_REFERENCE.md) — 34. tizen-dali-desktop

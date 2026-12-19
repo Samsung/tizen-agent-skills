@@ -215,7 +215,9 @@ DALi3 differs from DALi2 samples. Before using a DALi class or member you have n
 session, run `api --query <Class::member>` and write the code from `result.matches` (`include`,
 `declaration`, `brief`) and `result.samples`. `deleted: true` or `found: false` means the API does
 not exist in this DALi3: take a name from the `doc` or `result.suggestions`, never keep the
-original. `api` reads the headers of the pinned DALi in `dali-env`, so it matches what compiles.
+original. `result.samples` match by name only, so check the variable's type in each snippet. `api`
+reads the headers of the pinned DALi in `dali-env`, so it matches what compiles. Query forms and
+fields: [docs/dali-desktop/dali-desktop-api-guide.en.md](../../../docs/dali-desktop/dali-desktop-api-guide.en.md).
 Known differences:
 
 - `Color` is a namespace of `Vector4` constants (`Color::WHITE`), not a type: use `Vector4`.

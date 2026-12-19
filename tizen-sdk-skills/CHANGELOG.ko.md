@@ -133,6 +133,7 @@
   에뮬레이터에 `tizen-ecp` 스킬로 ECP 요청 하나를 보내는 방법(help, 배터리 상태·잔량, 플랫폼
   버전·프로파일별 지원 기기 목록), 단독 CLI 사용법, 문제 해결을 담았습니다. 문서 색인과
   `llms.txt`에 등록했습니다.
+  가이드: `docs/dali-desktop/dali-desktop-api-guide.md`.
 
 ### 변경
 

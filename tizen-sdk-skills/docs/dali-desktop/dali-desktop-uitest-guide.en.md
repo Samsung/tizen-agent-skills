@@ -304,4 +304,5 @@ sequenceDiagram
 ## 10. Related documents
 
 - [DALi desktop development guide](dali-desktop-guide.en.md) — setup, running, unit tests, debugging
+- [DALi3 API lookup guide](dali-desktop-api-guide.en.md) — check a DALi3 API before writing code
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)

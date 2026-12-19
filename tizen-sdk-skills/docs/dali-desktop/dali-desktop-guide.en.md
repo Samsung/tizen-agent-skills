@@ -246,7 +246,8 @@ node <plugin>/lib/cli/dali-desktop-cli.js api --query View::SetPosition
 Each match also comes with up to 3 uses from `dali-ui/samples`. `api` reads the headers of the
 pinned DALi that `setup` installed, so the answer matches what the app compiles against; after a
 `setup` that changes DALi, the next `api` call sees the new headers. A lookup takes well under a
-second. The agent runs `api` before it writes DALi code it has not checked.
+second. The agent runs `api` before it writes DALi code it has not checked. Every query form and
+result field is in the [DALi3 API lookup guide](dali-desktop-api-guide.en.md).
 
 The differences found most often:
 
@@ -577,6 +578,7 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 ## 7. Related documents
 
 - [DALi desktop app UI test guide](dali-desktop-uitest-guide.en.md)
+- [DALi3 API lookup guide](dali-desktop-api-guide.en.md)
 - [GBS on macOS guide](../platform-gbs-macos-guide.en.md)
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - Skill reference: [SKILLS_REFERENCE.en.md](../SKILLS_REFERENCE.en.md) — 34. tizen-dali-desktop

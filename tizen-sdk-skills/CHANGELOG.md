@@ -26,6 +26,7 @@ below use those release tags.
   The headers are read on every call, so the answer always matches the pinned DALi the app
   compiles against; no network, key or index is needed. The skill and agent now look an API up
   before writing DALi code. Also in `tizen-cli tizen-sdk dali-desktop --action api --query`.
+  Guide: `docs/dali-desktop/dali-desktop-api-guide.en.md`.
 - **Tizen RPM from a DALi desktop app (`dali-desktop package`).** `package --project <dir>
 [--arch <arch>]` writes what is missing and never overwrites: `packaging/<app>.spec` (Release,
   `-DDALI_UITEST=OFF`, installs `/usr/bin/<app>`), a `.gitignore` that keeps `build/` and
