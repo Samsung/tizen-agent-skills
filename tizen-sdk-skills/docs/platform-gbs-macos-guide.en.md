@@ -191,6 +191,30 @@ See [RPM package installation](platform-gbs-build.en.md#rpm-package-installation
 | Update the plugin             | Run `setup` again if a Platform build reports `gbs_not_found`       |
 | Remove everything             | Section 7                                                           |
 
+### 4.1 When the agent asks before `setup`
+
+`setup` installs Homebrew packages and creates a VM, so the agent does not run it on its own. When
+you ask for a Platform build and the Mac is not set up, the build reports `gbs_not_found` and the
+agent asks whether to run `setup`. Say yes, and it sets up and builds again.
+
+To skip the question, say so in the request, for example "Set up GBS if needed and build
+~/tizen-apps/MyApp".
+
+### 4.2 Scripts and CI
+
+Run `setup` as its own step before the build. It does only what is missing, so on a Mac that is
+already set up it returns in under a second:
+
+```bash
+set -e
+node <plugin>/lib/cli/gbs-env-cli.js setup
+node <plugin>/lib/cli/project-manager-cli.js build --project ~/tizen-apps/MyApp
+```
+
+Both runners print a JSON envelope and exit 0 on success, 1 otherwise. When `setup` stops with
+`needs_action` (no Homebrew or Rosetta), it exits 1 and `errors[0].suggested_fix.command` holds the
+command to run once on that Mac.
+
 ## 5. How the build runs
 
 When `tizen-build-project` builds a Platform project on a Mac with no `gbs` on `PATH`, and
@@ -212,7 +236,7 @@ in the VM.
 
 | Symptom                                                          | Cause                                                                 | Fix                                                                                                    |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `gbs_not_found`: "GBS is not set up on this Mac"                 | `setup` has not run, or the image is gone (plugin update, VM deleted) | Run `setup`, then build again                                                                          |
+| `gbs_not_found`: "GBS is not set up on this Mac"                 | `setup` has not run, or the image is gone (plugin update, VM deleted) | Run `setup` (the agent asks first), then build again                                                   |
 | "… is outside your home folder"                                  | The project is outside `~`                                            | Move it under `~`                                                                                      |
 | "the project is in the git repository of your home folder"       | `~` is itself a git repository; gbs would build all of it             | `git init` in the project folder                                                                       |
 | `setup` fails at `brew-install`, `colima-start` or `image-build` | Network, disk space or Homebrew problem                               | Read the log named in `errors[0].message` (`~/.tizen-gbs-env/logs/<step>.log`), fix, run `setup` again |

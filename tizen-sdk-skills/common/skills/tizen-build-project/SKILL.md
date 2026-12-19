@@ -383,8 +383,10 @@ Rules:
 - DotNET build fails with exit 3 (dotnet not found) → `tizen-dotnet-setup` then retry
 - Platform build fails with `gbs_not_found` (exit 6: no tizen-cli GBS plugin and no `gbs`
   on PATH) → on Linux, show the user `suggested_fix.command` (it adds the Tizen tools apt
-  repository and installs `gbs`, so it needs `sudo`); on macOS, run **tizen-gbs-env** `setup`
-  (Colima VM + Ubuntu container with gbs; the build then uses it by itself). Do not retry the
+  repository and installs `gbs`, so it needs `sudo`); on macOS, **ask the user first**:
+  **tizen-gbs-env** `setup` installs Colima and the Docker CLI with Homebrew and creates a VM
+  with an Ubuntu container (a few minutes, a few GB of disk). Run it once they agree, or when
+  their request already asked to set up GBS; the build then uses it by itself. Do not retry the
   build until GBS is installed
 - Build reports `toolchain_host_libs_missing` (macOS Apple Silicon, `TIZEN_SDK_BUILD_E003`:
   dyld kills the SDK's Intel toolchain, every compile "Abort trap: 6") → do NOT retry and

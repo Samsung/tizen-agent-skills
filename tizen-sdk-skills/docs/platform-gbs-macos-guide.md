@@ -189,6 +189,29 @@ node <plugin>/lib/cli/project-manager-cli.js build --project ~/tizen-apps/MyApp
 | 플러그인 업데이트            | Platform 빌드가 `gbs_not_found`를 내면 `setup`을 다시 실행       |
 | 모두 제거                    | 7절                                                              |
 
+### 4.1 에이전트가 `setup` 전에 물어보는 경우
+
+`setup`은 Homebrew 패키지를 설치하고 VM을 만들기 때문에, 에이전트가 혼자 실행하지 않습니다.
+환경이 준비되지 않은 Mac에서 Platform 빌드를 요청하면 빌드가 `gbs_not_found`로 끝나고, 에이전트가
+`setup`을 실행할지 묻습니다. 동의하면 환경을 구성한 뒤 다시 빌드합니다.
+
+묻지 않게 하려면 요청에 함께 적으세요. 예: "필요하면 GBS 환경 구성까지 하고 ~/tizen-apps/MyApp 빌드해줘"
+
+### 4.2 스크립트와 CI
+
+빌드 전에 `setup`을 별도 단계로 실행하세요. 빠진 것만 하므로 이미 준비된 Mac에서는 1초 안에
+끝납니다.
+
+```bash
+set -e
+node <plugin>/lib/cli/gbs-env-cli.js setup
+node <plugin>/lib/cli/project-manager-cli.js build --project ~/tizen-apps/MyApp
+```
+
+두 러너 모두 JSON envelope를 출력하고, 성공하면 0, 아니면 1로 끝납니다. `setup`이
+`needs_action`(Homebrew나 Rosetta 없음)으로 멈추면 1로 끝나며, 그 Mac에서 한 번 실행할 명령이
+`errors[0].suggested_fix.command`에 있습니다.
+
 ## 5. 빌드가 실행되는 방식
 
 Mac에서 `PATH`에 `gbs`가 없고 `setup`이 끝난 상태로 Platform 프로젝트를 빌드하면,
@@ -209,7 +232,7 @@ Mac에서 `PATH`에 `gbs`가 없고 `setup`이 끝난 상태로 Platform 프로�
 
 | 증상                                                             | 원인                                                             | 해결                                                                                            |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `gbs_not_found`: "GBS is not set up on this Mac"                 | `setup`을 안 했거나 이미지가 없어짐 (플러그인 업데이트, VM 삭제) | `setup` 실행 후 다시 빌드                                                                       |
+| `gbs_not_found`: "GBS is not set up on this Mac"                 | `setup`을 안 했거나 이미지가 없어짐 (플러그인 업데이트, VM 삭제) | `setup` 실행 (에이전트가 먼저 물어봄) 후 다시 빌드                                              |
 | "… is outside your home folder"                                  | 프로젝트가 `~` 밖에 있음                                         | `~` 아래로 옮기기                                                                               |
 | "the project is in the git repository of your home folder"       | `~` 자체가 git 저장소라 gbs가 홈 전체를 빌드하려 함              | 프로젝트 폴더에서 `git init`                                                                    |
 | `setup`이 `brew-install`, `colima-start`, `image-build`에서 실패 | 네트워크, 디스크 공간, Homebrew 문제                             | `errors[0].message`의 로그(`~/.tizen-gbs-env/logs/<단계>.log`)를 보고 고친 뒤 `setup` 다시 실행 |

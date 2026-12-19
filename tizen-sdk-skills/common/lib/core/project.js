@@ -281,8 +281,9 @@ const GBS_INSTALL_COMMAND =
   'echo "deb [trusted=yes] https://download.tizen.org/tools/latest-release/Ubuntu_$(lsb_release -rs)/ /" | sudo tee /etc/apt/sources.list.d/tizen-tools.list && sudo apt-get update && sudo apt-get install gbs';
 
 const MAC_GBS_SETUP_MESSAGE =
-  "GBS is not set up on this Mac. Platform projects build with GBS, which runs on x86_64 Ubuntu: " +
-  "run the tizen-gbs-env skill's setup action (Colima VM + Ubuntu container with gbs, a few minutes), then re-run the build.";
+  "GBS is not set up on this Mac. Platform projects build with GBS, which runs on x86_64 Ubuntu. " +
+  "The tizen-gbs-env skill's setup action installs Colima and the Docker CLI with Homebrew and creates a VM " +
+  "with an Ubuntu container (a few minutes, a few GB of disk): run it once the user agrees, then re-run the build.";
 
 /**
  * The build script's environment for a Platform build. On a Mac without gbs on

@@ -78,6 +78,14 @@ project's `.gbs.conf` as on Linux (see the Platform GBS build guide); `~` in the
 When the home folder itself is a git repository, the project needs its own (`git init` in it):
 gbs builds the whole git tree.
 
+**Ask before `setup`.** `setup` changes the Mac: Homebrew packages, a VM and a few GB of disk. Run
+it when the user asked to set up GBS. When you got here from a tizen-build-project
+`gbs_not_found`, ask the user first and run it only once they agree.
+
+**Scripts and CI.** Run `setup` as an explicit step before the build; it does only what is missing,
+so on a Mac already set up it returns in under a second. The runner exits 0 on success and 1 otherwise (`needs_action`
+included: run `errors[0].suggested_fix.command`, then `setup` again).
+
 **After a plugin update.** A new plugin version can need a new image: Platform builds then report
 `gbs_not_found` until `setup` runs again (it builds only what is missing).
 

@@ -22,7 +22,7 @@
   `tizen-build-project`가 Platform 프로젝트를 `gbs` shim으로 빌드합니다. shim은 프로젝트를 같은
   경로로, 빌드 루트를 Docker 볼륨으로 붙여 컨테이너에서 gbs를 실행하고, RPM을 호스트 빌드 루트로
   복사하므로 `result.artifacts`에는 Mac 경로가 들어갑니다. Mac의 `gbs_not_found`는
-  `tizen-gbs-env setup`을 안내합니다. macOS(Apple Silicon)에서 `-A x86_64`로 Tizen snapshot 대상
+  `tizen-gbs-env setup`을 안내하고, 에이전트는 사용자가 동의한 뒤에 실행합니다. macOS(Apple Silicon)에서 `-A x86_64`로 Tizen snapshot 대상
   DALi3 앱을 RPM까지 빌드해 검증했습니다. 구성, 빌드, 측정 시간, 문제 해결, 제거를 단계별로
   설명하는 가이드를 추가했습니다(`docs/platform-gbs-macos-guide{,.en}.md`).
 - **DALi 데스크톱 앱 UI 테스트 (`dali-desktop uitest`).** `uitest`는 `build-uitest/`에서

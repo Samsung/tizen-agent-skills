@@ -23,7 +23,7 @@ below use those release tags.
   `tizen-build-project` now builds Platform projects through a `gbs` shim that runs gbs in the
   container with the project at its own path and the build root in a Docker volume, then copies
   the RPMs back to the host build root, so `result.artifacts` holds Mac paths. `gbs_not_found`
-  on a Mac points to `tizen-gbs-env setup`. Verified on macOS (Apple Silicon) with `-A x86_64`:
+  on a Mac points to `tizen-gbs-env setup`, which the agent runs once the user agrees. Verified on macOS (Apple Silicon) with `-A x86_64`:
   a DALi3 app against the Tizen snapshot builds to an RPM. A step-by-step guide covers setup,
   building, measured times, troubleshooting and removal (`docs/platform-gbs-macos-guide{,.en}.md`).
 - **UI tests for DALi desktop apps (`dali-desktop uitest`).** `uitest` builds the app with
