@@ -159,6 +159,8 @@ tizen-sdk dali-desktop --action package [--arch]`. Verified on macOS (Apple Sili
 
 ### Fixed
 
+- `dali-desktop uitest` counts successful steps when the hook pads `ok` with spaces.
+
 - **DALi desktop window fits a laptop screen.** `run`, `debug` and the generated VS Code
   launch default to a 1280×720 window instead of 1920×1080, which was larger than a laptop
   screen. Pass `--width 1920 --height 1080` for the TV emulator resolution.

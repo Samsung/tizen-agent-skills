@@ -287,7 +287,7 @@ test("create --template counter adds the UI test hook, off by default, and a scr
 test("parseUitestLog reads steps, the result and errors through DALi log noise", () => {
   const log = [
     "\u001b[0m\u001b[1;32mINFO:\u001b[21;24m DALI: Adaptor::Start: Started",
-    "UITEST ok step 1: click counter-increment",
+    "\u001b[0mUITEST ok   step 1: click counter-increment",
     '\u001b[0mUITEST FAIL step 2: expect counter-value "Count: 5", got "Count: 1"\r',
     "UITEST ok step 3: wait 500",
     "UITEST RESULT FAIL (3 steps, 1 failed)",

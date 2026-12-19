@@ -2246,7 +2246,7 @@ const UITEST_BUILD_DIR = "build-uitest";
  */
 function parseUitestLog(text) {
   const steps = [
-    ...text.matchAll(/UITEST (ok|FAIL) step (\d+): (.*?)\r?$/gm),
+    ...text.matchAll(/UITEST (ok|FAIL)[ \t]+step (\d+): (.*?)\r?$/gm),
   ].map((m) => ({ ok: m[1] === "ok", step: Number(m[2]), text: m[3] }));
   const result = (text.match(/UITEST RESULT (PASS|FAIL)\b/) || [])[1] || null;
   const errors = [...text.matchAll(/UITEST ERROR (.*?)\r?$/gm)].map(
