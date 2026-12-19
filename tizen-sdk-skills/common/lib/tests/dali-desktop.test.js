@@ -440,6 +440,254 @@ test("CLI: uitest is an action and takes --script", () => {
   assert.ok(json.errors[0].message.includes("has no CMakeLists.txt"));
 });
 
+test("package spec: Release build without the hook, binary checked for it", () => {
+  const spec = dali.rpmSpec("PkgApp");
+  assert.match(spec, /^Name:\s+PkgApp$/m);
+  for (const req of [
+    "pkgconfig(dali3-ui-foundation)",
+    "pkgconfig(dali3-adaptor)",
+    "pkgconfig(dali3-adaptor-integration)",
+  ]) {
+    assert.ok(spec.includes(`BuildRequires: ${req}`), req);
+  }
+  assert.ok(spec.includes("-DCMAKE_BUILD_TYPE=Release -DDALI_UITEST=OFF"));
+  assert.ok(spec.includes("-DCMAKE_SKIP_BUILD_RPATH=ON"));
+  assert.match(spec, /^# .*Version and License are defaults/m);
+  assert.ok(spec.includes("--target PkgApp"));
+  // The desktop build/ folder may be in the tarball: never reuse it.
+  assert.ok(!/-B build\b(?!-)/.test(spec));
+  assert.ok(
+    spec.includes("grep -q DALI_UITEST_SCRIPT %{buildroot}%{_bindir}/PkgApp"),
+  );
+  assert.match(spec, /^%{_bindir}\/PkgApp$/m);
+  // The marker is what the hook really reads.
+  assert.ok(dali.UITEST_HEADER.includes('getenv("DALI_UITEST_SCRIPT")'));
+  assert.deepStrictEqual(dali.PACKAGE_GITIGNORE.split("\n").filter(Boolean), [
+    "/build/",
+    "/build-uitest/",
+  ]);
+  assert.match(dali.SNAPSHOT_GBS_CONF, /^profile = profile\.tizen-snapshot$/m);
+  assert.match(dali.SNAPSHOT_GBS_CONF, /^buildroot = ~\//m);
+});
+
+test("package: hasGbsConf sees the project's and the home folder's", () => {
+  const project = tmpDir();
+  const home = tmpDir();
+  const etc = fs.existsSync("/etc/gbs.conf");
+  assert.strictEqual(dali.hasGbsConf(project, home), etc);
+  fs.writeFileSync(path.join(home, ".gbs.conf"), "[general]\n");
+  assert.strictEqual(dali.hasGbsConf(project, home), true);
+  fs.rmSync(path.join(home, ".gbs.conf"));
+  fs.writeFileSync(path.join(project, ".gbs.conf"), "[general]\n");
+  assert.strictEqual(dali.hasGbsConf(project, home), true);
+});
+
+test("package: mainRpm matches the exact package name and architecture", () => {
+  const dir = "/r/RPMS";
+  const a = (n) => ({ path: `${dir}/${n}` });
+  const others = [
+    a("Pkg-App-tools-1.0.0-1.x86_64.rpm"),
+    a("Pkg-App-debuginfo-1.0.0-1.x86_64.rpm"),
+    a("Pkg-App-debugsource-1.0.0-1.x86_64.rpm"),
+    a("Pkg-App-1.0.0-1.src.rpm"),
+    a("Pkg-App-1.0.0-1.aarch64.rpm"),
+  ];
+  const expected = a("Pkg-App-1.0.0-1.2.x86_64.rpm");
+  assert.strictEqual(
+    dali.mainRpm([...others, expected], "Pkg-App", "x86_64"),
+    expected,
+  );
+  assert.strictEqual(dali.mainRpm(others, "Pkg-App", "x86_64"), null);
+});
+
+function cpioArchive(entries) {
+  const align = (length) => Buffer.alloc((4 - (length % 4)) % 4);
+  return Buffer.concat(
+    [...entries, ["TRAILER!!!", Buffer.alloc(0)]].flatMap(([name, data]) => {
+      const pathname = Buffer.from(`${name}\0`);
+      const fields = [
+        0,
+        0o100755,
+        0,
+        0,
+        1,
+        0,
+        data.length,
+        0,
+        0,
+        0,
+        0,
+        pathname.length,
+        0,
+      ];
+      const header = Buffer.from(
+        `070701${fields.map((value) => value.toString(16).padStart(8, "0")).join("")}`,
+      );
+      return [
+        header,
+        pathname,
+        align(header.length + pathname.length),
+        data,
+        align(data.length),
+      ];
+    }),
+  );
+}
+
+test("package: verifies the app and shared libraries from an existing spec", async () => {
+  if (process.platform === "win32") return;
+  const dir = tmpDir();
+  const tools = path.join(dir, "tools");
+  const packaging = path.join(dir, "packaging");
+  fs.mkdirSync(tools);
+  fs.mkdirSync(packaging);
+  const spec = path.join(packaging, "PkgApp.spec");
+  const customSpec = "Name: PkgApp\n";
+  fs.writeFileSync(spec, customSpec);
+  fs.writeFileSync(
+    path.join(dir, "CMakeLists.txt"),
+    "add_executable(PkgApp main.cpp)\n",
+  );
+  for (const [tool, command] of [
+    ["bsdtar", 'cat "${4#@}"'],
+    ["rpm2cpio", 'cat "$1"'],
+  ]) {
+    fs.writeFileSync(path.join(tools, tool), `#!/bin/sh\n${command}\n`, {
+      mode: 0o755,
+    });
+  }
+
+  const project = require("../core/project");
+  const buildProject = project.buildProject;
+  const oldPath = process.env.PATH;
+  const rpm = path.join(dir, "PkgApp-1.0.0-1.x86_64.rpm");
+  const elf = Buffer.from([0x7f, 0x45, 0x4c, 0x46]);
+  const app = "./usr/bin/PkgApp";
+  const library = "./usr/lib/libpkgapp.so";
+  const marker = Buffer.from("DALI_UITEST_SCRIPT");
+  let artifacts = [{ path: `${dir}/PkgApp-debuginfo-1.0.0-1.x86_64.rpm` }];
+  process.env.PATH = `${tools}${path.delimiter}${oldPath}`;
+  project.buildProject = async () => ({
+    status: "success",
+    result: { artifacts },
+  });
+  try {
+    const missing = await dali.package({ project: dir });
+    assert.strictEqual(missing.errors[0].error_category, "build_failed");
+    assert.match(
+      missing.errors[0].message,
+      /did not produce the PkgApp binary RPM/,
+    );
+
+    artifacts = [{ path: rpm }];
+    const unreadable = await dali.package({ project: dir });
+    assert.strictEqual(unreadable.errors[0].error_category, "build_failed");
+    assert.match(unreadable.errors[0].message, /Could not verify/);
+
+    fs.writeFileSync(rpm, cpioArchive([]));
+    const empty = await dali.package({ project: dir });
+    assert.strictEqual(empty.errors[0].error_category, "build_failed");
+    assert.match(
+      empty.errors[0].details[0],
+      /does not contain an ELF executable/,
+    );
+
+    fs.writeFileSync(rpm, cpioArchive([[app, Buffer.concat([elf, marker])]]));
+    const hooked = await dali.package({ project: dir });
+    assert.strictEqual(
+      hooked.errors[0].error_category,
+      "uitest_hook_in_package",
+    );
+
+    const hookedLibrary = cpioArchive([
+      [app, elf],
+      [library, Buffer.concat([elf, Buffer.alloc(64 * 1024 - 5), marker])],
+    ]);
+    fs.writeFileSync(rpm, hookedLibrary);
+    const libraryFailure = await dali.package({ project: dir });
+    assert.strictEqual(
+      libraryFailure.errors[0].error_category,
+      "uitest_hook_in_package",
+    );
+    assert.match(libraryFailure.errors[0].message, /\/usr\/lib\/libpkgapp\.so/);
+
+    fs.writeFileSync(rpm, hookedLibrary.subarray(0, -10));
+    const truncated = await dali.package({ project: dir });
+    assert.strictEqual(truncated.errors[0].error_category, "build_failed");
+    assert.match(truncated.errors[0].details[0], /Truncated CPIO payload/);
+
+    fs.writeFileSync(
+      rpm,
+      cpioArchive([
+        [app, elf],
+        [library, elf],
+        ["./usr/share/doc/pkgapp.txt", marker],
+      ]),
+    );
+    const clean = await dali.package({ project: dir });
+    assert.strictEqual(clean.result.rpm, rpm);
+    assert.strictEqual(clean.result.uitest_hook, "absent");
+    assert.strictEqual(fs.readFileSync(spec, "utf8"), customSpec);
+  } finally {
+    process.env.PATH = oldPath;
+    project.buildProject = buildProject;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("package: failures name the hook and a profile without DALi3", () => {
+  const fail = (details) => ({
+    status: "failure",
+    errors: [
+      { error_category: "build_failed", message: "Build failed", details },
+    ],
+  });
+  const hook = dali.packageFailure(
+    fail(["error: PkgApp contains the UI test hook (DALI_UITEST_SCRIPT): x"]),
+    "PkgApp",
+    Date.now(),
+  );
+  assert.strictEqual(hook.errors[0].error_category, "uitest_hook_in_package");
+  assert.strictEqual(hook.errors[0].error_code, "TIZEN_SDK_BUILD_E004");
+  const header = dali.packageFailure(
+    fail([
+      "/rpmbuild/BUILD/PkgApp-1.0.0/src/dali-uitest.h:25:10: fatal error: dali/devel-api/events/touch-point.h: No such file or directory",
+    ]),
+    "PkgApp",
+    Date.now(),
+  );
+  assert.strictEqual(header.errors[0].error_category, "uitest_hook_in_package");
+  assert.match(hook.errors[0].message, /if\(DALI_UITEST\)/);
+  const profile = dali.packageFailure(
+    fail(["nothing provides pkgconfig(dali3-ui-foundation) needed by PkgApp"]),
+    "PkgApp",
+    Date.now(),
+  );
+  assert.strictEqual(profile.errors[0].error_category, "build_failed");
+  assert.match(profile.errors[0].message, /Tizen snapshot/);
+  const other = fail(["main.cpp:3: error: x"]);
+  other.command = "tizen-sdk build-project";
+  const passed = dali.packageFailure(other, "PkgApp", Date.now());
+  assert.strictEqual(passed.command, "tizen-sdk dali-desktop");
+  assert.deepStrictEqual(passed.errors, other.errors);
+});
+
+test("CLI: package is an action, takes --arch and needs an app folder", () => {
+  const { status, json } = cli([
+    "package",
+    "--project",
+    tmpDir(),
+    "--arch",
+    "x86_64",
+  ]);
+  assert.notStrictEqual(status, 0);
+  assert.strictEqual(json.errors[0].error_category, "invalid_parameters");
+  assert.match(
+    json.errors[0].message,
+    process.platform === "win32" ? /GBS/ : /has no CMakeLists\.txt/,
+  );
+});
+
 test("create refuses an unknown --template", async () => {
   const parent = tmpDir();
   const env = await dali.create({

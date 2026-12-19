@@ -36,10 +36,10 @@ flowchart LR
 | Apple Silicon      | DALi apps can be developed on Macs where the Tizen x86_64 emulator stops at its hardware-virtualization check.                                             |
 | Three ways in      | The same actions work from a prompt (Claude Code and others), the `tizen-sdk` CLI and the VS Code Command Palette.                                         |
 
-There are limits. A desktop binary does not run on Tizen. For a device or emulator, create a
-Platform project (the `dali-demo` sample) and build it with GBS: `tizen-create-project --type
-platform` → `tizen-build-project` → `tizen-install-app --run` (see
-[GBS build](../platform-gbs-build.en.md)). Built as a Native (SDK) app for Tizen 11, it fails with
+There are limits. A desktop binary does not run on Tizen. `package` (section 4.7) builds the same
+app as a Tizen RPM with GBS for a device or emulator with DALi3. The other way is a Platform
+project (the `dali-demo` sample) built with GBS: `tizen-create-project --type platform` →
+`tizen-build-project` → `tizen-install-app --run` (see [GBS build](../platform-gbs-build.en.md)). Built as a Native (SDK) app for Tizen 11, it fails with
 `dali_application.h` not found or an undefined `Dali::Application::New` symbol. Logic without DALi
 (such as `src/counter_model.h` of the `counter` template) carries over as is; UI code may need
 changes, because `dali-demo` builds against `dali2-toolkit`, not the desktop's `dali-ui`. C# NUI apps are not
@@ -312,6 +312,49 @@ Failures are reported like this:
 `build`, `run`, `debug` and a package build do not define `DALI_UITEST`, so the macro compiles to
 nothing and the test code is not in those binaries.
 
+### 4.7 Package for Tizen (RPM)
+
+A desktop binary does not run on Tizen. `package` builds the same app folder as a Tizen RPM with
+GBS, without the UI test hook:
+
+```
+Package ~/dali-apps/MyDaliApp as an RPM
+```
+
+```bash
+node <plugin>/lib/cli/dali-desktop-cli.js package --project ~/dali-apps/MyDaliApp
+```
+
+It needs GBS: on Ubuntu install `gbs`, on a Mac set up the container once with `tizen-gbs-env`
+([GBS on macOS guide](../platform-gbs-macos-guide.en.md)). Windows is refused. It first writes
+what is missing, and never overwrites a file:
+
+| File                   | Content                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| `packaging/<app>.spec` | Release build with `-DDALI_UITEST=OFF`; installs `/usr/bin/<app>`; fails if the binary carries the hook |
+| `.gitignore`           | `/build/` and `/build-uitest/`: GBS packs the git tree, and the desktop builds stay out of it           |
+| `.gbs.conf` (project)  | Only when no `.gbs.conf` exists in the project or the home folder: the Tizen snapshot profile           |
+
+DALi3 (`dali3-ui-foundation`) is published in the Tizen snapshot only, so the GBS profile must use
+the snapshot repositories. `result.created` lists the files it wrote, and `result.rpm` is the
+package, for example
+`~/GBS-ROOT-snapshot/local/repos/tizen_snapshot/x86_64/RPMS/MyDaliApp-1.0.0-1.x86_64.rpm`.
+
+Measured on Apple Silicon (counter app, snapshot build root already filled): 78 seconds. The RPM
+holds only `/usr/bin/<app>`, with no `DALI_UITEST_SCRIPT` or `DaliUiTest` string in the binary.
+
+The generated spec builds with `-DDALI_UITEST=OFF` and checks for `DALI_UITEST_SCRIPT` in
+`%install`. After GBS finishes, `package` selects the app RPM for the requested architecture,
+checks that it contains `/usr/bin/<app>`, and scans every ELF file in the RPM, including shared
+libraries, for the same marker. This check also runs with an existing spec. It uses `bsdtar` on
+macOS and `rpm2cpio` on Ubuntu. A missing app RPM or an unreadable payload fails the action. If
+the hook is present, `package` reports `uitest_hook_in_package` and names the file. Define
+`DALI_UITEST` only inside its option in `CMakeLists.txt`.
+
+The spec's `Version` (`1.0.0`) and `License` (`Apache-2.0`) are defaults: set your app's own.
+To add images or other files to the package, edit the spec's `%install` and `%files`. To run the
+RPM you need an emulator or device with DALi3: the Tizen 10.0 emulator has DALi2 only.
+
 ## 5. Debugging
 
 The app and the DALi libraries are Debug builds, so the debugger shows your code and DALi's sources
@@ -503,10 +546,14 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 | Warning `A breakpoint matched no code`                                                            | Check the file name, line number or function name                                                                                                                                                                                                                                                                                                                                       |
 | DALi ERROR lines such as `gpu-environment-gles.conf`                                              | Messages about DALi's cache files; they do not affect the app                                                                                                                                                                                                                                                                                                                           |
 | `needs_action` on Ubuntu                                                                          | Run the `sudo apt-get install -y …` line it gives, then `setup` again                                                                                                                                                                                                                                                                                                                   |
+| `package` fails with `uitest_hook_in_package`                                                     | `CMakeLists.txt` defines `DALI_UITEST` outside the `DALI_UITEST` option, so the hook was built in. Keep the definition inside `if(DALI_UITEST) ... endif()`; do not edit the spec                                                                                                                                                                                                       |
+| `package` says the GBS profile has no DALi3 packages                                              | The `.gbs.conf` profile uses release repositories such as Tizen 10.0 (DALi2). Set `[general] profile` to a profile with the Tizen snapshot repositories ([example](../platform-gbs-build.en.md#4-gbsconf))                                                                                                                                                                              |
+| `package` fails with `gbs_not_found`                                                              | No GBS on this host. Ubuntu: install `gbs`. Mac: run `tizen-gbs-env` `setup` once (the agent asks first)                                                                                                                                                                                                                                                                                |
 
 ## 7. Related documents
 
 - [DALi desktop app UI test guide](dali-desktop-uitest-guide.en.md)
+- [GBS on macOS guide](../platform-gbs-macos-guide.en.md)
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - Skill reference: [SKILLS_REFERENCE.en.md](../SKILLS_REFERENCE.en.md) — 34. tizen-dali-desktop
 - Debugging native apps on a Tizen device: [debug/scenario-native-debug-walkthrough.en.md](../debug/scenario-native-debug-walkthrough.en.md)

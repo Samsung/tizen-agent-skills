@@ -215,6 +215,13 @@ const ERROR_CODES = {
     error_code: "TIZEN_SDK_BUILD_E003",
     error_category: "toolchain_host_libs_missing",
   },
+  // uitest_hook_in_package = dali-desktop package의 RPM 빌드에 UI 테스트 hook이
+  // 들어감(CMakeLists.txt가 DALI_UITEST 옵션 밖에서 정의). 재시도나 spec 수정이
+  // 아니라 앱의 CMakeLists.txt를 고쳐야 한다.
+  UITEST_HOOK_IN_PACKAGE: {
+    error_code: "TIZEN_SDK_BUILD_E004",
+    error_category: "uitest_hook_in_package",
+  },
 
   // 에뮬레이터 관련
   EMULATOR_NOT_FOUND: {

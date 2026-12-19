@@ -36,9 +36,10 @@ flowchart LR
 | Apple Silicon     | Tizen x86_64 에뮬레이터가 하드웨어 가상화 검사에서 막히는 Mac에서도 DALi 앱을 개발할 수 있습니다.                                                  |
 | 세 가지 사용 방식 | 같은 동작을 프롬프트(Claude Code 등), `tizen-sdk` CLI, VS Code 커맨드 팔레트에서 모두 쓸 수 있습니다.                                              |
 
-한계도 있습니다. 데스크톱 바이너리는 Tizen에서 실행되지 않습니다. 기기나 에뮬레이터에서 돌리려면
-Platform 프로젝트(`dali-demo` 샘플)를 만들어 GBS로 빌드합니다: `tizen-create-project --type platform`
-→ `tizen-build-project` → `tizen-install-app --run`([GBS 빌드](../platform-gbs-build.md)). Native(SDK)
+한계도 있습니다. 데스크톱 바이너리는 Tizen에서 실행되지 않습니다. `package`(4.7절)가 같은 앱을 GBS로
+DALi3가 있는 기기·에뮬레이터용 Tizen RPM으로 빌드합니다. 다른 방법은 Platform 프로젝트(`dali-demo`
+샘플)를 GBS로 빌드하는 것입니다: `tizen-create-project --type platform` → `tizen-build-project` →
+`tizen-install-app --run`([GBS 빌드](../platform-gbs-build.md)). Native(SDK)
 앱으로 빌드하면 Tizen 11에서는 `dali_application.h`를 찾지 못하거나 `Dali::Application::New` 심볼이
 없다는 오류가 납니다. DALi 없는 로직(`counter` 템플릿의 `src/counter_model.h` 등)은 그대로 가져갈 수
 있습니다. UI 코드는 `dali-demo`가 쓰는 `dali2-toolkit`에 맞춰 고쳐야 할 수 있습니다.
@@ -308,6 +309,47 @@ View는 automation ID로 찾으므로, 테스트에서 누르거나 읽는 View�
 `build`, `run`, `debug`와 패키지 빌드는 `DALI_UITEST`를 정의하지 않으므로 매크로가 빈 코드가 되어,
 테스트 코드가 그 바이너리에 들어가지 않습니다.
 
+### 4.7 Tizen용 패키지 만들기 (RPM)
+
+데스크톱 바이너리는 Tizen에서 실행되지 않습니다. `package`는 같은 앱 폴더를 GBS로 Tizen RPM으로
+빌드하며, UI 테스트 hook은 넣지 않습니다.
+
+```
+~/dali-apps/MyDaliApp RPM으로 패키징해줘
+```
+
+```bash
+node <plugin>/lib/cli/dali-desktop-cli.js package --project ~/dali-apps/MyDaliApp
+```
+
+GBS가 필요합니다. Ubuntu에서는 `gbs`를 설치하고, Mac에서는 `tizen-gbs-env`로 컨테이너를 한 번
+구성합니다([macOS GBS 가이드](../platform-gbs-macos-guide.md)). Windows는 거부합니다. 먼저 없는 파일만
+만들고, 있는 파일은 덮어쓰지 않습니다.
+
+| 파일                   | 내용                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `packaging/<앱>.spec`  | `-DDALI_UITEST=OFF` Release 빌드, `/usr/bin/<앱>` 설치, 바이너리에 hook이 있으면 실패 |
+| `.gitignore`           | `/build/`, `/build-uitest/`. GBS는 git 트리를 묶으므로 데스크톱 빌드를 뺍니다         |
+| `.gbs.conf` (프로젝트) | 프로젝트와 홈 폴더 어디에도 `.gbs.conf`가 없을 때만. Tizen snapshot 프로파일          |
+
+DALi3(`dali3-ui-foundation`)는 Tizen snapshot에만 있으므로 GBS 프로파일이 snapshot 저장소를 써야
+합니다. `result.created`에 만든 파일이, `result.rpm`에 패키지가 나옵니다. 예:
+`~/GBS-ROOT-snapshot/local/repos/tizen_snapshot/x86_64/RPMS/MyDaliApp-1.0.0-1.x86_64.rpm`
+
+Apple Silicon 측정값(counter 앱, snapshot 빌드 루트가 이미 있을 때): 78초. RPM에는 `/usr/bin/<앱>`만
+있고, 바이너리에 `DALI_UITEST_SCRIPT`나 `DaliUiTest` 문자열이 없습니다.
+
+생성된 spec은 `-DDALI_UITEST=OFF`로 빌드하고 `%install`에서 `DALI_UITEST_SCRIPT`를 검사합니다.
+GBS 빌드가 끝나면 `package`는 요청한 아키텍처의 앱 RPM을 선택하고 `/usr/bin/<앱>`이 있는지 확인합니다.
+기존 spec을 사용한 경우에도 공유 라이브러리를 포함한 RPM 안의 모든 ELF 파일에서 같은 문자열을 검사합니다.
+macOS에서는 `bsdtar`, Ubuntu에서는 `rpm2cpio`를 사용합니다. 앱 RPM이 없거나 RPM 내용을 읽을 수 없으면
+실패합니다. hook이 있으면 `uitest_hook_in_package`와 해당 파일 경로를 반환합니다. `CMakeLists.txt`에서
+`DALI_UITEST`를 해당 옵션 블록 안에서만 정의하세요.
+
+spec의 `Version`(`1.0.0`)과 `License`(`Apache-2.0`)는 기본값이니 앱에 맞게 바꾸세요.
+이미지 같은 다른 파일을 넣으려면 spec의 `%install`과 `%files`를 고치세요. RPM을 실행하려면 DALi3가
+있는 에뮬레이터나 기기가 필요합니다. Tizen 10.0 에뮬레이터에는 DALi2만 있습니다.
+
 ## 5. 디버깅
 
 앱과 DALi 라이브러리가 모두 Debug로 빌드되어 있어서, 디버거로 앱 코드와 DALi 내부 소스를 함께 볼
@@ -500,10 +542,14 @@ macOS의 `/usr/bin/lldb`는 보안(SIP) 때문에 `DYLD_*` 변수가 지워진 �
 | `A breakpoint matched no code` 경고                                                      | 파일 이름, 줄 번호, 함수 이름 확인                                                                                                                                                                                                                                                                                                                   |
 | 로그에 `gpu-environment-gles.conf` 등 DALi ERROR                                         | DALi 캐시 파일 관련 메시지. 동작에는 영향 없음                                                                                                                                                                                                                                                                                                       |
 | Ubuntu에서 `needs_action`                                                                | 안내된 `sudo apt-get install -y …`를 직접 실행한 뒤 `setup` 다시 실행                                                                                                                                                                                                                                                                                |
+| `package`가 `uitest_hook_in_package`로 실패                                              | `CMakeLists.txt`가 `DALI_UITEST` 옵션 밖에서 `DALI_UITEST`를 정의해 hook이 들어감. 정의를 `if(DALI_UITEST) ... endif()` 안에만 두세요. spec은 고치지 않습니다                                                                                                                                                                                        |
+| `package`가 GBS 프로파일에 DALi3 패키지가 없다고 함                                      | `.gbs.conf` 프로파일이 Tizen 10.0(DALi2) 같은 릴리스 저장소를 씀. `[general] profile`을 Tizen snapshot 저장소 프로파일로 바꾸세요([예시](../platform-gbs-build.md#4-gbsconf))                                                                                                                                                                        |
+| `package`가 `gbs_not_found`로 실패                                                       | 이 호스트에 GBS가 없음. Ubuntu: `gbs` 설치. Mac: `tizen-gbs-env` `setup` 한 번 실행(에이전트가 먼저 물어봄)                                                                                                                                                                                                                                          |
 
 ## 7. 관련 문서
 
 - [DALi 데스크톱 앱 UI 테스트 가이드](dali-desktop-uitest-guide.md)
+- [macOS GBS 가이드](../platform-gbs-macos-guide.md)
 - 스킬 정의: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - 스킬 레퍼런스: [SKILLS_REFERENCE.md](../SKILLS_REFERENCE.md) — 34. tizen-dali-desktop
 - Tizen 기기용 네이티브 앱 디버깅: [debug/scenario-native-debug-walkthrough.md](../debug/scenario-native-debug-walkthrough.md)

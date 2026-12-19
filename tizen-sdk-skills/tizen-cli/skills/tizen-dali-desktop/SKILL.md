@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi UI test. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, unit-test (CTest), run and debug DALi C++ apps in a desktop window — no emulator or device. For a Tizen package or anything that runs ON an emulator/device, use tizen-create-project / tizen-build-project / tizen-install-app instead. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi UI test, DALi RPM 패키지, package DALi app as RPM. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, unit-test (CTest), run and debug DALi C++ apps in a desktop window — no emulator or device. It also packages such an app as a Tizen RPM (package). To install or run anything ON an emulator/device, use tizen-install-app; other Tizen projects are tizen-create-project / tizen-build-project. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 metadata:
   author: Samsung Electronics
   last-updated: "2026-12-18"
@@ -17,23 +17,24 @@ metadata:
 
 ## When to use
 Building DALi3 on the developer's own machine and creating, running or debugging a DALi C++ app
-in a desktop window. Verified on macOS (Apple Silicon), Ubuntu and Windows.
+in a desktop window, then packaging it as a Tizen RPM. Verified on macOS (Apple Silicon), Ubuntu and Windows.
 A desktop binary does not run on Tizen. When a DALi (달리) app request does not say where the app runs, ask before `create`: a desktop window (this) or a Tizen app on an emulator/device (`tizen-create-project`, Platform type).
 
 ## Command
 
 ```
-tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|test|uitest|run|vscode|debug>
+tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|test|uitest|run|vscode|debug|package>
 ```
 
 | Option | Required | Default | Description |
 |---|---|---|---|
-| `--action <action>` | no | `check` | `check`, `setup`, `create`, `build`, `test`, `uitest`, `run`, `vscode` or `debug` |
+| `--action <action>` | no | `check` | `check`, `setup`, `create`, `build`, `test`, `uitest`, `run`, `vscode`, `debug` or `package` |
 | `--workspace <dir>` | no | `~/dali-workspace` | DALi workspace (`dali-env`, sources, vcpkg, logs) |
 | `--name <name>` | create | — | App name: a letter, then letters, digits, `-` or `_` |
 | `--parent-path <dir>` | no | `~/dali-apps` | Folder to create the app in (create) |
 | `--template <name>` | no | `basic` | App template (create): `basic` (one-file sample) or `counter` (adds `src/counter_model.h` without DALi and its unit test in `tests/`, plus the UI test hook `src/dali-uitest.h` and `uitests/counter.txt`) |
-| `--project <dir>` | build, test, uitest, run, vscode, debug | cwd | App folder with `CMakeLists.txt` |
+| `--project <dir>` | build, test, uitest, run, vscode, debug, package | cwd | App folder with `CMakeLists.txt` |
+| `--arch <arch>` | no | `x86_64` | RPM architecture (package): `x86_64`, `aarch64`, `armv7l` or `i586` |
 | `--width <px>` / `--height <px>` | no | 1280 / 720 | Window size (run, uitest, debug) |
 | `--script <file>` | no | every `uitests/*.txt` | One UI test script, relative to the app folder (uitest) |
 | `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check, or the winget installs and `install.ps1`; rebuild DALi only (setup) |
@@ -58,6 +59,13 @@ in `build-uitest/` and runs each `uitests/*.txt` (`click <automation-id>`, `expe
 lines to add. Other builds leave the hook out. A `click` fails on a hidden or disabled view, or
 when the touch does not click it.
 
+Packaging requests ("RPM 만들어줘", "package the app") map to `package`: it writes the missing
+`packaging/<app>.spec` (Release, `-DDALI_UITEST=OFF`), `.gitignore` and, when no `.gbs.conf`
+exists, a project `.gbs.conf` with the Tizen snapshot profile, then builds the RPM with GBS (Linux,
+or macOS through tizen-gbs-env; Windows is refused). Before returning the RPM, `package` checks
+every ELF file, including shared libraries, for the UI test hook. A match reports
+`uitest_hook_in_package` and identifies the file.
+
 Debug requests map to `debug`: "why does it crash" → no `--break`; "stop at line N and show X" →
 `--break main.cpp:N --print "X"`. A breakpoint in code that runs on a click needs the user to
 click in the app window before `--timeout`: tell them before running.
@@ -78,6 +86,8 @@ click in the app window before `--timeout`: tell them before running.
 - `vscode`: `written`, `skipped`, `launch_configuration`, `codelldb` (extension, pinned VSIX and its SHA-256).
 - `debug`: `status` `stopped`, `crashed`, `exited` or `timeout`; `stop_reason`, `frames`,
   `variables`, `prints`, `log`. Answer with the top frames as `file:line`.
+- `package`: `rpm` (install it with `tizen-cli tizen-sdk install-app --package <rpm> --run`),
+  `artifacts`, `spec`, `created`, `arch`, `uitest_hook` (`absent`).
 
 ## Important
 On a failure envelope, return it and **STOP**. The full log path is in `errors[0].message` and the

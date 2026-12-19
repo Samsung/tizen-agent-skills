@@ -16,6 +16,19 @@ below use those release tags.
 
 ### Added
 
+- **Tizen RPM from a DALi desktop app (`dali-desktop package`).** `package --project <dir>
+[--arch <arch>]` writes what is missing and never overwrites: `packaging/<app>.spec` (Release,
+  `-DDALI_UITEST=OFF`, installs `/usr/bin/<app>`), a `.gitignore` that keeps `build/` and
+  `build-uitest/` out of the git tree GBS packs, and, when no `.gbs.conf` exists in the project
+  or the home folder, a project `.gbs.conf` with the Tizen snapshot profile (DALi3 is published
+  there only). It then builds the RPM with GBS like `tizen-build-project` (Linux, or macOS through
+  `tizen-gbs-env`; Windows is refused) and returns `rpm`. The spec's `%install` fails the build
+  when the binary names `DALI_UITEST_SCRIPT`, the variable the UI test hook reads; that failure,
+  and a hook that stops at compiling `dali-uitest.h`, are reported as `uitest_hook_in_package`
+  (`TIZEN_SDK_BUILD_E004`). A profile without DALi3 packages is named as such. Also in `tizen-cli
+tizen-sdk dali-desktop --action package [--arch]`. Verified on macOS (Apple Silicon) against
+  the Tizen snapshot: a `counter` app builds in 78 s into an RPM holding only `/usr/bin/<app>`
+  with no hook strings, and a binary that names the hook variable fails in `%install`.
 - **GBS on macOS (`tizen-gbs-env`).** A new skill and runner (`gbs-env-cli.js`) set up GBS on
   a Mac: Colima and the Docker CLI from Homebrew, a `tizen-gbs` VM (Apple Virtualization, with
   Rosetta on Apple Silicon) and an x86_64 Ubuntu 24.04 image with `gbs`. Actions: `check`,

@@ -181,11 +181,12 @@ exact lines to add. When only 2 (the include) is missing, the build fails with a
 `DALI_UITEST_ENABLE` turns the hook on only in a build that defines `DALI_UITEST`; anywhere else
 it is empty code (`((void)0)`).
 
-| Build                          | Folder          | `DALI_UITEST` | Test code |
-| ------------------------------ | --------------- | ------------- | --------- |
-| `uitest`                       | `build-uitest/` | on            | included  |
-| `build`, `run`, `debug`        | `build/`        | off           | none      |
-| Any other build (packages too) | its own folder  | off           | none      |
+| Build                   | Folder          | `DALI_UITEST` | Test code |
+| ----------------------- | --------------- | ------------- | --------- |
+| `uitest`                | `build-uitest/` | on            | included  |
+| `build`, `run`, `debug` | `build/`        | off           | none      |
+| `package` (RPM)         | GBS build root  | off, checked  | none      |
+| Any other build         | its own folder  | off           | none      |
 
 So the hook can stay in the source: there is no need to delete or comment it out.
 

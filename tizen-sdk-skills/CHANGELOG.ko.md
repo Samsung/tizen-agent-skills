@@ -15,6 +15,19 @@
 
 ### 추가
 
+- **DALi 데스크톱 앱으로 Tizen RPM 만들기 (`dali-desktop package`).** `package --project <dir>
+[--arch <arch>]`는 없는 파일만 만들고 덮어쓰지 않습니다. `packaging/<앱>.spec`(Release,
+  `-DDALI_UITEST=OFF`, `/usr/bin/<앱>` 설치), GBS가 묶는 git 트리에서 `build/`와 `build-uitest/`를
+  빼는 `.gitignore`, 그리고 프로젝트와 홈 폴더 어디에도 `.gbs.conf`가 없으면 Tizen snapshot
+  프로파일의 프로젝트 `.gbs.conf`(DALi3는 snapshot에만 있음)입니다. 그다음 `tizen-build-project`처럼
+  GBS로 RPM을 빌드하고(Linux, 또는 `tizen-gbs-env`를 쓰는 macOS. Windows는 거부) `rpm`을 돌려줍니다.
+  spec의 `%install`은 UI 테스트 hook이 읽는 변수 이름 `DALI_UITEST_SCRIPT`가 바이너리에 있으면
+  빌드를 실패시킵니다. 이 실패와 `dali-uitest.h` 컴파일에서 멈춘 hook은
+  `uitest_hook_in_package`(`TIZEN_SDK_BUILD_E004`)로 보고합니다. DALi3 패키지가 없는 프로파일도
+  그렇다고 알려 줍니다. `tizen-cli tizen-sdk dali-desktop --action package [--arch]`로도 씁니다.
+  macOS(Apple Silicon)에서 Tizen snapshot 대상으로 검증했습니다. `counter` 앱이 78초에
+  `/usr/bin/<앱>`만 들어 있고 hook 문자열이 없는 RPM으로 빌드되고, hook 변수 이름이 든 바이너리는
+  `%install`에서 실패합니다.
 - **macOS에서 GBS (`tizen-gbs-env`).** 새 스킬과 runner(`gbs-env-cli.js`)가 Mac에 GBS 환경을
   구성합니다. Homebrew로 Colima와 Docker CLI를 설치하고, `tizen-gbs` VM(Apple 가상화, Apple
   Silicon에서는 Rosetta)과 `gbs`가 들어 있는 x86_64 Ubuntu 24.04 이미지를 만듭니다. 동작은

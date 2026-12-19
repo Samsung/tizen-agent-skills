@@ -3142,6 +3142,341 @@ async function debug({
   );
 }
 
+// ------------------------------------------------------------- package ----
+
+// The UI test hook reads this variable, so a binary that names it carries
+// test code.
+const UITEST_MARKER = "DALI_UITEST_SCRIPT";
+const HOOK_FOUND = "contains the UI test hook";
+const UITEST_BUILD_FIX =
+  "CMakeLists.txt must define DALI_UITEST only inside the DALI_UITEST option (if(DALI_UITEST) ... endif()); remove any other DALI_UITEST definition.";
+
+/** packaging/<target>.spec: a Release build without the UI test hook. */
+function rpmSpec(target) {
+  return `# Written by dali-desktop package. Version and License are defaults:
+# set your app's own. package never overwrites this file.
+Name:       ${target}
+Summary:    ${target} DALi app
+Version:    1.0.0
+Release:    1
+Group:      Applications/Graphics
+License:    Apache-2.0
+Source0:    %{name}-%{version}.tar.gz
+
+BuildRequires: cmake
+BuildRequires: gcc-c++
+BuildRequires: pkgconfig(dali3-ui-foundation)
+BuildRequires: pkgconfig(dali3-adaptor)
+BuildRequires: pkgconfig(dali3-adaptor-integration)
+
+%description
+${target} DALi app, packaged from a dali-desktop project.
+
+%prep
+%setup -q
+
+%build
+# DALI_UITEST=OFF: the UI test hook is not compiled into the package.
+# CMAKE_SKIP_BUILD_RPATH: the desktop CMakeLists.txt sets a build RPATH, and
+# the installed binary is the build-tree one.
+cmake -S . -B build-rpm -DCMAKE_BUILD_TYPE=Release -DDALI_UITEST=OFF -DCMAKE_SKIP_BUILD_RPATH=ON
+cmake --build build-rpm --target ${target} %{?_smp_mflags}
+
+%install
+rm -rf %{buildroot}
+install -D -m 0755 build-rpm/${target} %{buildroot}%{_bindir}/${target}
+if grep -q ${UITEST_MARKER} %{buildroot}%{_bindir}/${target}; then
+  echo "error: ${target} ${HOOK_FOUND} (${UITEST_MARKER}): DALI_UITEST is defined outside the DALI_UITEST option in CMakeLists.txt" >&2
+  exit 1
+fi
+
+%files
+%defattr(-,root,root,-)
+%{_bindir}/${target}
+`;
+}
+
+// DALi3 packages are published in the Tizen snapshot only.
+const SNAPSHOT_GBS_CONF = `[general]
+profile = profile.tizen-snapshot
+
+[profile.tizen-snapshot]
+repos = repo.snapshot-base, repo.snapshot-unified
+buildroot = ~/GBS-ROOT-snapshot/
+
+[repo.snapshot-base]
+url = https://download.tizen.org/snapshots/TIZEN/Tizen/Tizen-Base/latest/repos/standard/packages/
+
+[repo.snapshot-unified]
+url = https://download.tizen.org/snapshots/TIZEN/Tizen/Tizen-Unified/latest/repos/standard/packages/
+`;
+
+// GBS packs the git tree: keep the desktop build folders out of it.
+const PACKAGE_GITIGNORE = "/build/\n/build-uitest/\n";
+
+function writeIfMissing(file, text) {
+  if (fs.existsSync(file)) return false;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return true;
+}
+
+function hasGbsConf(projectDir, home = os.homedir()) {
+  return [
+    path.join(projectDir, ".gbs.conf"),
+    path.join(home, ".gbs.conf"),
+    "/etc/gbs.conf",
+  ].some((f) => fs.existsSync(f));
+}
+
+/** GBS names RPMs NAME-VERSION-RELEASE.ARCH.rpm. Only NAME may contain hyphens. */
+function mainRpm(artifacts, target, arch) {
+  return (
+    artifacts.find((a) => {
+      const match = /^(.+)-[^-]+-[^-]+\.([^.]+)\.rpm$/.exec(
+        path.basename(a.path),
+      );
+      return match && match[1] === target && match[2] === arch;
+    }) || null
+  );
+}
+
+/** Inspect the regular ELF files in a streamed newc CPIO payload. */
+async function inspectRpmPayload(stream, target) {
+  const chunks = stream[Symbol.asyncIterator]();
+  let pending = Buffer.alloc(0);
+  async function read(length) {
+    const parts = [];
+    const total = length;
+    while (length > pending.length) {
+      parts.push(pending);
+      length -= pending.length;
+      const next = await chunks.next();
+      if (next.done) throw new Error("Truncated CPIO payload.");
+      pending = next.value;
+    }
+    const part = pending.subarray(0, length);
+    pending = pending.subarray(length);
+    return parts.length ? Buffer.concat([...parts, part], total) : part;
+  }
+
+  const padding = (size) => (4 - (size % 4)) % 4;
+  const elfMagic = Buffer.from([0x7f, 0x45, 0x4c, 0x46]);
+  const marker = Buffer.from(UITEST_MARKER);
+  const app = `usr/bin/${target}`;
+  let foundApp = false;
+  let hookFile = null;
+  try {
+    for (;;) {
+      // newc uses a six-byte magic followed by thirteen eight-digit hex fields.
+      const header = (await read(110)).toString("latin1");
+      if (!/^07070[12][0-9a-fA-F]{104}$/.test(header)) {
+        throw new Error("Unsupported CPIO payload header.");
+      }
+      const mode = Number.parseInt(header.slice(14, 22), 16);
+      const size = Number.parseInt(header.slice(54, 62), 16);
+      const nameSize = Number.parseInt(header.slice(94, 102), 16);
+      // The byte count includes the terminating NUL and is bounded by Linux PATH_MAX.
+      if (nameSize < 1 || nameSize > 4096) {
+        throw new Error("Invalid CPIO member path length.");
+      }
+      const pathname = await read(nameSize);
+      if (pathname.indexOf(0) !== nameSize - 1) {
+        throw new Error("Invalid CPIO member path.");
+      }
+      const name = pathname
+        .subarray(0, -1)
+        .toString("utf8")
+        .replace(/^(?:\.\/|\/)+/, "");
+      await read(padding(110 + nameSize));
+      if (name === "TRAILER!!!" && size === 0) break;
+
+      const prefix = await read(Math.min(size, elfMagic.length));
+      const isElf = (mode & 0o170000) === 0o100000 && prefix.equals(elfMagic);
+      if (isElf && name === app) foundApp = true;
+      let tail = prefix;
+      for (let remaining = size - prefix.length; remaining > 0;) {
+        const chunk = await read(Math.min(remaining, 64 * 1024));
+        remaining -= chunk.length;
+        if (isElf && !hookFile) {
+          const data = Buffer.concat([tail, chunk]);
+          if (data.includes(marker)) hookFile = `/${name}`;
+          tail = data.subarray(1 - marker.length);
+        }
+      }
+      await read(padding(size));
+    }
+  } finally {
+    // Let the extractor finish so a late decompression failure is still reported.
+    for (;;) {
+      if ((await chunks.next()).done) break;
+    }
+  }
+  if (!foundApp) {
+    throw new Error(`The RPM does not contain an ELF executable at /${app}.`);
+  }
+  return hookFile;
+}
+
+/** Read the RPM as CPIO without extracting its contents to disk. */
+async function rpmUitestHookFile(rpm, target) {
+  const [cmd, ...args] =
+    process.platform === "darwin"
+      ? ["bsdtar", "--format=newc", "-cf", "-", `@${rpm}`]
+      : ["rpm2cpio", rpm];
+  const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+  let diagnostic = "";
+  child.stderr.setEncoding("utf8").on("data", (chunk) => {
+    diagnostic = (diagnostic + chunk).slice(-2048);
+  });
+  const exit = new Promise((resolve) => {
+    child.once("error", (error) => resolve({ error }));
+    child.once("close", (code, signal) => resolve({ code, signal }));
+  });
+
+  const payload = await inspectRpmPayload(child.stdout, target).then(
+    (hookFile) => ({ hookFile }),
+    (error) => ({ error }),
+  );
+  const { error, code, signal } = await exit;
+  if (error || code !== 0) {
+    throw new Error(
+      error?.message ||
+        diagnostic.trim() ||
+        `${cmd} exited with ${signal || code}.`,
+    );
+  }
+  if (payload.error) throw payload.error;
+  return payload.hookFile;
+}
+
+/** A clearer envelope for the two package failures the build cannot name. */
+function packageFailure(res, target, startTime) {
+  const err = (res.errors && res.errors[0]) || {};
+  const text = [err.message, ...(err.details || [])].join("\n");
+  // The hook's headers are not all in the Tizen packages, so a hook built in
+  // usually stops at compiling dali-uitest.h before the %install check.
+  if (
+    text.includes(HOOK_FOUND) ||
+    /dali-uitest\.h:\d+(:\d+)?: (fatal )?error/.test(text)
+  ) {
+    return formatError(
+      COMMAND,
+      "uitest_hook_in_package",
+      `${target} was built with the UI test hook, so the package was not made. ${UITEST_BUILD_FIX}`,
+      null,
+      startTime,
+      err.details || [],
+    );
+  }
+  if (/nothing provides[^\n]*dali3|dali3[^\n]*not found/i.test(text)) {
+    return formatError(
+      COMMAND,
+      "build_failed",
+      "The GBS profile has no DALi3 packages. DALi3 is published in the Tizen snapshot: set [general] profile in .gbs.conf to a profile with the snapshot repositories (see docs/platform-gbs-build.en.md).",
+      null,
+      startTime,
+      err.details || [],
+    );
+  }
+  // The build envelope names build-project; this runner is dali-desktop.
+  return { ...res, command: COMMAND };
+}
+
+async function packageApp({ project, arch = "x86_64" } = {}) {
+  const env = new Envelope(COMMAND);
+  if (process.platform === "win32") {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      "package builds an RPM with GBS, which runs on Linux and on macOS (tizen-gbs-env). Run it on one of those.",
+      null,
+      env.startTime,
+    );
+  }
+  const projectDir = path.resolve(project || process.cwd());
+  let target = null;
+  try {
+    target = appTargetName(projectDir);
+  } catch {
+    // reported below
+  }
+  if (!target) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      `${projectDir} has no CMakeLists.txt with add_executable(): give --project the app folder made by create.`,
+      null,
+      env.startTime,
+    );
+  }
+  const spec = path.join(projectDir, "packaging", `${target}.spec`);
+  const created = {
+    spec: writeIfMissing(spec, rpmSpec(target)),
+    gitignore: writeIfMissing(
+      path.join(projectDir, ".gitignore"),
+      PACKAGE_GITIGNORE,
+    ),
+    gbs_conf: hasGbsConf(projectDir)
+      ? false
+      : writeIfMissing(path.join(projectDir, ".gbs.conf"), SNAPSHOT_GBS_CONF),
+  };
+  // Lazy: project.js is large and only package needs it.
+  const { buildProject } = require("./project");
+  const res = await buildProject(projectDir, "Release", undefined, arch);
+  if (res.status !== "success") {
+    return packageFailure(res, target, env.startTime);
+  }
+  const artifacts = res.result.artifacts || [];
+  const rpm = mainRpm(artifacts, target, arch);
+  if (!rpm) {
+    return formatError(
+      COMMAND,
+      "build_failed",
+      `GBS did not produce the ${target} binary RPM for ${arch}. Check Name and the build architecture in ${spec}.`,
+      null,
+      env.startTime,
+      artifacts.map((artifact) => artifact.path),
+    );
+  }
+  let hookFile;
+  try {
+    hookFile = await rpmUitestHookFile(rpm.path, target);
+  } catch (error) {
+    const tool = process.platform === "darwin" ? "bsdtar" : "rpm2cpio";
+    return formatError(
+      COMMAND,
+      "build_failed",
+      `Could not verify the ELF files in ${rpm.path}. This check requires ${tool}.`,
+      null,
+      env.startTime,
+      [error.message],
+    );
+  }
+  if (hookFile) {
+    return formatError(
+      COMMAND,
+      "uitest_hook_in_package",
+      `${hookFile} in ${rpm.path} ${HOOK_FOUND}. ${UITEST_BUILD_FIX}`,
+      null,
+      env.startTime,
+    );
+  }
+  return env.success(
+    {
+      project_path: projectDir,
+      spec,
+      created: Object.keys(created).filter((k) => created[k]),
+      rpm: rpm.path,
+      artifacts,
+      arch,
+      uitest_hook: "absent",
+      build_time_ms: res.result.build_time_ms,
+    },
+    { warnings: res.warnings || [] },
+  );
+}
+
 module.exports = {
   check,
   setup,
@@ -3152,7 +3487,14 @@ module.exports = {
   uitest,
   vscode,
   debug,
+  package: packageApp,
   // exported for tests
+  rpmSpec,
+  mainRpm,
+  packageFailure,
+  hasGbsConf,
+  PACKAGE_GITIGNORE,
+  SNAPSHOT_GBS_CONF,
   parseCtestOutput,
   parseUitestLog,
   uitestFailureReason,
