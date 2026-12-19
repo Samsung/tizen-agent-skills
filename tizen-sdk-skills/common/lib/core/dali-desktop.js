@@ -3611,14 +3611,15 @@ function scanHeader(text) {
       inComment = true;
     }
     if (!line.trim()) return;
+    const parent = stack.length ? stack[stack.length - 1].name : null;
     const ns = line.match(NAMESPACE_DEF_RE);
     const en = !ns && line.match(ENUM_DEF_RE);
     const cls =
       !ns && !en && !/^\s*enum\b/.test(line) && line.match(CLASS_DEF_RE);
     if (ns) {
-      pending = { name: ns[1], line: i, bases: [], kind: "namespace" };
+      pending = { name: ns[1], line: i, bases: [], kind: "namespace", parent };
     } else if (en) {
-      pending = { name: en[1], line: i, bases: [], kind: "enum" };
+      pending = { name: en[1], line: i, bases: [], kind: "enum", parent };
     } else if (cls && !line.trim().endsWith(";")) {
       const bases = (cls[2] || "")
         .split(",")
@@ -3631,8 +3632,13 @@ function scanHeader(text) {
             .pop(),
         )
         .filter(Boolean);
-      pending = { name: cls[1], line: i, bases, kind: "class" };
-    } else if (stack.length && !/^\s*#/.test(line)) {
+      pending = { name: cls[1], line: i, bases, kind: "class", parent };
+    } else if (
+      stack.length &&
+      depth === stack[stack.length - 1].depth &&
+      !/^\s*#/.test(line)
+    ) {
+      // Only lines at the scope's own depth: calls in inline bodies are not members.
       const top = stack[stack.length - 1];
       const add = (name) =>
         members.push({ name, owner: top.name, ownerKind: top.kind, line: i });
@@ -3643,7 +3649,7 @@ function scanHeader(text) {
         const c = line.match(CONSTANT_RE);
         if (c) add(c[1]);
         else {
-          for (const m of line.matchAll(MEMBER_RE)) {
+          for (const m of line.split("{")[0].matchAll(MEMBER_RE)) {
             // DALI_ macros (export, asserts) are not members.
             if (!NOT_MEMBERS.has(m[1]) && !m[1].startsWith("DALI_")) add(m[1]);
           }
@@ -3768,8 +3774,14 @@ function searchApi(index, includeDir, query) {
   );
 
   // A scope by name, also qualified (Dali::Ui::View) when no member matches.
-  if (index.scopes.has(token) && (!cls || hits.length === 0)) {
-    const defs = [...index.scopes.get(token)].sort(
+  // Qualified by a class, only a scope nested in that class (Animation::EndAction).
+  const clsIsClass =
+    cls && (index.scopes.get(cls) || []).some((d) => d.kind === "class");
+  const scopeDefs = (index.scopes.get(token) || []).filter(
+    (d) => !clsIsClass || d.parent === cls,
+  );
+  if (scopeDefs.length && (!cls || hits.length === 0)) {
+    const defs = scopeDefs.sort(
       (a, b) =>
         KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
         apiLevel(a.file) - apiLevel(b.file),
@@ -3879,7 +3891,7 @@ async function api({ query, workspace } = {}) {
           : ""
       }`,
     );
-  } else if (result.matches.some((m) => m.deleted)) {
+  } else if (result.matches[0].deleted) {
     warnings.push(
       `${q} is deleted (= delete) in DALi3: read the doc of the match for the replacement.`,
     );

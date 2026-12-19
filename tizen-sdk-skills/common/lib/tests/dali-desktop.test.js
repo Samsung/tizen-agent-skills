@@ -716,10 +716,13 @@ public:
    * @param[in] position The new position
    */
   void SetPosition(const Vector3& position);
+  void Raise() = delete;
 };
 
 class DALI_CORE_API CustomActor : public Actor
 {
+public:
+  void Raise();
 };
 } // namespace Dali
 `,
@@ -761,6 +764,12 @@ public:
 
   // The layout owns geometry: use SetRequestedWidth.
   void SetPosition(const Vector3& position) = delete;
+
+  int Count() const
+  {
+    return mImpl.Lookup(0);
+  }
+  bool Empty() const { return Size() == 0; }
 };
 } // namespace Ui
 } // namespace Dali
@@ -881,6 +890,29 @@ test("api: classes, namespaces and enumerators; a miss suggests names", async ()
   assert.match(miss.warnings[0], /not declared .*do not use it/);
   const sugg = await dali.api({ query: "Requested", workspace: ws });
   assert.ok(sugg.result.suggestions.includes("View::SetRequestedWidth"));
+});
+
+test("api: calls in inline bodies are not members; scopes nest in their class", async () => {
+  const ws = apiWorkspace();
+  const found = async (query) =>
+    (await dali.api({ query, workspace: ws })).result.found;
+  assert.strictEqual(await found("View::Count"), true);
+  assert.strictEqual(await found("View::Empty"), true);
+  assert.strictEqual(await found("View::Lookup"), false);
+  assert.strictEqual(await found("View::Size"), false);
+  assert.strictEqual(await found("View::Mode"), true);
+  assert.strictEqual(await found("Actor::Mode"), false);
+
+  // Deleted only further up the base chain: not a deleted API.
+  const raise = await dali.api({ query: "CustomActor::Raise", workspace: ws });
+  assert.deepStrictEqual(
+    raise.result.matches.map((m) => [m.symbol, m.deleted]),
+    [
+      ["CustomActor::Raise", false],
+      ["Actor::Raise", true],
+    ],
+  );
+  assert.ok(!raise.warnings.some((w) => /deleted/.test(w)));
 });
 
 test("api: refuses a non-C++ query and a workspace without DALi", async () => {
