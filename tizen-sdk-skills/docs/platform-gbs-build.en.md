@@ -90,7 +90,11 @@ After that, build as on Linux (`tizen-build-project`, `build --project <dir>`). 
 
 Things to know:
 
-- Colima shares only your home folder with the VM: keep projects under `~`.
+- Colima shares only your home folder with the VM: keep projects under `~`. If your home folder
+  is itself a git repository, give the project its own (`git init` in it): gbs builds the whole
+  git tree.
+- After a plugin update that needs a new image, Platform builds report `gbs_not_found` until you
+  run `setup` again.
 - Point `buildroot` in `.gbs.conf` under `~` too (the default `~/GBS-ROOT/` is); a build root
   elsewhere keeps its RPMs inside the VM.
 - `-A x86_64` (the emulator) is verified on Apple Silicon. Other targets are not verified yet.

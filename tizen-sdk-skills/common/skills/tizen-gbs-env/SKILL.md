@@ -75,6 +75,11 @@ the user, then run `setup` again.
 `~` (for example `~/dali-apps/<App>`). A GBS project must also be a git repository; tizen-build-project
 initialises one when it is missing. Set the profile and repositories in `~/.gbs.conf` or the
 project's `.gbs.conf` as on Linux (see the Platform GBS build guide); `~` in them means the Mac home.
+When the home folder itself is a git repository, the project needs its own (`git init` in it):
+gbs builds the whole git tree.
+
+**After a plugin update.** A new plugin version can need a new image: Platform builds then report
+`gbs_not_found` until `setup` runs again (it builds only what is missing).
 
 **Targets.** `x86_64` (the emulator) is verified. Other `--arch` values use the same container but are
 not verified yet.

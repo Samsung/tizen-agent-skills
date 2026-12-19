@@ -11,6 +11,7 @@
 
 const assert = require("assert");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const gbsEnv = require("../core/gbs-env");
@@ -160,6 +161,34 @@ test("only folders under home reach the VM", () => {
   assert.ok(!gbsEnv.underHome("/Users/user", "/Users/user"));
   assert.ok(!gbsEnv.underHome("/tmp/App", "/Users/user"));
   assert.ok(!gbsEnv.underHome("/Users/username/App", "/Users/user"));
+});
+
+test("a git tree outside home, or home itself, is refused with the reason", () => {
+  assert.strictEqual(
+    gbsEnv.treeProblem("/Users/user/apps/App", "/Users/user"),
+    null,
+  );
+  assert.match(
+    gbsEnv.treeProblem("/tmp/App", "/Users/user"),
+    /outside your home folder/,
+  );
+  // A home folder kept in git (dotfiles): the project needs its own repository.
+  assert.match(
+    gbsEnv.treeProblem("/Users/user", "/Users/user"),
+    /git repository of your home folder.*git init in the project folder/,
+  );
+});
+
+test("the shim is used only when setup built the current image", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gbs-env-"));
+  const marker = path.join(dir, "image");
+  assert.strictEqual(gbsEnv.imageMarked(marker), false);
+  fs.writeFileSync(marker, `${gbsEnv.IMAGE}\n`);
+  assert.strictEqual(gbsEnv.imageMarked(marker), true);
+  // An older tag after a plugin update: run setup again.
+  fs.writeFileSync(marker, "tizen-gbs-env:0\n");
+  assert.strictEqual(gbsEnv.imageMarked(marker), false);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("Platform builds on a Mac without gbs put the shim first on PATH", () => {

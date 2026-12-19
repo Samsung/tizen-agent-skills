@@ -91,7 +91,11 @@ node <plugin>/lib/cli/gbs-env-cli.js setup   # 처음에는 3~5분
 
 알아 둘 점:
 
-- Colima는 홈 폴더만 VM과 공유합니다. 프로젝트는 `~` 아래에 두세요.
+- Colima는 홈 폴더만 VM과 공유합니다. 프로젝트는 `~` 아래에 두세요. 홈 폴더 자체가 git
+  저장소라면 프로젝트를 따로 저장소로 만드세요(프로젝트 폴더에서 `git init`). gbs는 git 트리
+  전체를 빌드합니다.
+- 새 이미지가 필요한 플러그인 업데이트 뒤에는 `setup`을 다시 실행할 때까지 Platform 빌드가
+  `gbs_not_found`를 돌려줍니다.
 - `.gbs.conf`의 `buildroot`도 `~` 아래로 지정하세요(기본값 `~/GBS-ROOT/`는 해당). 다른 곳이면
   RPM이 VM 안에만 남습니다.
 - Apple Silicon에서 `-A x86_64`(에뮬레이터)를 검증했습니다. 다른 대상은 아직 검증하지 않았습니다.

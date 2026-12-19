@@ -35,6 +35,9 @@ const PROFILE = "tizen-gbs";
 // Bump the tag when DOCKERFILE changes: setup rebuilds a missing tag.
 const IMAGE = "tizen-gbs-env:1";
 const STATE_DIR = path.join(os.homedir(), ".tizen-gbs-env");
+// Written by setup once IMAGE is built: lets ready() know the image without
+// starting a stopped VM.
+const IMAGE_MARKER = path.join(STATE_DIR, "image-ready");
 const ROSETTA = "/Library/Apple/usr/libexec/oah/libRosettaRuntime";
 const LOG_PREFIX = "[tizen-gbs-env]";
 
@@ -198,12 +201,24 @@ function status() {
   };
 }
 
-/** True when a Platform build on this Mac can run gbs in the container. */
+/** Whether setup built the current IMAGE (a plugin update can bump the tag). */
+function imageMarked(marker = IMAGE_MARKER) {
+  try {
+    return fs.readFileSync(marker, "utf8").trim() === IMAGE;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when a Platform build on this Mac can run gbs in the container. When
+ * false the build script finds no gbs and the build reports gbs_not_found
+ * with the setup hint.
+ */
 function ready() {
   if (process.platform !== "darwin") return false;
-  const vm = vmState();
-  // A stopped VM is started by execGbs; the image is checked once it runs.
-  return Boolean(vm && tool("docker"));
+  // A stopped VM is started by execGbs.
+  return Boolean(vmState() && tool("docker") && imageMarked());
 }
 
 // ------------------------------------------------------------- actions ----
@@ -213,7 +228,8 @@ async function check() {
   if (process.platform !== "darwin") return notMac(env);
   const s = status();
   let next = "ready: Platform builds on this Mac run gbs in the container";
-  if (s.vm === "missing" || !s.image_ready) next = "setup";
+  if (s.vm === "missing" || !imageMarked()) next = "setup";
+  else if (s.vm === "Running" && !s.image_ready) next = "setup";
   else if (s.vm !== "Running") next = "start (or just build: it starts itself)";
   return env.success({ ...s, next_step: next });
 }
@@ -280,6 +296,8 @@ async function setup({ cpu, memory, disk } = {}) {
     if (!res.ok) return stepFailure(env, "image-build", res);
     done.push(`built the ${IMAGE} image`);
   }
+  fs.mkdirSync(STATE_DIR, { recursive: true });
+  fs.writeFileSync(IMAGE_MARKER, `${IMAGE}\n`);
   return env.success({
     message: done.length
       ? `GBS environment ready: ${done.join("; ")}.`
@@ -343,6 +361,7 @@ async function remove({ confirm } = {}) {
     ]);
     if (!res.ok) return stepFailure(env, "colima-delete", res);
   }
+  fs.rmSync(IMAGE_MARKER, { force: true });
   return env.success({
     message: `${PROFILE} VM deleted. Colima and the Docker CLI stay installed (brew uninstall colima docker removes them).`,
     ...status(),
@@ -364,6 +383,15 @@ function volumeName(buildRoot) {
 function underHome(p, home = os.homedir()) {
   const rel = path.relative(home, p);
   return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+/** Why the git tree of a project cannot be mounted into the container, or null. */
+function treeProblem(tree, home = os.homedir()) {
+  if (underHome(tree, home)) return null;
+  if (path.relative(home, tree) === "") {
+    return `the project is in the git repository of your home folder (${home}), and gbs builds the whole git tree. Make the project its own repository: run git init in the project folder.`;
+  }
+  return `${tree} is outside your home folder, which is the only folder the GBS VM can see. Move the project under ${home}.`;
 }
 
 /** `docker run` arguments for `gbs <gbsArgs>` in cwd. */
@@ -431,10 +459,9 @@ function execGbs(args, cwd = process.cwd()) {
   const dir = path.resolve(cwd);
   const tree = gitTree(dir);
   const home = os.homedir();
-  if (!underHome(tree)) {
-    say(
-      `${tree} is outside your home folder, which is the only folder the GBS VM can see. Move the project under ${home}.`,
-    );
+  const problem = treeProblem(tree, home);
+  if (problem) {
+    say(problem);
     return 1;
   }
   const vm = vmState();
@@ -509,7 +536,9 @@ module.exports = {
   colimaStartArgs,
   copyBackArgs,
   gbsRunArgs,
+  imageMarked,
   parseColimaList,
+  treeProblem,
   underHome,
   volumeName,
 };
