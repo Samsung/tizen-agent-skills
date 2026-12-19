@@ -30,7 +30,7 @@ Exit code: `0` = success envelope, `1` = failure / needs_action / error envelope
 
 ## How to proceed
 
-1. Run `check`. If `result.next_step` is `setup`, run `setup` with a 600000 ms Bash timeout.
+1. Run `check`. If `result.next_step` is `setup` and the caller's request asked to set up GBS, run `setup` with a 600000 ms Bash timeout. Otherwise return the `check` envelope: `setup` installs Colima and the Docker CLI with Homebrew and creates a VM, so the user decides first.
 2. A `needs_action` envelope (no Homebrew, or no Rosetta on Apple Silicon) carries the install command in `errors[0].suggested_fix.command`: hand it to the user. Never run `sudo` or the installer yourself.
 3. Building is not this agent's job: after `setup`, tell the caller to build with tizen-build-project (`build --project <dir>`); on a Mac it runs gbs in this container.
 4. `remove` deletes the VM, the image and every build root in it. Run `remove --confirm` only when the user asked for it in this conversation.
