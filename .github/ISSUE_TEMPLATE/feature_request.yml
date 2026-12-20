@@ -1,7 +1,6 @@
 name: Feature request
 description: Suggest a new skill, command or improvement
-title: "[tizen-sdk-skills] "
-labels: ["enhancement", "tizen-sdk-skills"]
+labels: ["enhancement"]
 body:
   - type: dropdown
     id: project
@@ -9,6 +8,7 @@ body:
       label: Project
       options:
         - tizen-sdk-skills
+        - tizen-action-skills
     validations:
       required: true
   - type: textarea

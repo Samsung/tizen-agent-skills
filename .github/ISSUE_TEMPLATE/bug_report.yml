@@ -1,7 +1,6 @@
 name: Bug report
 description: Something in a Tizen agent skill does not work as documented
-title: "[tizen-sdk-skills] "
-labels: ["bug", "tizen-sdk-skills"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
@@ -14,6 +13,7 @@ body:
       label: Project
       options:
         - tizen-sdk-skills
+        - tizen-action-skills
     validations:
       required: true
   - type: dropdown
