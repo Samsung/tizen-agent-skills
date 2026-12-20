@@ -17,7 +17,11 @@ const {
   formatError,
 } = require("../envelope/response-formatter");
 const { Envelope } = require("../envelope/envelope");
-const { resolveScript, execPluginScript } = require("./plugin-cache");
+const {
+  resolveScript,
+  execPluginScript,
+  defaultScriptTimeout,
+} = require("./plugin-cache");
 const { checkShellSafe } = require("./shell-safety");
 const { rawOutputTail } = require("./emulator");
 const {
@@ -1711,6 +1715,22 @@ function detectBrokenMacToolchain(sdkPath, platform = process.platform) {
 }
 
 /**
+ * First line of a build_failed message. A build that hit the script timeout
+ * says so: its exit code (143 from the kill) would read as a build error.
+ */
+function buildFailedHeadline(error) {
+  if (error.code === "ETIMEDOUT") {
+    const ms = defaultScriptTimeout();
+    const after =
+      ms < 60000
+        ? `${Math.round(ms / 1000)} seconds`
+        : `${Math.round(ms / 60000)} minutes`;
+    return `Build timed out after ${after} and was stopped (raise TIZEN_TOOL_TIMEOUT, in ms, for a longer build).`;
+  }
+  return `Build failed (exit ${error.status || "unknown"}).`;
+}
+
+/**
  * Build Tizen project (tz build + tz pack)
  *
  * Synchronously executes build script and verifies artifacts (.tpk/.wgt/.rpk),
@@ -1907,7 +1927,7 @@ async function buildProject(
         resolved.scriptPath,
         `-w "${winPath}" -b ${normalizedType}${profileArgWin}${archArgWin}${cleanArgWin}`,
         `-w "${normalizedProjectPath}" -b ${normalizedType}${profileArgUnix}${archArgUnix}${cleanArgUnix}`,
-        { env: scriptEnv },
+        { env: scriptEnv, killTreeOnTimeout: true },
       );
     } catch (error) {
       // Failure: the full log still goes to a file, but the envelope has to stand
@@ -1959,7 +1979,7 @@ async function buildProject(
         command,
         "build_failed",
         formatBuildFailureMessage(
-          `Build failed (exit ${error.status || "unknown"}).`,
+          buildFailedHeadline(error),
           diagnostics,
           logPath,
         ),
@@ -3125,5 +3145,7 @@ module.exports = {
   // Exported for tests — the macOS (Apple Silicon) dyld-killed-toolchain
   // preflight and its output signature.
   detectBrokenMacToolchain,
+  // Exported for tests — the timeout headline of a failed build.
+  buildFailedHeadline,
   MAC_TOOLCHAIN_DYLD_RE,
 };

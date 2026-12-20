@@ -16,6 +16,8 @@
  *     warning
  *   - a Platform build whose script exits 6 (GBS missing) reports
  *     gbs_not_found with the install command; exit 1 stays build_failed
+ *   - the script runs with killTreeOnTimeout, and a build that hits the
+ *     script timeout says it timed out instead of "exit 143"
  *
  * plugin-cache and the signing preflight are stubbed, so no SDK, GBS or
  * device is touched; the stub script "produces" one package per run.
@@ -42,6 +44,7 @@ process.env.TIZEN_RDS_ENABLED = "0";
 const calls = [];
 let outputDir = null;
 let scriptFailure = null;
+let scriptTimeout = 1800000;
 const projectPath = require.resolve("../core/project");
 const originalLoad = Module._load;
 Module._load = function mockBuildDeps(request, parent, isMain) {
@@ -49,8 +52,9 @@ Module._load = function mockBuildDeps(request, parent, isMain) {
     if (request === "./plugin-cache") {
       return {
         resolveScript: () => ({ scriptPath: "/stub/tizen-build-project.sh" }),
-        execPluginScript: (_script, winArgs, unixArgs) => {
-          calls.push({ winArgs, unixArgs });
+        defaultScriptTimeout: () => scriptTimeout,
+        execPluginScript: (_script, winArgs, unixArgs, opts) => {
+          calls.push({ winArgs, unixArgs, opts });
           if (scriptFailure) throw scriptFailure;
           const pkg = path.join(outputDir, `app-${calls.length}.rpm`);
           fs.writeFileSync(pkg, "");
@@ -163,6 +167,39 @@ fs.writeFileSync(path.join(web, "config.xml"), "");
       error.error_category,
       "build_failed",
     );
+    check(
+      "build script runs with killTreeOnTimeout",
+      calls[calls.length - 1].opts?.killTreeOnTimeout,
+      true,
+    );
+
+    // A timed-out build: execSync's ETIMEDOUT, exit 143 from the killed tree.
+    scriptFailure = Object.assign(new Error("spawnSync /bin/sh ETIMEDOUT"), {
+      code: "ETIMEDOUT",
+      status: 143,
+    });
+    r = await buildProject(platform, "Debug");
+    error = (r.errors && r.errors[0]) || {};
+    check("timeout: build_failed", error.error_category, "build_failed");
+    check(
+      "timeout: message says it timed out after 30 minutes",
+      /Build timed out after 30 minutes/.test(error.message || ""),
+      true,
+    );
+    check(
+      "timeout: message does not read as exit 143",
+      /exit 143/.test(error.message || ""),
+      false,
+    );
+    // A timeout under a minute is given in seconds, not as "0 minutes".
+    scriptTimeout = 20000;
+    r = await buildProject(platform, "Debug");
+    check(
+      "timeout under a minute: message says 20 seconds",
+      /Build timed out after 20 seconds/.test(r.errors?.[0]?.message || ""),
+      true,
+    );
+    scriptTimeout = 1800000;
     scriptFailure = null;
 
     outputDir = native;

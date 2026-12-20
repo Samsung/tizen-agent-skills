@@ -204,6 +204,27 @@ function resolveScript(group) {
 }
 
 /**
+ * bash -c body for opts.killTreeOnTimeout. execSync's timeout sends SIGTERM to
+ * this shell; the trap then walks the tree of "$@" and kills every process in
+ * it. Each process is stopped before its children are listed, so it cannot
+ * start new ones meanwhile. "$@" stays in the runner's process group, so a
+ * kill of that whole group still reaches the build. Without pgrep (a minimal
+ * Linux without procps) only "$@" itself is killed and its children keep
+ * running. No single quotes: the body is passed inside them.
+ */
+const KILL_TREE_WRAPPER =
+  'kt() { kill -STOP "$1" 2>/dev/null; for c in $(pgrep -P "$1"); do kt "$c"; done; kill -TERM "$1" 2>/dev/null; kill -CONT "$1" 2>/dev/null; }; "$@" & p=$!; trap "kt $p; exit 143" TERM INT HUP; wait $p';
+
+/**
+ * Default execPluginScript timeout in ms: TIZEN_TOOL_TIMEOUT, else 30 minutes.
+ * It keeps the MCP call timeout (default 60 s) from killing long-running
+ * operations like SDK install, emulator boot, or large builds.
+ */
+function defaultScriptTimeout() {
+  return parseInt(process.env.TIZEN_TOOL_TIMEOUT, 10) || 1800000;
+}
+
+/**
  * Synchronously execute plugin script in platform-specific way
  *
  * WARNING: do NOT use for tasks exceeding 10 minutes (SDK installation, etc.) —
@@ -214,6 +235,10 @@ function resolveScript(group) {
  * @param {string} unixArgs - Linux/macOS bash arguments (example: '--check --sdk-path="..."')
  * @param {object} [opts]
  * @param {object} [opts.env] - environment for the script (default: this process's)
+ * @param {boolean} [opts.killTreeOnTimeout] - on Linux/macOS, kill the script and every
+ *   process under it on timeout. Without it the timeout kills only
+ *   the shell, and grandchildren such as ninja and cc1plus keep running (observed: 6
+ *   orphaned cc1plus processes at 100% CPU for 4 days after a hung native build).
  * @param {boolean} [opts.captureViaTempFile] - capture stdout/stderr via temp file instead of pipe.
  *   REQUIRED when script spawns long-lived child processes (emulator qemu, sdb server, etc.):
  *   if child inherits pipe write handle, pipe doesn't close when script exits and execSync blocks
@@ -230,14 +255,7 @@ function resolveScript(group) {
  * @throws propagates execSync error as-is (caller handles; error.stdout preserves output)
  */
 function execPluginScript(scriptPath, winArgs, unixArgs, opts = {}) {
-  // Default timeout: 30 minutes (1800s). Override via:
-  //   1. opts.timeout (per-call)
-  //   2. TIZEN_TOOL_TIMEOUT env var (global, in milliseconds)
-  // This prevents MCP call timeout (default 60s) from killing long-running
-  // operations like SDK install, emulator boot, or large builds.
-  const defaultTimeout =
-    parseInt(process.env.TIZEN_TOOL_TIMEOUT, 10) || 1800000;
-  const timeout = opts.timeout || defaultTimeout;
+  const timeout = opts.timeout || defaultScriptTimeout();
 
   // -NoProfile -NonInteractive: the user's PowerShell profile (oh-my-posh, conda
   // init, module imports) can add seconds to EVERY script start, and a prompt
@@ -247,6 +265,9 @@ function execPluginScript(scriptPath, winArgs, unixArgs, opts = {}) {
     process.platform === "win32"
       ? `chcp 65001 >nul && powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${scriptPath}" ${winArgs}`.trim()
       : `bash "${scriptPath}" ${unixArgs}`.trim();
+  if (opts.killTreeOnTimeout && process.platform !== "win32") {
+    command = `exec bash -c '${KILL_TREE_WRAPPER}' tizen-script ${command}`;
+  }
 
   // Detached job: one live, kept log per script call (see job-paths.js).
   const jobId = currentJobId();
@@ -336,4 +357,5 @@ module.exports = {
   findLatestVersionDir,
   resolveScript,
   execPluginScript,
+  defaultScriptTimeout,
 };

@@ -1663,7 +1663,7 @@ node <plugin>/lib/cli/gbs-env-cli.js remove --confirm
 
 1. `setup` — install Colima and the Docker CLI with Homebrew when missing (no Homebrew or Rosetta → `needs_action` with the install command), create or start the `tizen-gbs` VM, build the `tizen-gbs-env:1` image; every step logs to `~/.tizen-gbs-env/logs/<step>.log`
 2. `tizen-build-project` on a Mac without `gbs` on `PATH` puts the `gbs` shim (`scripts/tizen-gbs-env/bin/gbs`) first on `PATH`. The shim runs `gbs` in the container with the project's git tree mounted at its own path, `~/.gbs.conf` read-only, and the GBS build root as a Docker volume at the host build-root path; afterwards `local/repos` (the RPMs) is copied back to the Mac, so `result.artifacts` holds host paths
-3. `stop`/`start` — stop or start the VM (a build starts a stopped VM itself); `remove --confirm` deletes the VM with its image and build roots
+3. `stop`/`start` — stop or start the VM (a build starts a stopped VM and stops it again after); `remove --confirm` deletes the VM with its image and build roots
 
 **Notes:** Colima shares only the home folder with the VM, so projects must be under `~`. Verified on macOS (Apple Silicon) for `-A x86_64`: a DALi3 app against the Tizen snapshot builds in about 1 minute once the build root exists (4 minutes the first time).
 

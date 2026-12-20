@@ -247,5 +247,73 @@ test("CLI: remove needs --confirm; bad sizes and actions are usage errors", () =
   assert.strictEqual(cli(["build"]).code, 1);
 });
 
+/** withVm with recorded steps: start and stop exit with the given codes. */
+function vmRun(running, { start = 0, stop = 0, run = () => 0 } = {}) {
+  const calls = [];
+  const step = (name, status) => () => {
+    calls.push(name);
+    return { status };
+  };
+  let code;
+  let thrown;
+  try {
+    code = gbsEnv.withVm(
+      running,
+      {
+        start: step("start", start),
+        stop: step("stop", stop),
+        run: () => {
+          calls.push("run");
+          return run();
+        },
+      },
+      () => {},
+    );
+  } catch (e) {
+    thrown = e.message;
+  }
+  return { calls, code, thrown };
+}
+
+test("a VM that was already running is never stopped", () => {
+  assert.deepStrictEqual(vmRun(true, { run: () => 3 }), {
+    calls: ["run"],
+    code: 3,
+    thrown: undefined,
+  });
+});
+
+test("a VM the build started is stopped after a passing or failing build", () => {
+  for (const exit of [0, 3]) {
+    assert.deepStrictEqual(vmRun(false, { run: () => exit }), {
+      calls: ["start", "run", "stop"],
+      code: exit,
+      thrown: undefined,
+    });
+  }
+});
+
+test("a VM the build started is stopped when the build throws", () => {
+  const r = vmRun(false, {
+    run: () => {
+      throw new Error("boom");
+    },
+  });
+  assert.deepStrictEqual(r.calls, ["start", "run", "stop"]);
+  assert.strictEqual(r.thrown, "boom");
+});
+
+test("a failed stop keeps the build's exit code", () => {
+  assert.strictEqual(vmRun(false, { stop: 1, run: () => 0 }).code, 0);
+});
+
+test("a failed start returns 1 without building or stopping", () => {
+  assert.deepStrictEqual(vmRun(false, { start: 1 }), {
+    calls: ["start"],
+    code: 1,
+    thrown: undefined,
+  });
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

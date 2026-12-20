@@ -163,7 +163,7 @@ node <plugin>/lib/cli/project-manager-cli.js build --project ~/tizen-apps/MyApp
 | Later builds                | about 75 seconds                                       |
 
 The progress is the normal `gbs build` output. A stopped VM is started first, which adds about
-30 seconds.
+30 seconds, and stopped again when the build ends. Run `start` first to keep it up across builds, and before running two builds at once: otherwise the first to finish stops the VM under the other.
 
 ### 3.6 Find the RPM and install it
 
@@ -186,7 +186,7 @@ See [RPM package installation](platform-gbs-build.en.md#rpm-package-installation
 | You want to                   | Do                                                                  |
 | ----------------------------- | ------------------------------------------------------------------- |
 | Build                         | Ask for a build; the VM starts by itself                            |
-| Free memory when not building | `gbs-env-cli.js stop` ("Stop the GBS VM"). The next build starts it |
+| Free memory when not building | `gbs-env-cli.js stop` ("Stop the GBS VM"). A build starts it and stops it again after |
 | Check the state               | `gbs-env-cli.js check`                                              |
 | Update the plugin             | Run `setup` again if a Platform build reports `gbs_not_found`       |
 | Remove everything             | Section 7                                                           |
