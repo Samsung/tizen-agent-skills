@@ -24,14 +24,14 @@ flowchart LR
   subgraph desktop["데스크톱 루프 (이 스킬)"]
     E1[코드 수정] --> R1[run<br/>빌드+창 표시 약 5초] --> E1
   end
-  subgraph emulator["에뮬레이터 루프"]
-    E2[코드 수정] --> B2[TPK 빌드] --> S2[서명] --> I2[에뮬레이터에 설치] --> L2[실행] --> E2
+  subgraph tizen["Tizen 루프 (에뮬레이터 또는 기기)"]
+    E2[코드 수정] --> P2[package<br/>GBS로 RPM 빌드] --> I2[에뮬레이터나<br/>기기에 설치] --> L2[실행] --> E2
   end
 ```
 
 | 장점              | 내용                                                                                                                                               |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 빠른 수정–실행    | 코드를 고치고 `run`하면 빌드부터 창 표시까지 약 5초입니다(아래 측정값). 패키징, 서명, 설치, 에뮬레이터 부팅이 없습니다.                            |
+| 빠른 수정–실행    | 코드를 고치고 `run`하면 빌드부터 창 표시까지 약 5초입니다(아래 측정값). 패키징, 설치, 에뮬레이터 부팅, 기기 연결이 없습니다.                       |
 | 진짜 디버거       | 앱과 DALi 라이브러리가 모두 Debug로 빌드되어, 중단점에서 앱 코드뿐 아니라 DALi 내부(`dali-core`, `dali-ui`)까지 소스 줄로 따라 들어갈 수 있습니다. |
 | 최신 DALi3        | dalihub `master`(DALi3, `dali-ui`)를 그대로 씁니다. SDK 에뮬레이터 이미지보다 새 API를 먼저 써 볼 수 있습니다.                                     |
 | Apple Silicon     | Tizen x86_64 에뮬레이터가 하드웨어 가상화 검사에서 막히는 Mac에서도 DALi 앱을 개발할 수 있습니다.                                                  |
@@ -379,6 +379,36 @@ macOS에서는 `bsdtar`, Ubuntu에서는 `rpm2cpio`를 사용합니다. 앱 RPM�
 spec의 `Version`(`1.0.0`)과 `License`(`Apache-2.0`)는 기본값이니 앱에 맞게 바꾸세요.
 이미지 같은 다른 파일을 넣으려면 spec의 `%install`과 `%files`를 고치세요. RPM을 실행하려면 DALi3가
 있는 에뮬레이터나 기기가 필요합니다. Tizen 10.0 에뮬레이터에는 DALi2만 있습니다.
+
+#### 에뮬레이터나 기기에 설치하고 실행하기
+
+`tizen-install-app` 스킬이 `result.rpm`의 RPM을 설치하고 실행합니다.
+
+```
+이 RPM 내 기기에 설치하고 실행해줘
+```
+
+```bash
+# 에뮬레이터나 기기가 하나만 연결돼 있으면 자동으로 고름
+node <plugin>/lib/cli/project-manager-cli.js install --package <result.rpm> --run
+
+# 여러 대가 연결돼 있으면 목록을 보고 serial로 지정
+node <plugin>/lib/cli/device-manager-cli.js list
+node <plugin>/lib/cli/project-manager-cli.js install --package <result.rpm> --device-serial <serial> --run
+
+# tizen-cli로 같은 작업
+tizen-sdk install-app --package <result.rpm> --serial <serial> --run
+```
+
+| 대상       | RPM 빌드                                                      | 참고                                                      |
+| ---------- | ------------------------------------------------------------- | --------------------------------------------------------- |
+| 에뮬레이터 | `package`(기본 `--arch x86_64`)                               | `tizen-launch-emulator`로 먼저 실행                       |
+| 기기       | 기기 CPU에 맞춰 `package --arch aarch64` 또는 `--arch armv7l` | USB로 연결하거나, 네트워크로 `tizen-remote-device`로 연결 |
+
+실행기는 `sdb root on` 뒤 `rpm -ivh`로 설치하고, `--run`이면 `/usr/bin/<앱>`을 `owner` 사용자로
+실행합니다. 플랫폼 앱은 홈 화면 아이콘이 없어서, 다시 설치하지 않고 앱을 다시 실행할 수 있도록 호스트에
+`~/bin/run-<앱>.sh`도 만들어 둡니다. 앱이 시작하자마자 종료되면 envelope의 `warnings`에 기기 로그
+줄(예: DALi3 런타임 패키지 없음)이 들어 있습니다.
 
 ## 5. 디버깅
 

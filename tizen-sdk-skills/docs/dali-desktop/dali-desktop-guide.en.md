@@ -24,14 +24,14 @@ flowchart LR
   subgraph desktop["Desktop loop (this skill)"]
     E1[Edit code] --> R1[run<br/>build + window in about 5 s] --> E1
   end
-  subgraph emulator["Emulator loop"]
-    E2[Edit code] --> B2[Build TPK] --> S2[Sign] --> I2[Install on emulator] --> L2[Launch] --> E2
+  subgraph tizen["Tizen loop (emulator or device)"]
+    E2[Edit code] --> P2[package<br/>RPM build with GBS] --> I2[Install on an<br/>emulator or a device] --> L2[Launch] --> E2
   end
 ```
 
 | Benefit            | What it means                                                                                                                                              |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fast edit–run loop | After an edit, `run` builds and shows the window in about 5 seconds (measured below). No packaging, signing, installing or emulator boot.                  |
+| Fast edit–run loop | After an edit, `run` builds and shows the window in about 5 seconds (measured below). No packaging, installing, emulator boot or device connection.        |
 | A real debugger    | The app and the DALi libraries are Debug builds, so a breakpoint lets you step from your code into DALi itself (`dali-core`, `dali-ui`) with source lines. |
 | Current DALi3      | Uses dalihub `master` (DALi3, `dali-ui`) as is, so new APIs are available before they reach an SDK emulator image.                                         |
 | Apple Silicon      | DALi apps can be developed on Macs where the Tizen x86_64 emulator stops at its hardware-virtualization check.                                             |
@@ -384,6 +384,37 @@ the hook is present, `package` reports `uitest_hook_in_package` and names the fi
 The spec's `Version` (`1.0.0`) and `License` (`Apache-2.0`) are defaults: set your app's own.
 To add images or other files to the package, edit the spec's `%install` and `%files`. To run the
 RPM you need an emulator or device with DALi3: the Tizen 10.0 emulator has DALi2 only.
+
+#### Install and run on an emulator or a device
+
+The `tizen-install-app` skill installs the RPM from `result.rpm` and starts it:
+
+```
+Install the RPM on my device and run it
+```
+
+```bash
+# One emulator or device connected: it is picked automatically
+node <plugin>/lib/cli/project-manager-cli.js install --package <result.rpm> --run
+
+# Several connected: list them, then name one by its serial
+node <plugin>/lib/cli/device-manager-cli.js list
+node <plugin>/lib/cli/project-manager-cli.js install --package <result.rpm> --device-serial <serial> --run
+
+# The same with tizen-cli
+tizen-sdk install-app --package <result.rpm> --serial <serial> --run
+```
+
+| Target   | Build the RPM with                                               | Notes                                                               |
+| -------- | ---------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Emulator | `package` (default `--arch x86_64`)                              | Start one with `tizen-launch-emulator`                              |
+| Device   | `package --arch aarch64` or `--arch armv7l`, as the device's CPU | Connect it over USB, or over the network with `tizen-remote-device` |
+
+The runner runs `sdb root on`, installs the RPM with `rpm -ivh` and, with `--run`, starts
+`/usr/bin/<app>` as the user `owner`. Platform apps have no home-screen icon, so it also writes
+`~/bin/run-<app>.sh` on the host to start the app again without reinstalling it. If the app exits
+right after start, the envelope's `warnings` carry the device log lines (for example missing DALi3
+runtime packages).
 
 ## 5. Debugging
 
