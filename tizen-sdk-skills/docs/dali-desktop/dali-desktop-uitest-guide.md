@@ -297,4 +297,5 @@ sequenceDiagram
 ## 10. 관련 문서
 
 - [DALi 데스크톱 개발 가이드](dali-desktop-guide.md) — 설치, 실행, 단위 테스트, 디버깅
+- [DALi3 API 찾기 가이드](dali-desktop-api-guide.md) — 코드를 쓰기 전에 DALi3 API 확인
 - 스킬 정의: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)

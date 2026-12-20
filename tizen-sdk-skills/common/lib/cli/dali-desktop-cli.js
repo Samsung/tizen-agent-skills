@@ -15,6 +15,7 @@
  *   node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir> [--workspace <dir>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
  *   node <plugin>/lib/cli/dali-desktop-cli.js package --project <dir> [--arch x86_64|aarch64|armv7l|i586]
+ *   node <plugin>/lib/cli/dali-desktop-cli.js api    --query <Class|member|Class::member> [--workspace <dir>]
  *
  * setup clones and builds vcpkg dependencies plus dali-core, dali-adaptor and
  * dali-ui: 30–90 minutes on a first run. Run it with --background and poll
@@ -34,6 +35,7 @@ const {
   vscode,
   debug,
   package: packageApp,
+  api,
 } = require("../core/dali-desktop");
 const { runCli, parseArgsOrExit, exitWithUsageError } = require("./cli-runner");
 
@@ -46,7 +48,8 @@ const USAGE =
   "run --project <dir> [--workspace <dir>] [--width <px>] [--height <px>] [--timeout <s>] | " +
   "vscode --project <dir> [--workspace <dir>] | " +
   "debug --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>] [--workspace <dir>] | " +
-  "package --project <dir> [--arch x86_64|aarch64|armv7l|i586]";
+  "package --project <dir> [--arch x86_64|aarch64|armv7l|i586] | " +
+  "api --query <Class|member|Class::member> [--workspace <dir>]";
 
 const { options, positional } = parseArgsOrExit(
   COMMAND,
@@ -66,6 +69,7 @@ const { options, positional } = parseArgsOrExit(
     "--print": "print",
     "--script": "script",
     "--arch": "arch",
+    "--query": "query",
   },
   { "--skip-deps": "skipDeps", "--latest": "latest" },
 );
@@ -82,6 +86,7 @@ const actions = {
   vscode,
   debug,
   package: packageApp,
+  api,
 };
 if (!actions[action] || extra.length) {
   exitWithUsageError(

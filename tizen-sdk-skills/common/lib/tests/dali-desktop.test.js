@@ -688,6 +688,355 @@ test("CLI: package is an action, takes --arch and needs an app folder", () => {
   );
 });
 
+// A small dali-env: a class with a base, a deleted setter, a namespace of
+// constants, an enum and a sample that uses the API.
+function apiWorkspace() {
+  const ws = tmpDir();
+  const env = path.join(ws, "dali-env");
+  const inc = path.join(env, "include", "dali3");
+  const write = (rel, text) => {
+    const f = path.join(rel.startsWith("dali-ui/") ? ws : inc, rel);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, text);
+  };
+  write(
+    "dali/public-api/actors/actor.h",
+    `namespace Dali
+{
+class Layer;
+/**
+ * @brief Actor is the base of everything on screen.
+ * @SINCE_1_0.0
+ */
+class DALI_CORE_API Actor : public Handle
+{
+public:
+  /**
+   * @brief Sets the position of the actor.
+   * @param[in] position The new position
+   */
+  void SetPosition(const Vector3& position);
+  void Raise() = delete;
+
+  enum State
+  {
+    DOWN, ///< Pressed.
+    UP,
+  };
+  using SizeType = Vector2;
+  Signal<void(Actor, bool)>& TouchedSignal();
+  const Actor& operator=(const Actor& rhs);
+  typedef int Index;
+
+  struct Property
+  {
+    enum
+    {
+      PARENT_ORIGIN = 1, ///< The origin in the parent.
+      POSITION,          ///< The actor's position.
+    };
+  };
+};
+
+class DALI_CORE_API CustomActor : public Actor
+{
+public:
+  void Raise();
+};
+} // namespace Dali
+`,
+  );
+  write(
+    "dali/public-api/common/constants.h",
+    `namespace Dali
+{
+/**
+ * @brief Color Constants.
+ */
+namespace Color
+{
+static constexpr Vector4 WHITE(1.0f, 1.0f, 1.0f, 1.0f);
+inline static constexpr char NAME[] = "white";
+} // namespace Color
+namespace PointState
+{
+enum Type
+{
+  STARTED, ///< Touch started.
+  FINISHED, /**< Touch stopped */
+};
+} // namespace PointState
+} // namespace Dali
+`,
+  );
+  write(
+    "dali-ui-foundation/public-api/views/view.h",
+    `namespace Dali
+{
+namespace Ui
+{
+/// @brief View is a base UI component.
+class DALI_UI_API View : public CustomActor
+{
+public:
+  enum class Mode
+  {
+    DEFAULT = 0, ///< In the parent's layout.
+    STANDALONE,  ///< Placed with SetRequestedX.
+  };
+
+  /**
+   * @brief Sets the requested width.
+   */
+  void SetRequestedWidth(float width);
+
+  // The layout owns geometry: use SetRequestedWidth.
+private:
+  void SetSizeWidth(float width) = delete;
+  void SetPosition(const Vector3& position) = delete;
+
+public:
+
+  int Count() const
+  {
+    return mImpl.Lookup(0);
+  }
+  bool Empty() const { return Size() == 0; }
+
+  struct Property
+  {
+    enum : int
+    {
+      POSITION = 10, ///< The view's own position index.
+    };
+  };
+};
+} // namespace Ui
+} // namespace Dali
+`,
+  );
+  write(
+    "dali-ui/samples/basic/basic-example.cpp",
+    `int main()
+{
+  // SetRequestedWidth in a comment does not count
+  View view = View::New();
+  view.SetRequestedWidth(100.0f);
+}
+`,
+  );
+  fs.mkdirSync(path.dirname(dali.daliEnvMarker(env)), { recursive: true });
+  fs.writeFileSync(dali.daliEnvMarker(env), "");
+  return ws;
+}
+
+test("api: scanHeader finds scopes with bases, members and enumerators", () => {
+  const scan = dali.scanHeader(
+    "class X;\nclass DALI_API A : public B, private C\n{\n  void F(int a);\n  struct N\n  {\n    int G();\n  };\n  void H();\n};\nenum class E\n{\n  ONE = 1,\n  TWO\n};\n",
+  );
+  assert.deepStrictEqual(
+    scan.classes.map((c) => [c.name, c.kind, c.bases]),
+    [
+      ["A", "class", ["B", "C"]],
+      ["N", "class", []],
+      ["E", "enum", []],
+    ],
+  );
+  const owners = Object.fromEntries(scan.members.map((m) => [m.name, m.owner]));
+  assert.strictEqual(owners.F, "A");
+  assert.strictEqual(owners.G, "N");
+  assert.strictEqual(owners.H, "A");
+  assert.strictEqual(owners.ONE, "E");
+});
+
+test("api: docs, briefs and declarations", () => {
+  const lines = [
+    "/**",
+    " * @brief Sets the width.",
+    " * Second line.",
+    " * @SINCE_3_0.0",
+    " * @param[in] w The width",
+    " */",
+    "void SetWidth(float w,",
+    "              bool now = true);",
+  ];
+  const doc = dali.docAbove(lines, 6);
+  assert.strictEqual(doc[0], "@brief Sets the width.");
+  assert.strictEqual(dali.briefOf(doc), "Sets the width. Second line.");
+  assert.strictEqual(
+    dali.declarationAt(lines, 6),
+    "void SetWidth(float w, bool now = true);",
+  );
+  assert.strictEqual(dali.declarationAt(["  ONE = 1,"], 0), "ONE = 1,");
+});
+
+test("api: members through base classes, deleted ones flagged, samples skip comments", async () => {
+  const ws = apiWorkspace();
+  const pos = await dali.api({ query: "View::SetPosition", workspace: ws });
+  assert.strictEqual(pos.status, "success", JSON.stringify(pos));
+  assert.deepStrictEqual(
+    pos.result.matches.map((m) => [m.symbol, m.deleted]),
+    [
+      ["View::SetPosition", true],
+      ["Actor::SetPosition", false],
+    ],
+  );
+  assert.match(pos.warnings.join("\n"), /deleted/);
+  // The comment over the group of deleted members, and no samples for them.
+  assert.strictEqual(
+    pos.result.matches[0].brief,
+    "The layout owns geometry: use SetRequestedWidth.",
+  );
+  assert.deepStrictEqual(pos.result.samples, []);
+  assert.strictEqual(
+    pos.result.matches[1].include,
+    "#include <dali/public-api/actors/actor.h>",
+  );
+  assert.strictEqual(
+    pos.result.matches[1].brief,
+    "Sets the position of the actor.",
+  );
+
+  const width = await dali.api({
+    query: "Dali::Ui::View::SetRequestedWidth",
+    workspace: ws,
+  });
+  assert.strictEqual(
+    width.result.matches[0].brief,
+    "Sets the requested width.",
+  );
+  assert.deepStrictEqual(
+    width.result.samples.map((s) => [s.file, s.line]),
+    [["dali-ui/samples/basic/basic-example.cpp", 5]],
+  );
+});
+
+test("api: classes, namespaces and enumerators; a miss suggests names", async () => {
+  const ws = apiWorkspace();
+  const view = await dali.api({ query: "View", workspace: ws });
+  assert.strictEqual(view.result.matches[0].kind, "class");
+  assert.deepStrictEqual(view.result.matches[0].bases, ["CustomActor"]);
+  assert.ok(view.result.members.includes("SetRequestedWidth"));
+  assert.strictEqual(view.result.members_total, view.result.members.length);
+
+  const white = await dali.api({ query: "Color::WHITE", workspace: ws });
+  assert.strictEqual(white.result.matches[0].symbol, "Color::WHITE");
+  const color = await dali.api({ query: "Color", workspace: ws });
+  assert.strictEqual(color.result.matches[0].kind, "namespace");
+
+  const mode = await dali.api({ query: "Mode::STANDALONE", workspace: ws });
+  assert.strictEqual(
+    mode.result.matches[0].brief,
+    "Placed with SetRequestedX.",
+  );
+
+  const miss = await dali.api({ query: "View::SetSize", workspace: ws });
+  assert.strictEqual(miss.status, "success");
+  assert.strictEqual(miss.result.found, false);
+  assert.match(miss.warnings[0], /not declared .*do not use it/);
+  const sugg = await dali.api({ query: "Requested", workspace: ws });
+  assert.ok(sugg.result.suggestions.includes("View::SetRequestedWidth"));
+});
+
+test("api: calls in inline bodies are not members; scopes nest in their class", async () => {
+  const ws = apiWorkspace();
+  const found = async (query) =>
+    (await dali.api({ query, workspace: ws })).result.found;
+  assert.strictEqual(await found("View::Count"), true);
+  assert.strictEqual(await found("View::Empty"), true);
+  assert.strictEqual(await found("View::Lookup"), false);
+  assert.strictEqual(await found("View::Size"), false);
+  assert.strictEqual(await found("View::Mode"), true);
+  assert.strictEqual(await found("Actor::Mode"), false);
+
+  // Deleted only further up the base chain: not a deleted API.
+  const raise = await dali.api({ query: "CustomActor::Raise", workspace: ws });
+  assert.deepStrictEqual(
+    raise.result.matches.map((m) => [m.symbol, m.deleted]),
+    [
+      ["CustomActor::Raise", false],
+      ["Actor::Raise", true],
+    ],
+  );
+  assert.ok(!raise.warnings.some((w) => /deleted/.test(w)));
+});
+
+test("api: enumerators of an unnamed enum belong to the enclosing struct", async () => {
+  const ws = apiWorkspace();
+  const pos = async (query) =>
+    (await dali.api({ query, workspace: ws })).result.matches.map((m) => [
+      m.file,
+      m.brief,
+    ]);
+  assert.deepStrictEqual(await pos("Actor::Property::POSITION"), [
+    ["dali/public-api/actors/actor.h", "The actor's position."],
+    [
+      "dali-ui-foundation/public-api/views/view.h",
+      "The view's own position index.",
+    ],
+  ]);
+  assert.deepStrictEqual((await pos("View::Property::POSITION"))[0], [
+    "dali-ui-foundation/public-api/views/view.h",
+    "The view's own position index.",
+  ]);
+  const prop = await dali.api({ query: "Actor::Property", workspace: ws });
+  assert.strictEqual(prop.result.matches.length, 1);
+  assert.deepStrictEqual(prop.result.members, ["PARENT_ORIGIN", "POSITION"]);
+});
+
+test("api: unscoped enum values in the enclosing scope, aliases, array constants", async () => {
+  const ws = apiWorkspace();
+  const look = (query) => dali.api({ query, workspace: ws });
+  const down = await look("Actor::DOWN");
+  assert.strictEqual(down.result.matches[0].symbol, "Actor::DOWN");
+  assert.strictEqual(down.result.matches[0].brief, "Pressed.");
+  assert.strictEqual((await look("View::DOWN")).result.found, true);
+  assert.strictEqual((await look("Actor::State::UP")).result.found, true);
+  assert.strictEqual(
+    (await look("PointState::STARTED")).result.matches[0].brief,
+    "Touch started.",
+  );
+  const fin = (await look("PointState::Type::FINISHED")).result.matches[0];
+  assert.strictEqual(fin.declaration, "FINISHED,");
+  assert.strictEqual(fin.brief, "Touch stopped");
+  assert.strictEqual((await look("Actor::SizeType")).result.found, true);
+  assert.strictEqual((await look("Actor::Index")).result.found, true);
+  assert.strictEqual((await look("Color::NAME")).result.found, true);
+  // An enum class keeps its values to itself.
+  assert.strictEqual((await look("View::STANDALONE")).result.found, false);
+
+  const actor = await look("Actor");
+  for (const name of [
+    "DOWN",
+    "SizeType",
+    "Index",
+    "SetPosition",
+    "TouchedSignal",
+  ]) {
+    assert.ok(actor.result.members.includes(name), name);
+  }
+  // Template arguments and operators are not members.
+  for (const name of ["void", "bool", "operator"]) {
+    assert.ok(!actor.result.members.includes(name), name);
+  }
+});
+
+test("api: refuses a non-C++ query and a workspace without DALi", async () => {
+  const bad = await dali.api({ query: "View; rm -rf /", workspace: tmpDir() });
+  assert.strictEqual(bad.errors[0].error_category, "invalid_parameters");
+  const none = await dali.api({ query: "View", workspace: tmpDir() });
+  assert.strictEqual(none.errors[0].error_category, "install_required");
+  const { status, json } = cli([
+    "api",
+    "--query",
+    "View",
+    "--workspace",
+    tmpDir(),
+  ]);
+  assert.notStrictEqual(status, 0);
+  assert.strictEqual(json.errors[0].error_category, "install_required");
+});
+
 test("create refuses an unknown --template", async () => {
   const parent = tmpDir();
   const env = await dali.create({

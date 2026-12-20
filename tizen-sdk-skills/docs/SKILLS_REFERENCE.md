@@ -1607,6 +1607,7 @@ node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--width <px>] 
 node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir>
 node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
 node <plugin>/lib/cli/dali-desktop-cli.js package --project <dir> [--arch x86_64|aarch64|armv7l|i586]
+node <plugin>/lib/cli/dali-desktop-cli.js api    --query <Class|member|Class::member>
 ```
 
 **자동 단계:**
@@ -1620,6 +1621,7 @@ node <plugin>/lib/cli/dali-desktop-cli.js package --project <dir> [--arch x86_64
 7. `test` — 빌드 후 앱의 CTest 테스트 실행(`ctest --output-on-failure`). `total`과 `passed`를, 실패하면 실패한 테스트 이름과 실패한 모든 검사(`/절대/경로/file.cpp:line: CHECK failed: …`)를 담은 `test_failed`를 반환. `enable_testing()`과 `add_test()`가 없는 프로젝트는 거부
 8. `uitest` — `build-uitest/`에서 `-DDALI_UITEST=ON`으로 빌드(다른 빌드에는 훅이 들어가지 않음)한 뒤, `uitests/*.txt`마다 `DALI_UITEST_SCRIPT`를 주고 앱을 한 번씩 실행. `src/dali-uitest.h`의 훅이 automation ID로 View를 누르고 `Label` 글자를 확인(`click`, `expect`, `wait`)한 뒤 앱을 종료. `total`, `passed`, 스크립트별 `steps`를, 실패하면 실패한 모든 단계(기대값과 실제값)를 담은 `test_failed`를 반환. 훅이 없는 앱은 추가할 줄을 알려 주며 거부하고, `src/dali-uitest.h`가 없으면 써 줌. `--template counter`에는 훅과 `uitests/counter.txt`가 들어 있음
 9. `package` — 없는 것만 만듭니다(`packaging/<앱>.spec`, `build/`와 `build-uitest/`를 빼는 `.gitignore`, `.gbs.conf`가 어디에도 없으면 Tizen snapshot 프로파일의 프로젝트 `.gbs.conf`). 그다음 `tizen-build-project`처럼 GBS로 Release RPM을 빌드합니다(`-DDALI_UITEST=OFF`). spec의 `%install`은 바이너리에 `DALI_UITEST_SCRIPT`가 있으면 빌드를 실패시킵니다(`uitest_hook_in_package`, `TIZEN_SDK_BUILD_E004`). `rpm`, `artifacts`, `created`를 돌려줍니다. Linux, 또는 `tizen-gbs-env`를 쓰는 macOS에서 동작하며 Windows는 거부합니다
+10. `api` — `<workspace>/dali-env/include/dali3`에서 DALi3 클래스, 멤버, 네임스페이스, 열거값을 찾습니다. 찾은 항목마다 `include` 줄, `declaration`, `deleted`(`= delete`), `brief`, `doc`를 돌려주고, 멤버는 부모 클래스에서도 찾으며, 클래스는 `bases`와 `members`를 더합니다. `dali-ui/samples`의 사용 예를 최대 3개 붙입니다. 못 찾으면 `found: false`, `suggestions`, 그리고 그 이름을 쓰지 말라는 경고를 돌려줍니다. 호출마다 헤더를 읽으므로 따로 갱신할 색인이 없습니다
 
 **참고:** Apple Silicon에서는 Node가 Rosetta로 돌아도 모든 빌드 도구를 `arch -arm64`로 실행합니다. 첫 `setup`은 30~90분 걸리고 이후에는 증분 빌드입니다. 데스크톱 바이너리는 Tizen에서 실행되지 않습니다. `package`가 앱을 DALi3가 있는 기기나 에뮬레이터용 RPM으로 빌드합니다(Tizen snapshot. Tizen 10.0 에뮬레이터에는 DALi2만 있습니다).
 

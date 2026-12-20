@@ -1,6 +1,6 @@
 ---
 name: tizen-dali-desktop
-description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi UI test, DALi RPM 패키지, package DALi app as RPM. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, unit-test (CTest), run and debug DALi C++ apps in a desktop window — no emulator or device. It also packages such an app as a Tizen RPM (package). To install or run anything ON an emulator/device, use tizen-install-app; other Tizen projects are tizen-create-project / tizen-build-project. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
+description: DALi desktop development, DALi 데스크톱 개발, DALi 개발 환경, 맥에서 DALi, macOS DALi, Ubuntu DALi, Windows DALi, dali-env, DALi3, dali-ui, DALi 앱 만들어줘, DALi 앱 실행, 달리 앱 만들어줘, 달리 앱 실행해줘, DALi 디버깅, debug DALi app, lldb, DALi 앱 테스트, DALi app unit test, DALi UI 테스트, DALi UI test, DALi RPM 패키지, package DALi app as RPM, DALi API 검색, look up DALi API. Use this skill to build the DALi3 libraries (dalihub dali-core, dali-adaptor, dali-ui) on the host, then create, build, unit-test (CTest), run and debug DALi C++ apps in a desktop window — no emulator or device. It also packages such an app as a Tizen RPM (package). To install or run anything ON an emulator/device, use tizen-install-app; other Tizen projects are tizen-create-project / tizen-build-project. A DALi app request that names neither the desktop nor an emulator/device — ask first whether it runs in a desktop window (this) or on an emulator/device (Platform app via tizen-create-project).
 metadata:
   author: Samsung Electronics
   last-updated: "2026-12-18"
@@ -23,18 +23,19 @@ A desktop binary does not run on Tizen. When a DALi (달리) app request does no
 ## Command
 
 ```
-tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|test|uitest|run|vscode|debug|package>
+tizen-cli tizen-sdk dali-desktop --action <check|setup|create|build|test|uitest|run|vscode|debug|package|api>
 ```
 
 | Option | Required | Default | Description |
 |---|---|---|---|
-| `--action <action>` | no | `check` | `check`, `setup`, `create`, `build`, `test`, `uitest`, `run`, `vscode`, `debug` or `package` |
+| `--action <action>` | no | `check` | `check`, `setup`, `create`, `build`, `test`, `uitest`, `run`, `vscode`, `debug`, `package` or `api` |
 | `--workspace <dir>` | no | `~/dali-workspace` | DALi workspace (`dali-env`, sources, vcpkg, logs) |
 | `--name <name>` | create | — | App name: a letter, then letters, digits, `-` or `_` |
 | `--parent-path <dir>` | no | `~/dali-apps` | Folder to create the app in (create) |
 | `--template <name>` | no | `basic` | App template (create): `basic` (one-file sample) or `counter` (adds `src/counter_model.h` without DALi and its unit test in `tests/`, plus the UI test hook `src/dali-uitest.h` and `uitests/counter.txt`) |
 | `--project <dir>` | build, test, uitest, run, vscode, debug, package | cwd | App folder with `CMakeLists.txt` |
 | `--arch <arch>` | no | `x86_64` | RPM architecture (package): `x86_64`, `aarch64`, `armv7l` or `i586` |
+| `--query <name>` | api | — | C++ name to look up: `View`, `View::SetRequestedWidth`, `Color::WHITE` |
 | `--width <px>` / `--height <px>` | no | 1280 / 720 | Window size (run, uitest, debug) |
 | `--script <file>` | no | every `uitests/*.txt` | One UI test script, relative to the app folder (uitest) |
 | `--skip-deps` | no | off | Skip Homebrew/vcpkg, the apt check, or the winget installs and `install.ps1`; rebuild DALi only (setup) |
@@ -86,6 +87,8 @@ click in the app window before `--timeout`: tell them before running.
 - `vscode`: `written`, `skipped`, `launch_configuration`, `codelldb` (extension, pinned VSIX and its SHA-256).
 - `debug`: `status` `stopped`, `crashed`, `exited` or `timeout`; `stop_reason`, `frames`,
   `variables`, `prints`, `log`. Answer with the top frames as `file:line`.
+- `api`: `found`, `matches` (`symbol`, `kind`, `include`, `declaration`, `deleted`, `brief`,
+  `doc`, `bases`), `members` and `members_total` for a class, `samples`, and `suggestions` on a miss.
 - `package`: `rpm` (install it with `tizen-cli tizen-sdk install-app --package <rpm> --run`),
   `artifacts`, `spec`, `created`, `arch`, `uitest_hook` (`absent`).
 
@@ -102,7 +105,9 @@ lldb) and no edits to the generated sample.
 
 ## Writing app code (DALi3 API)
 
-DALi3 differs from DALi2 samples; check `<workspace>/dali-env/include/dali3` before using an API:
+DALi3 differs from DALi2 samples. Before using a DALi class or member you have not checked, run
+`--action api --query <Class::member>` and use its `include` and `declaration`; `deleted: true` or
+`found: false` means the API does not exist in this DALi3. Known differences:
 
 - `Color` is a namespace of `Vector4` constants (`Color::WHITE`), not a type: use `Vector4`.
 - `View::SetPosition`/`SetSize` are deleted (the layout owns geometry): use

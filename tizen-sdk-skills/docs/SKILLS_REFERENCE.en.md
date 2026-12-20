@@ -1621,6 +1621,7 @@ node <plugin>/lib/cli/dali-desktop-cli.js run    --project <dir> [--width <px>] 
 node <plugin>/lib/cli/dali-desktop-cli.js vscode --project <dir>
 node <plugin>/lib/cli/dali-desktop-cli.js debug  --project <dir> [--break <file:line|function>[,...]] [--print <expr>[;...]] [--timeout <s>]
 node <plugin>/lib/cli/dali-desktop-cli.js package --project <dir> [--arch x86_64|aarch64|armv7l|i586]
+node <plugin>/lib/cli/dali-desktop-cli.js api    --query <Class|member|Class::member>
 ```
 
 **Automated Steps:**
@@ -1634,6 +1635,7 @@ node <plugin>/lib/cli/dali-desktop-cli.js package --project <dir> [--arch x86_64
 7. `test` — build, then run the app's CTest tests (`ctest --output-on-failure`); return `total` and `passed`, or `test_failed` with the failed test names and every failed check (`/abs/path/file.cpp:line: CHECK failed: …`); a project without `enable_testing()` and `add_test()` is refused
 8. `uitest` — build with `-DDALI_UITEST=ON` in `build-uitest/` (other builds leave the hook out), then run the app once per `uitests/*.txt` with `DALI_UITEST_SCRIPT` set; the hook in `src/dali-uitest.h` clicks views and checks `Label` text by automation ID (`click`, `expect`, `wait`) and quits the app. Return `total`, `passed` and each script's `steps`, or `test_failed` with every failed step (expected and actual text); an app without the hook is refused with the lines to add, and a missing `src/dali-uitest.h` is written. `--template counter` includes the hook and `uitests/counter.txt`
 9. `package` — write what is missing (`packaging/<app>.spec`, a `.gitignore` for `build/` and `build-uitest/`, and a project `.gbs.conf` with the Tizen snapshot profile when no `.gbs.conf` exists), then build a Release RPM with GBS (`-DDALI_UITEST=OFF`) like `tizen-build-project`; the spec's `%install` fails the build when the binary names `DALI_UITEST_SCRIPT` (`uitest_hook_in_package`, `TIZEN_SDK_BUILD_E004`). Return `rpm`, `artifacts` and `created`. Linux, or macOS through `tizen-gbs-env`; Windows is refused
+10. `api` — look up a DALi3 class, member, namespace or enum value in `<workspace>/dali-env/include/dali3`: each match's `include` line, `declaration`, `deleted` (`= delete`), `brief` and `doc`; a member is also searched in the base classes; a class adds `bases` and `members`. Up to 3 uses from `dali-ui/samples`. A miss returns `found: false`, `suggestions` and a warning not to use the name. Reads the headers on every call (no index to update)
 
 **Notes:** On Apple Silicon every build tool runs with `arch -arm64`, also when Node runs under Rosetta. A first `setup` takes 30–90 minutes and is incremental afterwards. A desktop binary does not run on Tizen: `package` builds the app as an RPM for a device or emulator with DALi3 (the Tizen snapshot; the Tizen 10.0 emulator has DALi2 only).
 

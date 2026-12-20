@@ -3477,6 +3477,504 @@ async function packageApp({ project, arch = "x86_64" } = {}) {
   );
 }
 
+// ----------------------------------------------------------------- api ----
+
+const API_QUERY_RE = /^[A-Za-z_~][A-Za-z0-9_]*(::[A-Za-z_~][A-Za-z0-9_]*)*$/;
+const API_MAX_MATCHES = 8;
+const API_MAX_SAMPLES = 3;
+const API_MAX_MEMBERS = 250;
+const API_MAX_SUGGESTIONS = 10;
+const API_DOC_LINES = 15;
+// A class or struct definition, not a forward declaration or an enum class.
+const CLASS_DEF_RE =
+  /^\s*(?:template\s*<[^>]*>\s*)?(?:class|struct)\s+(?:[A-Z][A-Z0-9_]*\s+)*([A-Za-z_]\w*)\s*(?:final\s*)?(?::\s*([^{;]*))?\{?\s*$/;
+const NAMESPACE_DEF_RE = /^\s*namespace\s+([A-Za-z_]\w*)\s*\{?\s*$/;
+const ENUM_DEF_RE = /^\s*enum\s+(class\s+|struct\s+)?([A-Za-z_]\w*)\b[^;]*$/;
+// Type aliases: `using WindowSize = Int32Pair;`, `typedef int Index;`.
+const ALIAS_RE =
+  /^\s*(?:using\s+([A-Za-z_]\w*)\s*=|typedef\b[^;(]*?\b([A-Za-z_]\w*)\s*;)/;
+// `enum { ... }` without a name: DALi's Property indices (Actor::Property::POSITION).
+const ANON_ENUM_RE = /^\s*enum\s*(?::\s*[\w:]+\s*)?\{?\s*$/;
+const MEMBER_RE = /\b(~?[A-Za-z_]\w*)\s*\(/g;
+// A constant: `static constexpr Vector4 WHITE(...)`, `const float X = ...`, `const char X[]`.
+const CONSTANT_RE =
+  /^\s*(?:static\s+|extern\s+|inline\s+)*(?:constexpr|const)\b.*?\b([A-Za-z_]\w*)\s*(?:=|\(|\{|;|\[)/;
+const ENUMERATOR_RE = /^\s*([A-Za-z_]\w*)\s*(?:=|,|$)/;
+// Keywords, fundamental types (Signal<void(View)>) and macros are not members.
+const NOT_MEMBERS = new Set(
+  (
+    "if for while switch return sizeof decltype static_assert alignof noexcept " +
+    "operator const void bool char wchar_t char16_t char32_t short int long " +
+    "float double signed unsigned auto size_t int8_t int16_t int32_t int64_t " +
+    "uint8_t uint16_t uint32_t uint64_t DALI_ASSERT_ALWAYS DALI_ASSERT_DEBUG"
+  ).split(" "),
+);
+
+function listFiles(dir, exts, out = []) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const e of entries) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) listFiles(p, exts, out);
+    else if (exts.some((x) => e.name.endsWith(x))) out.push(p);
+  }
+  return out;
+}
+
+/** The comment block right above lines[i], cleaned, or []. */
+function docAbove(lines, i) {
+  let j = i - 1;
+  while (j >= 0 && lines[j].trim() === "") j--;
+  if (j < 0) return [];
+  const doc = [];
+  if (lines[j].trim().endsWith("*/")) {
+    for (; j >= 0; j--) {
+      doc.unshift(lines[j]);
+      if (lines[j].includes("/*")) break;
+    }
+  } else {
+    for (; j >= 0 && lines[j].trim().startsWith("//"); j--) {
+      doc.unshift(lines[j]);
+    }
+  }
+  return doc
+    .map((l) =>
+      l
+        .trim()
+        .replace(/^\/\*+!?|\*+\/$|^\*+|^\/\/[/!]?/g, "")
+        .replace(/\*\/$/, "")
+        .trim(),
+    )
+    .filter((l, k, a) => l !== "" || (k > 0 && a[k - 1] !== ""))
+    .filter((l, k, a) => !(l === "" && (k === 0 || k === a.length - 1)));
+}
+
+function briefOf(doc) {
+  const at = doc.findIndex((l) => l.startsWith("@brief"));
+  const start = at >= 0 ? at : 0;
+  const out = [];
+  for (let k = start; k < doc.length; k++) {
+    const l = k === at ? doc[k].replace(/^@brief\s*/, "") : doc[k];
+    if (l === "" || (k !== at && l.startsWith("@"))) break;
+    out.push(l);
+  }
+  return out
+    .join(" ")
+    .replace(/@SINCE_\S+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** The declaration starting at lines[i], up to its `;` or `{` (4 lines at most). */
+function declarationAt(lines, i) {
+  // An enumerator ends at its comma.
+  const first = lines[i]
+    .replace(/\/\*.*?\*\//g, "")
+    .replace(/\/\/.*$/, "")
+    .trim();
+  if (/^[A-Za-z_]\w*\s*(=[^(]*)?,?$/.test(first)) return first;
+  const parts = [];
+  for (let k = i; k < lines.length && k < i + 4; k++) {
+    const l = lines[k]
+      .replace(/\/\*.*?\*\//g, "")
+      .replace(/\/\/.*$/, "")
+      .trim();
+    const end = l.search(/[;{]/);
+    parts.push(end >= 0 ? l.slice(0, end + 1) : l);
+    if (end >= 0) break;
+  }
+  return parts.join(" ").replace(/\s+/g, " ").replace(/\{$/, "").trim();
+}
+
+/**
+ * Scopes (classes, structs, namespaces, enums) and members of one header:
+ * each declaration with the scope whose braces enclose it. Comments are
+ * skipped; braces in strings are rare in DALi headers and ignored.
+ */
+function scanHeader(text) {
+  const lines = text.split(/\r?\n/);
+  const classes = [];
+  const members = [];
+  const stack = [];
+  let pending = null;
+  let depth = 0;
+  let inComment = false;
+  lines.forEach((raw, i) => {
+    let line = raw;
+    if (inComment) {
+      const end = line.indexOf("*/");
+      if (end < 0) return;
+      line = line.slice(end + 2);
+      inComment = false;
+    }
+    line = line.replace(/\/\*.*?\*\//g, "").replace(/\/\/.*$/, "");
+    const open = line.indexOf("/*");
+    if (open >= 0) {
+      line = line.slice(0, open);
+      inComment = true;
+    }
+    if (!line.trim()) return;
+    const outer = stack.length ? stack[stack.length - 1] : null;
+    const parent = outer ? outer.name : null;
+    const ns = line.match(NAMESPACE_DEF_RE);
+    const en = !ns && line.match(ENUM_DEF_RE);
+    const cls =
+      !ns && !en && !/^\s*enum\b/.test(line) && line.match(CLASS_DEF_RE);
+    if (ANON_ENUM_RE.test(line)) {
+      // Its enumerators belong to the enclosing scope.
+      pending = outer && {
+        name: outer.name,
+        parent: outer.parent,
+        kind: "enum",
+        ownerKind: outer.ownerKind || outer.kind,
+        anonymous: true,
+      };
+    } else if (ns) {
+      pending = { name: ns[1], line: i, bases: [], kind: "namespace", parent };
+    } else if (en) {
+      // An unscoped enum's values are also names of the enclosing scope (KeyEvent::DOWN).
+      pending = {
+        name: en[2],
+        line: i,
+        bases: [],
+        kind: "enum",
+        parent,
+        alsoIn: en[1] ? null : parent,
+      };
+    } else if (cls && !line.trim().endsWith(";")) {
+      const bases = (cls[2] || "")
+        .split(",")
+        .map((b) =>
+          b
+            .replace(/\b(public|protected|private|virtual)\b/g, "")
+            .replace(/<.*$/, "")
+            .trim()
+            .split("::")
+            .pop(),
+        )
+        .filter(Boolean);
+      pending = { name: cls[1], line: i, bases, kind: "class", parent };
+    } else if (
+      stack.length &&
+      depth === stack[stack.length - 1].depth &&
+      !/^\s*#/.test(line)
+    ) {
+      // Only lines at the scope's own depth: calls in inline bodies are not members.
+      const top = stack[stack.length - 1];
+      const add = (name) =>
+        !NOT_MEMBERS.has(name) &&
+        members.push({
+          name,
+          owner: top.name,
+          ownerKind: top.ownerKind || top.kind,
+          ownerParent: top.parent,
+          alsoIn: top.alsoIn || null,
+          line: i,
+        });
+      if (top.kind === "enum") {
+        const e = line.match(ENUMERATOR_RE);
+        if (e) add(e[1]);
+      } else {
+        const c = line.match(ALIAS_RE) || line.match(CONSTANT_RE);
+        if (c) add(c[1] || c[2]);
+        else {
+          for (const m of line.split("{")[0].matchAll(MEMBER_RE)) {
+            // DALI_ macros (export, asserts) are not members.
+            if (!m[1].startsWith("DALI_")) add(m[1]);
+          }
+        }
+      }
+    }
+    for (const ch of line) {
+      if (ch === "{") {
+        depth++;
+        if (pending) {
+          stack.push({
+            name: pending.name,
+            kind: pending.kind,
+            parent: pending.parent,
+            ownerKind: pending.ownerKind || null,
+            alsoIn: pending.alsoIn || null,
+            depth,
+          });
+          if (!pending.anonymous) classes.push(pending);
+          pending = null;
+        }
+      } else if (ch === "}") {
+        if (stack.length && stack[stack.length - 1].depth === depth) {
+          stack.pop();
+        }
+        depth--;
+      }
+    }
+  });
+  return { lines, classes, members };
+}
+
+function buildApiIndex(includeDir) {
+  const files = listFiles(includeDir, [".h"]).sort();
+  const index = { scopes: new Map(), members: [], files: new Map() };
+  for (const file of files) {
+    let text;
+    try {
+      text = fs.readFileSync(file, "utf8");
+    } catch {
+      continue;
+    }
+    const scan = scanHeader(text);
+    index.files.set(file, scan.lines);
+    for (const c of scan.classes) {
+      if (!index.scopes.has(c.name)) index.scopes.set(c.name, []);
+      index.scopes.get(c.name).push({ ...c, file });
+    }
+    for (const m of scan.members) index.members.push({ ...m, file });
+  }
+  return index;
+}
+
+const KIND_RANK = { class: 0, enum: 1, namespace: 2 };
+
+/** public-api first, then devel-api, then extension and integration APIs. */
+function apiLevel(file) {
+  if (/[\\/]public-api[\\/]/.test(file)) return 0;
+  if (/[\\/]devel-api[\\/]/.test(file)) return 1;
+  return 2;
+}
+
+/** A class and its bases, nearest first (each name once). */
+function classChain(index, name) {
+  const chain = [];
+  const queue = [name];
+  while (queue.length && chain.length < 12) {
+    const c = queue.shift();
+    if (chain.includes(c)) continue;
+    chain.push(c);
+    for (const def of index.scopes.get(c) || []) queue.push(...def.bases);
+  }
+  return chain;
+}
+
+function includeLine(includeDir, file) {
+  return `#include <${path.relative(includeDir, file).split(path.sep).join("/")}>`;
+}
+
+function apiEntry(index, includeDir, file, line, extra) {
+  const lines = index.files.get(file);
+  // A trailing `///< doc` or `/**< doc */`.
+  const trailing = lines[line].match(
+    /(?:\/\/\/<|\/\*\*<)\s*(.*?)\s*(?:\*\/\s*)?$/,
+  );
+  const declaration = declarationAt(lines, line);
+  const deleted = /=\s*delete\s*;/.test(declaration);
+  // Above a group, past `private:` and the other deleted members:
+  // `// ... deleted on View ...` over `private:` and eight `= delete` lines.
+  let top = line;
+  while (
+    top > 0 &&
+    (/^\s*(public|protected|private)\s*:/.test(lines[top - 1]) ||
+      (deleted && /=\s*delete\s*;/.test(lines[top - 1])))
+  ) {
+    top--;
+  }
+  const doc = trailing ? [trailing[1].trim()] : docAbove(lines, top);
+  return {
+    ...extra,
+    file: path.relative(includeDir, file).split(path.sep).join("/"),
+    line: line + 1,
+    include: includeLine(includeDir, file),
+    declaration,
+    deleted,
+    brief: briefOf(doc),
+    doc: doc.slice(0, API_DOC_LINES),
+  };
+}
+
+/** Up to API_MAX_SAMPLES sample snippets that use `token`, one per file. */
+function sampleUses(samplesDir, token, workspace) {
+  const re = new RegExp(`\\b${token}\\b`);
+  const out = [];
+  for (const file of listFiles(samplesDir, [".cpp", ".h"]).sort()) {
+    if (out.length >= API_MAX_SAMPLES) break;
+    let lines;
+    try {
+      lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+    } catch {
+      continue;
+    }
+    const i = lines.findIndex((l) => re.test(l) && !/^\s*(\/\/|\*)/.test(l));
+    if (i < 0) continue;
+    out.push({
+      file: path.relative(workspace, file).split(path.sep).join("/"),
+      line: i + 1,
+      snippet: lines.slice(Math.max(0, i - 2), i + 3).join("\n"),
+    });
+  }
+  return out;
+}
+
+function searchApi(index, includeDir, query) {
+  const parts = query.split("::");
+  const token = parts[parts.length - 1];
+  const cls = parts.length > 1 ? parts[parts.length - 2] : null;
+  // Actor in Actor::Property::POSITION: its own Property struct first.
+  const outer = parts.length > 2 ? parts[parts.length - 3] : null;
+  const matches = [];
+  let members = null;
+  const chain = cls ? classChain(index, cls) : null;
+  // The scope a member is reached through: its owner, or the scope that an
+  // unscoped enum puts its values in.
+  const via = (m) => (!chain || chain.includes(m.owner) ? m.owner : m.alsoIn);
+  const hits = index.members.filter(
+    (m) =>
+      m.name === token &&
+      (!chain || chain.includes(m.owner) || chain.includes(m.alsoIn)),
+  );
+
+  // A scope by name, also qualified (Dali::Ui::View) when no member matches.
+  // Qualified by a class, only a scope nested in that class (Animation::EndAction).
+  const clsIsClass =
+    cls && (index.scopes.get(cls) || []).some((d) => d.kind === "class");
+  const scopeDefs = (index.scopes.get(token) || []).filter(
+    (d) => !clsIsClass || d.parent === cls,
+  );
+  if (scopeDefs.length && (!cls || hits.length === 0)) {
+    const defs = scopeDefs.sort(
+      (a, b) =>
+        KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
+        apiLevel(a.file) - apiLevel(b.file),
+    );
+    for (const def of defs) {
+      matches.push(
+        apiEntry(index, includeDir, def.file, def.line, {
+          symbol: token,
+          kind: def.kind,
+          ...(def.bases.length ? { bases: def.bases } : {}),
+        }),
+      );
+    }
+    // Members of the first match only: not every Property struct in DALi.
+    const { kind, parent } = defs[0];
+    const files = new Set(
+      defs
+        .filter((d) => d.kind === kind && d.parent === parent)
+        .map((d) => d.file),
+    );
+    const names = new Set(
+      index.members
+        .filter(
+          (m) =>
+            files.has(m.file) &&
+            ((m.owner === token &&
+              m.ownerKind === kind &&
+              m.ownerParent === parent) ||
+              m.alsoIn === token),
+        )
+        .map((m) => m.name),
+    );
+    members = [...names].sort();
+  } else {
+    hits.sort(
+      (a, b) =>
+        (chain ? chain.indexOf(via(a)) - chain.indexOf(via(b)) : 0) ||
+        (outer ? (b.ownerParent === outer) - (a.ownerParent === outer) : 0) ||
+        apiLevel(a.file) - apiLevel(b.file),
+    );
+    for (const m of hits) {
+      matches.push(
+        apiEntry(index, includeDir, m.file, m.line, {
+          symbol: `${via(m)}::${m.name}`,
+          kind: "member",
+        }),
+      );
+    }
+  }
+  return { token, cls, matches, members };
+}
+
+/** Class and member names containing the query's last part, for a miss. */
+function apiSuggestions(index, query) {
+  const needle = query.split("::").pop().toLowerCase();
+  const out = new Set();
+  for (const name of index.scopes.keys()) {
+    if (name.toLowerCase().includes(needle)) out.add(name);
+  }
+  for (const m of index.members) {
+    if (out.size >= API_MAX_SUGGESTIONS * 3) break;
+    if (m.name.toLowerCase().includes(needle)) out.add(`${m.owner}::${m.name}`);
+  }
+  return [...out]
+    .sort((a, b) => a.length - b.length)
+    .slice(0, API_MAX_SUGGESTIONS);
+}
+
+async function api({ query, workspace } = {}) {
+  const env = new Envelope(COMMAND);
+  const q = String(query || "").trim();
+  if (!API_QUERY_RE.test(q) || q.length > 120) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      "--query needs a C++ name: a class (View), a member (SetRequestedWidth) or both (View::SetRequestedWidth).",
+      null,
+      env.startTime,
+    );
+  }
+  const paths = workspacePaths(resolveWorkspace(workspace));
+  const includeDir = path.join(paths.daliEnv, "include", "dali3");
+  if (!daliEnvReady(paths.daliEnv) || !fs.existsSync(includeDir)) {
+    return formatError(
+      COMMAND,
+      "install_required",
+      `DALi is not built in ${paths.daliEnv}. Run setup first: api reads the headers it installs.`,
+      "dali-desktop-cli.js setup",
+      env.startTime,
+    );
+  }
+  const index = buildApiIndex(includeDir);
+  const found = searchApi(index, includeDir, q);
+  const total = found.matches.length;
+  const result = {
+    query: q,
+    found: total > 0,
+    total_matches: total,
+    matches: found.matches.slice(0, API_MAX_MATCHES),
+    // Samples match by name only: none for a deleted API.
+    samples:
+      total > 0 && !found.matches[0].deleted
+        ? sampleUses(
+            path.join(paths.workspace, "dali-ui", "samples"),
+            found.token,
+            paths.workspace,
+          )
+        : [],
+    headers: includeDir,
+  };
+  if (found.members) {
+    result.members = found.members.slice(0, API_MAX_MEMBERS);
+    result.members_total = found.members.length;
+  }
+  const warnings = [];
+  if (total === 0) {
+    result.suggestions = apiSuggestions(index, q);
+    warnings.push(
+      `${q} is not declared in the DALi3 headers of this workspace: do not use it as a DALi API.${
+        result.suggestions.length
+          ? " Similar names are in result.suggestions."
+          : ""
+      }`,
+    );
+  } else if (result.matches[0].deleted) {
+    warnings.push(
+      `${q} is deleted (= delete) in DALi3: read the doc of the match for the replacement.`,
+    );
+  }
+  return env.success(result, { warnings });
+}
+
 module.exports = {
   check,
   setup,
@@ -3488,7 +3986,16 @@ module.exports = {
   vscode,
   debug,
   package: packageApp,
+  api,
   // exported for tests
+  scanHeader,
+  docAbove,
+  briefOf,
+  declarationAt,
+  buildApiIndex,
+  searchApi,
+  apiSuggestions,
+  classChain,
   rpmSpec,
   mainRpm,
   packageFailure,

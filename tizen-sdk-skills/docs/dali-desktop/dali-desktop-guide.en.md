@@ -224,7 +224,32 @@ keeps running, so stop it before the next `run`.
 ### 4.4 Writing app code: DALi3 API differences
 
 Code from DALi2 samples often does not compile against DALi3. The headers in
-`<workspace>/dali-env/include/dali3` are the reference.
+`<workspace>/dali-env/include/dali3` are the reference, and `api` looks things up in them:
+
+```
+Is View::SetPosition available in DALi3?
+```
+
+```bash
+node <plugin>/lib/cli/dali-desktop-cli.js api --query View::SetPosition
+```
+
+| Query                     | Returns                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| `View::SetRequestedWidth` | The declaration, `#include` line and `@brief`; base classes are searched too |
+| `View`                    | The class, its base classes and all its member names (`members`)             |
+| `Color::WHITE`, `Color`   | Namespace constants and the namespace                                        |
+| `LayoutMode::STANDALONE`  | An enum value with its `///<` comment                                        |
+| `View::SetPosition`       | `deleted: true` and a warning: `View` deletes it (`= delete`)                |
+| `Animation::SetLooping`   | `found: false` and `suggestions` such as `Animation::SetLoopingMode`         |
+
+Each match also comes with up to 3 uses from `dali-ui/samples`. `api` reads the headers of the
+pinned DALi that `setup` installed, so the answer matches what the app compiles against; after a
+`setup` that changes DALi, the next `api` call sees the new headers. A lookup takes well under a
+second. The agent runs `api` before it writes DALi code it has not checked. Every query form and
+result field is in the [DALi3 API lookup guide](dali-desktop-api-guide.en.md).
+
+The differences found most often:
 
 | DALi2 habit                                   | DALi3                                                                                                                                                                   |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -553,6 +578,7 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 ## 7. Related documents
 
 - [DALi desktop app UI test guide](dali-desktop-uitest-guide.en.md)
+- [DALi3 API lookup guide](dali-desktop-api-guide.en.md)
 - [GBS on macOS guide](../platform-gbs-macos-guide.en.md)
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - Skill reference: [SKILLS_REFERENCE.en.md](../SKILLS_REFERENCE.en.md) — 34. tizen-dali-desktop

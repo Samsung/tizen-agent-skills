@@ -15,6 +15,16 @@
 
 ### 추가
 
+- **DALi3 API 찾기 (`dali-desktop api`).** `api --query <클래스|멤버|클래스::멤버>`는 `setup`이
+  `<workspace>/dali-env/include/dali3`에 설치한 헤더에서 이름을 찾습니다. 찾은 항목마다
+  `#include` 줄, 선언, `@brief`와 설명을 돌려주고, `= delete` 멤버는 `deleted`로 표시하며,
+  클래스는 부모 클래스와 멤버 이름을, 그리고 `dali-ui/samples`의 사용 예를 최대 3개 붙입니다.
+  멤버는 부모 클래스에서도 찾고(`View::SetPosition`은 삭제된 `View` 쪽과 `Actor::SetPosition`을
+  찾음), 네임스페이스와 열거값도 찾습니다(`Color::WHITE`, `LayoutMode::STANDALONE`). 못 찾으면
+  `found: false`와 비슷한 이름을 돌려줍니다. 호출마다 헤더를 읽으므로 결과는 항상 앱이
+  컴파일되는 고정 버전 DALi와 같고, 네트워크·키·색인이 필요 없습니다. 스킬과 에이전트는 DALi
+  코드를 쓰기 전에 API를 먼저 찾습니다. `tizen-cli tizen-sdk dali-desktop --action api --query`로도
+  씁니다.
 - **DALi 데스크톱 앱으로 Tizen RPM 만들기 (`dali-desktop package`).** `package --project <dir>
 [--arch <arch>]`는 없는 파일만 만들고 덮어쓰지 않습니다. `packaging/<앱>.spec`(Release,
   `-DDALI_UITEST=OFF`, `/usr/bin/<앱>` 설치), GBS가 묶는 git 트리에서 `build/`와 `build-uitest/`를
@@ -123,6 +133,7 @@
   에뮬레이터에 `tizen-ecp` 스킬로 ECP 요청 하나를 보내는 방법(help, 배터리 상태·잔량, 플랫폼
   버전·프로파일별 지원 기기 목록), 단독 CLI 사용법, 문제 해결을 담았습니다. 문서 색인과
   `llms.txt`에 등록했습니다.
+  가이드: `docs/dali-desktop/dali-desktop-api-guide.md`.
 
 ### 변경
 
