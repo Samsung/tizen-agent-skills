@@ -39,6 +39,8 @@ To open the Command Palette, press `Ctrl+Shift+P`, or `Cmd+Shift+P` on macOS. Ty
 | [DALi Desktop: Create App](#dali-desktop-create-app) | Create a DALi C++ app for the desktop | No |
 | [DALi Desktop: Run App](#dali-desktop-run-app) | Build a DALi app and open its window | No |
 | [DALi Desktop: Run Tests](#dali-desktop-run-tests) | Build a DALi app and run its unit tests | No |
+| [DALi Desktop: Run UI Tests](#dali-desktop-run-ui-tests) | Run a DALi app's UI test scripts in its window | No |
+| [DALi Desktop: Package as RPM](#dali-desktop-package-as-rpm) | Build a DALi app as a Tizen RPM with GBS | No |
 | [DALi Desktop: Debug App](#dali-desktop-debug-app) | Debug the open DALi app with CodeLLDB | No |
 | [Run SDK Command...](#run-sdk-command) | Run any `tizen-sdk` command | Depends on the command |
 
@@ -343,6 +345,22 @@ and runs them with CTest. No window opens. On success the output channel opens w
 `passed`. When a check fails, the error gives the names of the failed tests, and **Show Output**
 shows each failed check as `file:line: CHECK failed: …`. An app without `enable_testing()` and `add_test()` is refused:
 create one with the `counter` template for an example.
+
+### DALi Desktop: Run UI Tests
+
+Asks for the app folder, then runs `dali-desktop --action uitest`: it builds the app with the UI test
+hook and runs each `uitests/*.txt` script in the app window, touching views and checking their text.
+On success the output channel opens with each script and its step count. A wrong step makes the
+action fail with `test_failed`, the expected and actual text, and a screenshot path. See the
+[UI test guide](../../docs/dali-desktop/dali-desktop-uitest-guide.en.md) for writing scripts.
+
+### DALi Desktop: Package as RPM
+
+Asks for the app folder and the RPM architecture (`x86_64` for the emulator, the default;
+`aarch64` or `armv7l` for a device; `i586`), then runs `dali-desktop --action package`. It writes
+the missing `packaging/<app>.spec` and builds the RPM with GBS, without the UI test hook. GBS is
+needed: `gbs` on Ubuntu, the `tizen-gbs-env` container on a Mac; Windows is refused. On success
+the output channel opens with `rpm`, the path of the package. Install it with **Install App**.
 
 ### DALi Desktop: Debug App
 

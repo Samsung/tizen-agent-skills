@@ -122,10 +122,10 @@ RPM을 DALi3가 있는 기기나 에뮬레이터에 설치하세요(Tizen 10.0 �
 | 앱 생성   | "HelloDali라는 DALi 앱 만들어줘"    | `--action create --name HelloDali --parent-path <폴더>`                  | DALi Desktop: Create App        |
 | 실행      | "이 앱 데스크톱에서 실행해줘"       | `--action run --project <앱 폴더>`                                       | DALi Desktop: Run App           |
 | 테스트    | "이 DALi 앱 테스트 돌려줘"          | `--action test --project <앱 폴더>`                                      | DALi Desktop: Run Tests         |
-| UI 테스트 | "이 DALi 앱 UI 테스트 돌려줘"       | `--action uitest --project <앱 폴더>`                                    | —                               |
+| UI 테스트 | "이 DALi 앱 UI 테스트 돌려줘"       | `--action uitest --project <앱 폴더>`                                    | DALi Desktop: Run UI Tests      |
 | 디버깅    | "39번 줄에서 멈추고 mTarget 보여줘" | `--action debug --project <앱 폴더> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 | API 찾기  | "DALi3에 View::SetPosition 있어?"   | `--action api --query View::SetPosition`                                 | —                               |
-| 패키지    | "이 DALi 앱 RPM으로 패키징해줘"     | `--action package --project <앱 폴더>`                                   | —                               |
+| 패키지    | "이 DALi 앱 RPM으로 패키징해줘"     | `--action package --project <앱 폴더>`                                   | DALi Desktop: Package as RPM    |
 
 플러그인 안의 runner를 직접 쓸 수도 있습니다: `node <plugin>/lib/cli/dali-desktop-cli.js <동작> …`.
 

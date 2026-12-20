@@ -108,6 +108,27 @@ const SHORTCUTS: readonly Shortcut[] = [
     askOptional: false,
     showResult: true,
   },
+  {
+    id: "tizenAiExtension.cli.daliUiTest",
+    command: "dali-desktop",
+    presets: async () => {
+      const project = await pickFolder(
+        "DALi app to UI-test (folder with uitests/*.txt)",
+      );
+      return project
+        ? { "--action": "uitest", "--project": project }
+        : undefined;
+    },
+    askOptional: false,
+    showResult: true,
+  },
+  {
+    id: "tizenAiExtension.cli.daliPackage",
+    command: "dali-desktop",
+    presets: pickDaliPackage,
+    askOptional: false,
+    showResult: true,
+  },
 ];
 
 export function registerPaletteCommands(ctx: vscode.ExtensionContext): void {
@@ -566,6 +587,25 @@ async function pickDaliApp(): Promise<OptionValues | undefined> {
     "--template": template.label,
     "--parent-path": parent,
   };
+}
+
+/** DALi Desktop: Package as RPM — the app folder, then the RPM architecture. */
+async function pickDaliPackage(): Promise<OptionValues | undefined> {
+  const project = await pickFolder(
+    "DALi app to package (folder with CMakeLists.txt)",
+  );
+  if (!project) return undefined;
+  const arch = await vscode.window.showQuickPick(
+    [
+      { label: "x86_64", description: "Emulator (default)" },
+      { label: "aarch64", description: "64-bit ARM device" },
+      { label: "armv7l", description: "32-bit ARM device" },
+      { label: "i586", description: "32-bit x86" },
+    ],
+    { title: "--arch — RPM architecture", ignoreFocusOut: true },
+  );
+  if (!arch) return undefined;
+  return { "--action": "package", "--project": project, "--arch": arch.label };
 }
 
 interface CodelldbInfo {

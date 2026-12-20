@@ -27,6 +27,10 @@ below use those release tags.
   compiles against; no network, key or index is needed. The skill and agent now look an API up
   before writing DALi code. Also in `tizen-cli tizen-sdk dali-desktop --action api --query`.
   Guide: `docs/dali-desktop/dali-desktop-api-guide.en.md`.
+- **VS Code: DALi Desktop: Run UI Tests and Package as RPM.** Two Command Palette entries: **Run UI
+  Tests** runs `dali-desktop --action uitest` on the picked app folder, and **Package as RPM** runs
+  `dali-desktop --action package` after asking for the RPM architecture (`x86_64` by default,
+  `aarch64`, `armv7l` or `i586`). The Command Palette guide and the DALi desktop guide list both.
 - **Tizen RPM from a DALi desktop app (`dali-desktop package`).** `package --project <dir>
 [--arch <arch>]` writes what is missing and never overwrites: `packaging/<app>.spec` (Release,
   `-DDALI_UITEST=OFF`, installs `/usr/bin/<app>`), a `.gitignore` that keeps `build/` and

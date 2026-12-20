@@ -122,10 +122,10 @@ Each action is available in three ways.
 | Create  | "Make a DALi app called HelloDali"      | `--action create --name HelloDali --parent-path <dir>`                   | DALi Desktop: Create App        |
 | Run     | "Run this app on the desktop"           | `--action run --project <app dir>`                                       | DALi Desktop: Run App           |
 | Test    | "Run the tests of this DALi app"        | `--action test --project <app dir>`                                      | DALi Desktop: Run Tests         |
-| UI test | "Run the UI tests of this DALi app"     | `--action uitest --project <app dir>`                                    | —                               |
+| UI test | "Run the UI tests of this DALi app"     | `--action uitest --project <app dir>`                                    | DALi Desktop: Run UI Tests      |
 | Debug   | "Stop at line 39 and show mTarget"      | `--action debug --project <app dir> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 | API     | "Is View::SetPosition in DALi3?"        | `--action api --query View::SetPosition`                                 | —                               |
-| Package | "Package this DALi app as an RPM"       | `--action package --project <app dir>`                                   | —                               |
+| Package | "Package this DALi app as an RPM"       | `--action package --project <app dir>`                                   | DALi Desktop: Package as RPM    |
 
 The runner inside the plugin works too: `node <plugin>/lib/cli/dali-desktop-cli.js <action> …`.
 
