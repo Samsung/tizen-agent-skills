@@ -82,8 +82,8 @@ those are `View` and `SetRequestedWidth`. In `Actor::Property::POSITION`, the `P
 
 ### 4.1 A deleted function
 
-`api --query View::SetPosition` (shortened: `...` marks cut text; `errors`, `command` and
-`duration_ms` are left out):
+`api --query View::SetPosition` (shortened: `...` marks cut text, and fields not needed here are
+left out):
 
 ```json
 {

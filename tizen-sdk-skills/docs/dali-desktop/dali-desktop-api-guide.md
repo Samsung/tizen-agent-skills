@@ -81,8 +81,8 @@ DALi가 기본 위치 `~/dali-workspace`에 없으면 `--workspace <dir>`를 붙
 
 ### 4.1 삭제된 함수
 
-`api --query View::SetPosition` (일부 생략: `...`은 줄인 부분이고, `errors`, `command`,
-`duration_ms`는 뺐습니다):
+`api --query View::SetPosition` (일부 생략: `...`은 줄인 부분이고, 여기서 필요 없는 필드는
+뺐습니다):
 
 ```json
 {
