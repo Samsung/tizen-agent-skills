@@ -29,15 +29,15 @@ flowchart LR
   end
 ```
 
-| Benefit               | What it means                                                                                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fast edit–run loop    | After an edit, `run` builds and shows the window in about 5 seconds (measured below). No packaging, installing, emulator boot or device connection.                                 |
-| A real debugger       | The app and the DALi libraries are Debug builds, so a breakpoint lets you step from your code into DALi itself (`dali-core`, `dali-ui`) with source lines.                          |
-| Current DALi3         | Uses dalihub `master` (DALi3, `dali-ui`) as is, so new APIs are available before they reach an SDK emulator image.                                                                  |
-| RPMs on Apple Silicon | The same app is packaged as a Tizen RPM with GBS (a Colima container), also on an Apple Silicon Mac ([section 4.7](#47-package-for-tizen-rpm)).                                     |
-| UI tests              | DALi3 event injection (`EventFeeder`) taps views in the real window, and the test checks the text on screen ([section 4.6](#46-ui-tests)).                                          |
-| Exact DALi3 APIs      | `api` finds the real signatures in the installed DALi headers, so code does not call an API that is missing or deleted ([section 4.4](#44-writing-app-code-dali3-api-differences)). |
-| Three ways in         | The same actions work from a prompt (Claude Code and others), the `tizen-sdk` CLI and the VS Code Command Palette.                                                                  |
+| Benefit               | What it means                                                                                                                                                                                                                                  |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fast edit–run loop    | After an edit, `run` builds and shows the window in about 5 seconds (measured below). No packaging, installing, emulator boot or device connection.                                                                                            |
+| A real debugger       | The app and the DALi libraries are Debug builds, so a breakpoint lets you step from your code into DALi itself (`dali-core`, `dali-ui`) with source lines.                                                                                     |
+| Current DALi3         | Uses DALi3 from dalihub (`dali-core`, `dali-adaptor`, `dali-ui`): by default the commits pinned in the runner, verified to build together, or each branch tip with `--latest`. New APIs are available before they reach an SDK emulator image. |
+| RPMs on Apple Silicon | The same app is packaged as a Tizen RPM with GBS (a Colima container), also on an Apple Silicon Mac ([section 4.7](#47-package-for-tizen-rpm)).                                                                                                |
+| UI tests              | DALi3 event injection (`EventFeeder`) taps views in the real window, and the test checks the text on screen. Verified on macOS (Apple Silicon) ([section 4.6](#46-ui-tests)).                                                                  |
+| Exact DALi3 APIs      | `api` finds the real signatures in the installed DALi headers, so code does not call an API that is missing or deleted ([section 4.4](#44-writing-app-code-dali3-api-differences)).                                                            |
+| Three ways in         | Every action except `api` works from a prompt (Claude Code and others), the `tizen-sdk` CLI and the VS Code Command Palette; `api` works from a prompt and the CLI.                                                                            |
 
 There are limits. A desktop binary does not run on Tizen. For Tizen, build an RPM with `package`
 ([section 4.7](#47-package-for-tizen-rpm)) and install it on a device or emulator with DALi3 (the Tizen 10.0 emulator has DALi2

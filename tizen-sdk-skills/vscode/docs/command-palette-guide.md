@@ -305,9 +305,11 @@ It asks nothing. Copy a serial from the list when **Install App** or another com
 
 ## DALi desktop commands
 
-These build and run DALi3 C++ apps in a desktop window on this machine, with no SDK, emulator or
-signing. They run `tizen-sdk dali-desktop`. Verified on macOS (Apple Silicon), Ubuntu and
-Windows. The [DALi desktop development guide](../../docs/dali-desktop/dali-desktop-guide.en.md) covers what is installed, how
+These build, test and run DALi3 C++ apps in a desktop window on this machine, with no SDK, emulator
+or signing, and **Package as RPM** builds an app as a Tizen RPM with GBS. They run
+`tizen-sdk dali-desktop`. Verified on macOS (Apple Silicon), Ubuntu and Windows, except
+**Run UI Tests** (verified on macOS (Apple Silicon) only) and **Package as RPM** (needs GBS on
+Linux or macOS; refused on Windows). The [DALi desktop development guide](../../docs/dali-desktop/dali-desktop-guide.en.md) covers what is installed, how
 long it takes and debugging in detail.
 
 ### DALi Desktop: Check Environment
