@@ -31,7 +31,7 @@ x86_64 Ubuntu only, so on a Mac this skill keeps them in a container:
 | ------------------ | ---------------------------------------------------------------------------------------------- | ------------------ |
 | `check`            | Homebrew, Rosetta, Colima, Docker CLI, VM and image state; `result.next_step` says what to run | seconds            |
 | `setup`            | Install Colima and the Docker CLI if missing, create or start the VM, build the image          | 3–5 min first time |
-| `start` / `stop`   | Start or stop the VM (a build starts a stopped VM by itself)                                   | ~30 s              |
+| `start` / `stop`   | Start or stop the VM (a build starts a stopped VM and stops it again after)                    | ~30 s              |
 | `remove --confirm` | Delete the VM with its image and build roots (RPMs already copied to the Mac stay)             | seconds            |
 
 Typical flow: `check` → `setup` → build with **tizen-build-project** (`build --project <dir>`). On a

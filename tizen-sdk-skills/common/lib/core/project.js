@@ -1907,7 +1907,7 @@ async function buildProject(
         resolved.scriptPath,
         `-w "${winPath}" -b ${normalizedType}${profileArgWin}${archArgWin}${cleanArgWin}`,
         `-w "${normalizedProjectPath}" -b ${normalizedType}${profileArgUnix}${archArgUnix}${cleanArgUnix}`,
-        { env: scriptEnv },
+        { env: scriptEnv, killTreeOnTimeout: true },
       );
     } catch (error) {
       // Failure: the full log still goes to a file, but the envelope has to stand

@@ -204,6 +204,15 @@ function resolveScript(group) {
 }
 
 /**
+ * bash -c body for opts.killTreeOnTimeout: `set -m` starts "$@" in its own
+ * process group, `set +m` then silences bash 3.2's job notices on stderr, and
+ * the trap (execSync's timeout sends SIGTERM to this shell) kills that group.
+ * No single quotes: the body is passed inside them.
+ */
+const KILL_TREE_WRAPPER =
+  'set -m; "$@" & p=$!; set +m; trap "kill -TERM -$p 2>/dev/null; exit 143" TERM INT HUP; wait $p';
+
+/**
  * Synchronously execute plugin script in platform-specific way
  *
  * WARNING: do NOT use for tasks exceeding 10 minutes (SDK installation, etc.) —
@@ -214,6 +223,10 @@ function resolveScript(group) {
  * @param {string} unixArgs - Linux/macOS bash arguments (example: '--check --sdk-path="..."')
  * @param {object} [opts]
  * @param {object} [opts.env] - environment for the script (default: this process's)
+ * @param {boolean} [opts.killTreeOnTimeout] - on Linux/macOS, run the script in its own
+ *   process group and kill the whole group on timeout. Without it the timeout kills only
+ *   the shell, and grandchildren such as ninja and cc1plus keep running (observed: 6
+ *   orphaned cc1plus processes at 100% CPU for 4 days after a hung native build).
  * @param {boolean} [opts.captureViaTempFile] - capture stdout/stderr via temp file instead of pipe.
  *   REQUIRED when script spawns long-lived child processes (emulator qemu, sdb server, etc.):
  *   if child inherits pipe write handle, pipe doesn't close when script exits and execSync blocks
@@ -247,6 +260,9 @@ function execPluginScript(scriptPath, winArgs, unixArgs, opts = {}) {
     process.platform === "win32"
       ? `chcp 65001 >nul && powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${scriptPath}" ${winArgs}`.trim()
       : `bash "${scriptPath}" ${unixArgs}`.trim();
+  if (opts.killTreeOnTimeout && process.platform !== "win32") {
+    command = `exec bash -c '${KILL_TREE_WRAPPER}' tizen-script ${command}`;
+  }
 
   // Detached job: one live, kept log per script call (see job-paths.js).
   const jobId = currentJobId();

@@ -29,6 +29,7 @@ const {
   DEFAULT_HOST_DOT_DIR,
   detectHostDotDir,
   orderedCacheRoots,
+  execPluginScript,
 } = require("../core/plugin-cache");
 
 console.log("=== plugin-cache Test ===\n");
@@ -1157,6 +1158,46 @@ console.log("\nTest 4: agents/ + skills/ snippets match the generated forms");
     );
     fs.rmSync(root, { recursive: true, force: true });
   }
+}
+
+// killTreeOnTimeout: a timed-out script takes its grandchildren with it, and a
+// script that ends on its own keeps its output and exit code.
+if (process.platform !== "win32") {
+  console.log("\n--- execPluginScript killTreeOnTimeout ---");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kill-tree-"));
+  const pidFile = path.join(dir, "child.pid");
+  const hang = path.join(dir, "hang.sh");
+  fs.writeFileSync(hang, `sleep 30 &\necho $! > "${pidFile}"\nsleep 30\n`);
+  const fail = path.join(dir, "fail.sh");
+  fs.writeFileSync(fail, 'echo "out $1"\necho err >&2\nexit 3\n');
+  const run = (script, args, opts) => {
+    try {
+      return { stdout: execPluginScript(script, "", args, opts) };
+    } catch (e) {
+      return { status: e.status, stdout: e.stdout, stderr: e.stderr };
+    }
+  };
+  const alive = (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  };
+
+  run(hang, "", { killTreeOnTimeout: true, timeout: 1500 });
+  const pid = parseInt(fs.readFileSync(pidFile, "utf8"), 10);
+  spawnSync("sleep", ["0.5"]);
+  check("  grandchild killed on timeout", alive(pid), false);
+  if (alive(pid)) process.kill(pid);
+
+  check(
+    "  exit code, stdout and stderr pass through",
+    run(fail, '"a b"', { killTreeOnTimeout: true }),
+    { status: 3, stdout: "out a b\n", stderr: "err\n" },
+  );
+  fs.rmSync(dir, { recursive: true, force: true });
 }
 
 console.log(

@@ -471,16 +471,34 @@ function execGbs(args, cwd = process.cwd()) {
     say(`no ${PROFILE} VM: run the gbs-env setup action first.`);
     return 6;
   }
-  if (vm.status !== "Running") {
-    say(`starting the ${PROFILE} VM...`);
-    const r = spawnSync(tool("colima"), ["start", PROFILE], {
+  if (vm.status === "Running") return runGbs(args, dir, tree, home, say);
+  // A VM left running keeps its memory and drains the battery, so a VM this
+  // build started is stopped again; one the user started stays up.
+  say(`starting the ${PROFILE} VM...`);
+  const r = spawnSync(tool("colima"), ["start", PROFILE], {
+    stdio: ["ignore", 2, 2],
+  });
+  if (r.status !== 0) {
+    say(`colima start ${PROFILE} failed (exit ${r.status}).`);
+    return 1;
+  }
+  try {
+    return runGbs(args, dir, tree, home, say);
+  } finally {
+    say(`stopping the ${PROFILE} VM this build started...`);
+    const s = spawnSync(tool("colima"), ["stop", PROFILE], {
       stdio: ["ignore", 2, 2],
     });
-    if (r.status !== 0) {
-      say(`colima start ${PROFILE} failed (exit ${r.status}).`);
-      return 1;
+    if (s.status !== 0) {
+      say(
+        `colima stop ${PROFILE} failed (exit ${s.status}): run the gbs-env stop action.`,
+      );
     }
   }
+}
+
+/** The part of execGbs that runs once the VM is up. */
+function runGbs(args, dir, tree, home, say) {
   if (!imageReady()) {
     fs.rmSync(IMAGE_MARKER, { force: true });
     say(`image ${IMAGE} is missing: run the gbs-env setup action.`);

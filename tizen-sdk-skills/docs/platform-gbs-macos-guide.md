@@ -161,7 +161,7 @@ node <plugin>/lib/cli/project-manager-cli.js build --project ~/tizen-apps/MyApp
 | 빌드 루트의 첫 빌드 | 약 4분 (BuildRequires 패키지 다운로드) |
 | 이후 빌드           | 약 75초                                |
 
-진행 상황은 평소의 `gbs build` 출력과 같습니다. VM이 멈춰 있으면 먼저 켜므로 약 30초가 더 걸립니다.
+진행 상황은 평소의 `gbs build` 출력과 같습니다. VM이 멈춰 있으면 먼저 켜므로 약 30초가 더 걸리고, 빌드가 끝나면 다시 끕니다. 여러 번 빌드하는 동안 켜 두려면 먼저 `start`를 실행하세요.
 
 ### 3.6 RPM 찾기와 설치
 
@@ -184,7 +184,7 @@ node <plugin>/lib/cli/project-manager-cli.js build --project ~/tizen-apps/MyApp
 | 하고 싶은 일                 | 방법                                                             |
 | ---------------------------- | ---------------------------------------------------------------- |
 | 빌드                         | 빌드를 요청하세요. VM은 저절로 켜집니다                          |
-| 빌드하지 않을 때 메모리 확보 | `gbs-env-cli.js stop` ("GBS VM 멈춰줘"). 다음 빌드가 다시 켭니다 |
+| 빌드하지 않을 때 메모리 확보 | `gbs-env-cli.js stop` ("GBS VM 멈춰줘"). 빌드가 켰다가 끝나면 다시 끕니다 |
 | 상태 확인                    | `gbs-env-cli.js check`                                           |
 | 플러그인 업데이트            | Platform 빌드가 `gbs_not_found`를 내면 `setup`을 다시 실행       |
 | 모두 제거                    | 7절                                                              |

@@ -1649,7 +1649,7 @@ node <plugin>/lib/cli/gbs-env-cli.js remove --confirm
 
 1. `setup` — Colima와 Docker CLI가 없으면 Homebrew로 설치하고(Homebrew나 Rosetta가 없으면 설치 명령을 담은 `needs_action`), `tizen-gbs` VM을 만들거나 시작한 뒤 `tizen-gbs-env:1` 이미지를 빌드합니다. 단계마다 `~/.tizen-gbs-env/logs/<단계>.log`에 기록합니다
 2. `gbs`가 `PATH`에 없는 Mac에서 `tizen-build-project`는 `gbs` shim(`scripts/tizen-gbs-env/bin/gbs`)을 `PATH` 맨 앞에 둡니다. shim은 프로젝트 git 트리를 같은 경로로, `~/.gbs.conf`를 읽기 전용으로, GBS 빌드 루트를 호스트 빌드 루트 경로의 Docker 볼륨으로 붙여 컨테이너에서 `gbs`를 실행합니다. 끝나면 `local/repos`(RPM)를 Mac으로 복사하므로 `result.artifacts`에는 호스트 경로가 들어갑니다
-3. `stop`/`start` — VM을 멈추거나 시작합니다(빌드는 멈춘 VM을 스스로 시작). `remove --confirm`은 VM과 이미지, 빌드 루트를 지웁니다
+3. `stop`/`start` — VM을 멈추거나 시작합니다(빌드는 멈춘 VM을 켰다가 끝나면 다시 끔). `remove --confirm`은 VM과 이미지, 빌드 루트를 지웁니다
 
 **참고:** Colima는 홈 폴더만 VM과 공유하므로 프로젝트는 `~` 아래에 있어야 합니다. macOS(Apple Silicon)에서 `-A x86_64`로 검증했습니다. Tizen snapshot 대상 DALi3 앱이 빌드 루트가 있으면 약 1분(처음에는 4분)에 빌드됩니다.
 

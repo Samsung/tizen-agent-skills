@@ -174,6 +174,14 @@ tizen-sdk dali-desktop --action package [--arch]`. Verified on macOS (Apple Sili
 
 ### Fixed
 
+- **A timed-out build no longer leaves compilers running.** The build runs in its own process
+  group on Linux and macOS, and a timeout now kills the whole group. Before, only the shell was
+  killed, and `ninja` and `cc1plus` kept running: one hung native build left 6 `cc1plus`
+  processes at 100% CPU for 4 days.
+- **A GBS build on a Mac stops the VM it started.** When the `tizen-gbs` VM was stopped, the
+  build started it and left it running, holding 8 GiB and draining the battery. Now the build
+  stops it again when it ends. A VM you started with `gbs-env start` stays running.
+
 - `dali-desktop uitest` counts successful steps when the hook pads `ok` with spaces.
 
 - **DALi desktop window fits a laptop screen.** `run`, `debug` and the generated VS Code
