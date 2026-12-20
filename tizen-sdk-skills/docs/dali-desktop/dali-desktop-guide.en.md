@@ -37,11 +37,11 @@ flowchart LR
 | Apple Silicon      | DALi apps can be developed on Macs where the Tizen x86_64 emulator stops at its hardware-virtualization check.                                             |
 | Three ways in      | The same actions work from a prompt (Claude Code and others), the `tizen-sdk` CLI and the VS Code Command Palette.                                         |
 
-There are limits. A desktop binary does not run on Tizen. On Tizen, install the RPM that `package`
-(section 4.7) builds on a device or emulator with DALi3 (the Tizen 10.0 emulator has DALi2 only).
-For a target with DALi2 only, build a Platform project (`dali-demo`) with GBS instead, and change
-the UI code to `dali2-toolkit` ([GBS build](../platform-gbs-build.en.md)). C# NUI apps are not
-covered.
+There are limits. A desktop binary does not run on Tizen. For Tizen, build an RPM with `package`
+(section 4.7) and install it on a device or emulator with DALi3 (the Tizen 10.0 emulator has DALi2
+only). For a target with DALi2 only, build a Platform project (`dali-demo`) with GBS instead, and
+change the UI code to `dali2-toolkit` ([GBS build](../platform-gbs-build.en.md)). C# NUI apps are
+not covered.
 
 ## 2. What gets installed
 
