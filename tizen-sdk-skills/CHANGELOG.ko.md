@@ -35,7 +35,7 @@
   빌드를 실패시킵니다. 이 실패와 `dali-uitest.h` 컴파일에서 멈춘 hook은
   `uitest_hook_in_package`(`TIZEN_SDK_BUILD_E004`)로 보고합니다. DALi3 패키지가 없는 프로파일도
   그렇다고 알려 줍니다. `tizen-cli tizen-sdk dali-desktop --action package [--arch]`로도 씁니다.
-  macOS(Apple Silicon)에서 Tizen snapshot 대상으로 검증했습니다. `counter` 앱이 78초에
+  macOS(Apple Silicon)에서 Tizen snapshot 대상으로 검증했습니다. `counter` 앱이
   `/usr/bin/<앱>`만 들어 있고 hook 문자열이 없는 RPM으로 빌드되고, hook 변수 이름이 든 바이너리는
   `%install`에서 실패합니다.
 - **macOS에서 GBS (`tizen-gbs-env`).** 새 스킬과 runner(`gbs-env-cli.js`)가 Mac에 GBS 환경을

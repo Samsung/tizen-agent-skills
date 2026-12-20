@@ -366,8 +366,7 @@ DALi3(`dali3-ui-foundation`)는 Tizen snapshot에만 있으므로 GBS 프로파�
 합니다. `result.created`에 만든 파일이, `result.rpm`에 패키지가 나옵니다. 예:
 `~/GBS-ROOT-snapshot/local/repos/tizen_snapshot/x86_64/RPMS/MyDaliApp-1.0.0-1.x86_64.rpm`
 
-Apple Silicon 측정값(counter 앱, snapshot 빌드 루트가 이미 있을 때): 78초. RPM에는 `/usr/bin/<앱>`만
-있고, 바이너리에 `DALI_UITEST_SCRIPT`나 `DaliUiTest` 문자열이 없습니다.
+RPM에는 `/usr/bin/<앱>`만 있고, 바이너리에 `DALI_UITEST_SCRIPT`나 `DaliUiTest` 문자열이 없습니다.
 
 생성된 spec은 `-DDALI_UITEST=OFF`로 빌드하고 `%install`에서 `DALI_UITEST_SCRIPT`를 검사합니다.
 GBS 빌드가 끝나면 `package`는 요청한 아키텍처의 앱 RPM을 선택하고 `/usr/bin/<앱>`이 있는지 확인합니다.

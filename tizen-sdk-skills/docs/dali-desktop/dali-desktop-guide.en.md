@@ -370,8 +370,7 @@ the snapshot repositories. `result.created` lists the files it wrote, and `resul
 package, for example
 `~/GBS-ROOT-snapshot/local/repos/tizen_snapshot/x86_64/RPMS/MyDaliApp-1.0.0-1.x86_64.rpm`.
 
-Measured on Apple Silicon (counter app, snapshot build root already filled): 78 seconds. The RPM
-holds only `/usr/bin/<app>`, with no `DALI_UITEST_SCRIPT` or `DaliUiTest` string in the binary.
+The RPM holds only `/usr/bin/<app>`, with no `DALI_UITEST_SCRIPT` or `DaliUiTest` string in the binary.
 
 The generated spec builds with `-DDALI_UITEST=OFF` and checks for `DALI_UITEST_SCRIPT` in
 `%install`. After GBS finishes, `package` selects the app RPM for the requested architecture,
