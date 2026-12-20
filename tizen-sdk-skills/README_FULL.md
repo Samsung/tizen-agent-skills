@@ -487,23 +487,23 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC s
 
 ### Project at a Glance
 
-Measured on 2026-12-14 against v1.13.0. Every row can be re-measured with the
+Measured on 2026-12-20 against v1.14.0. Every row can be re-measured with the
 command in the last column; update this table whenever a skill, agent, command
 or test suite is added.
 
 | Area | Count | How to re-measure |
 |------|-------|-------------------|
 | Harnesses | 6 — Claude Code, Cline, Codex CLI, Gemini CLI, standalone tizen-sdk CLI, VS Code extension | `ls common/setup/hosts` (4 dot-dir hosts × sh/ps1) + `tizen-cli/` + `vscode/` |
-| Skills (`common/skills/`) | 35 (`tizen-cli/skills/` has 33: 31 of these — all but `tizen-handoff`, `tizen-guide`, `tizen-gtest` and `tizen-sanitizer` — plus 2 CLI-only) | `ls -d common/skills/*/ \| wc -l` |
-| Agents (`common/agents/`) | 29 | `ls common/agents/*.md \| wc -l` |
+| Skills (`common/skills/`) | 36 (`tizen-cli/skills/` has 33: 31 of these — all but `tizen-handoff`, `tizen-guide`, `tizen-gtest`, `tizen-sanitizer` and `tizen-gbs-env` — plus 2 CLI-only) | `ls -d common/skills/*/ \| wc -l` |
+| Agents (`common/agents/`) | 30 | `ls common/agents/*.md \| wc -l` |
 | tizen-sdk CLI commands | 38 across 8 command-spec domains | `node -e "console.log(require('./tizen-cli/plugin.json').commands.length)"` |
-| Error codes | 68 in the envelope registry | `node -e "console.log(Object.keys(require('./common/lib/envelope/envelope.js').ERROR_CODES).length)"` |
+| Error codes | 69 in the envelope registry | `node -e "console.log(Object.keys(require('./common/lib/envelope/envelope.js').ERROR_CODES).length)"` |
 | Hooks | 3 PreToolUse guard scripts with 15 guard rules, plus the session-start update check (`check-update.js`) | `common/hooks/` |
-| Unit tests (`common/lib/tests/`) | 109 files | `node common/lib/tests/run-all.js` |
-| VS Code extension tests | 142 cases in 3 files | `cd vscode && npm test` |
+| Unit tests (`common/lib/tests/`) | 113 files | `node common/lib/tests/run-all.js` |
+| VS Code extension tests | 145 cases in 3 files | `cd vscode && npm test` |
 | Hook tests | 261 cases | `bash common/hooks/hooks.test.sh` |
 | Integration TCs (`tests/tc/`) | 301 TCs in 294 YAML files — safe 76 / mutating 79 / device 146; approved 291 | `cd tests && node scripts/verify-doc-stats.mjs` |
-| Documentation | 229 Markdown files (`docs/` 95 in en/ko pairs), 66 SKILL.md | `git ls-files \| grep -c '\.md$'` |
+| Documentation | 246 Markdown files (`docs/` 107 in en/ko pairs), 69 SKILL.md | `git ls-files \| grep -c '\.md$'` |
 
 ### Releases
 
