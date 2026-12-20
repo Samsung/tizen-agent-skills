@@ -44,6 +44,7 @@ process.env.TIZEN_RDS_ENABLED = "0";
 const calls = [];
 let outputDir = null;
 let scriptFailure = null;
+let scriptTimeout = 1800000;
 const projectPath = require.resolve("../core/project");
 const originalLoad = Module._load;
 Module._load = function mockBuildDeps(request, parent, isMain) {
@@ -51,7 +52,7 @@ Module._load = function mockBuildDeps(request, parent, isMain) {
     if (request === "./plugin-cache") {
       return {
         resolveScript: () => ({ scriptPath: "/stub/tizen-build-project.sh" }),
-        defaultScriptTimeout: () => 1800000,
+        defaultScriptTimeout: () => scriptTimeout,
         execPluginScript: (_script, winArgs, unixArgs, opts) => {
           calls.push({ winArgs, unixArgs, opts });
           if (scriptFailure) throw scriptFailure;
@@ -190,6 +191,15 @@ fs.writeFileSync(path.join(web, "config.xml"), "");
       /exit 143/.test(error.message || ""),
       false,
     );
+    // A timeout under a minute is given in seconds, not as "0 minutes".
+    scriptTimeout = 20000;
+    r = await buildProject(platform, "Debug");
+    check(
+      "timeout under a minute: message says 20 seconds",
+      /Build timed out after 20 seconds/.test(r.errors?.[0]?.message || ""),
+      true,
+    );
+    scriptTimeout = 1800000;
     scriptFailure = null;
 
     outputDir = native;

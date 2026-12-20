@@ -1720,8 +1720,12 @@ function detectBrokenMacToolchain(sdkPath, platform = process.platform) {
  */
 function buildFailedHeadline(error) {
   if (error.code === "ETIMEDOUT") {
-    const min = Math.round(defaultScriptTimeout() / 60000);
-    return `Build timed out after ${min} minutes and was stopped (raise TIZEN_TOOL_TIMEOUT, in ms, for a longer build).`;
+    const ms = defaultScriptTimeout();
+    const after =
+      ms < 60000
+        ? `${Math.round(ms / 1000)} seconds`
+        : `${Math.round(ms / 60000)} minutes`;
+    return `Build timed out after ${after} and was stopped (raise TIZEN_TOOL_TIMEOUT, in ms, for a longer build).`;
   }
   return `Build failed (exit ${error.status || "unknown"}).`;
 }
