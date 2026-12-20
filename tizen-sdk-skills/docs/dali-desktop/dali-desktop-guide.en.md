@@ -106,7 +106,7 @@ About 6 GB in all, plus the Homebrew packages.
 | First `run` (configure + build + window)   | 6.6 s               | includes the 2 s check that the app stays alive after its window is up  |
 | `run` after an edit                        | 5.2 s               | includes the same 2 s check                                             |
 | `debug` up to a breakpoint                 | 8.3 s               | build + lldb start + breakpoint + report                                |
-| `api` lookup                               | about 0.1 s         | reads the 833 installed headers on every call                           |
+| `api` lookup                               | about 0.1 s         | reads the installed headers on every call (833 at the pinned commits)   |
 | `uitest`                                   | a few s per script  | plus a build the first time                                             |
 
 `setup` is long, so Claude Code runs it in the background. If it is interrupted, run the same command
@@ -122,7 +122,7 @@ Each action is available in three ways.
 | Set up  | "Set up DALi development on my Mac"     | `--action setup`                                                         | DALi Desktop: Set Up            |
 | Create  | "Make a DALi app called HelloDali"      | `--action create --name HelloDali --parent-path <dir>`                   | DALi Desktop: Create App        |
 | Run     | "Run this app on the desktop"           | `--action run --project <app dir>`                                       | DALi Desktop: Run App           |
-| Test    | "Run the tests of this DALi app"        | `--action test --project <app dir>`                                      | —                               |
+| Test    | "Run the tests of this DALi app"        | `--action test --project <app dir>`                                      | DALi Desktop: Run Tests         |
 | UI test | "Run the UI tests of this DALi app"     | `--action uitest --project <app dir>`                                    | —                               |
 | Debug   | "Stop at line 39 and show mTarget"      | `--action debug --project <app dir> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 | API     | "Is View::SetPosition in DALi3?"        | `--action api --query View::SetPosition`                                 | —                               |

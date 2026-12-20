@@ -107,7 +107,7 @@ C# NUI 앱은 다루지 않습니다.
 | 첫 `run` (configure + 빌드 + 창 표시) | 6.6초            | 창이 뜬 뒤 2초 동안 살아 있는지 확인하는 시간 포함                |
 | 코드 수정 후 `run`                    | 5.2초            | 같은 2초 확인 포함                                                |
 | `debug`로 중단점까지                  | 8.3초            | 빌드 + lldb 실행 + 중단점 + 보고                                  |
-| `api` 찾기                            | 약 0.1초         | 호출마다 설치된 헤더 833개를 읽음                                 |
+| `api` 찾기                            | 약 0.1초         | 호출마다 설치된 헤더를 읽음(고정 커밋 기준 833개)                 |
 | `uitest`                              | 스크립트당 몇 초 | 첫 실행은 빌드 시간 추가                                          |
 
 `setup`은 오래 걸리므로 Claude Code에서는 백그라운드로 실행합니다. 중간에 끊겨도 같은 명령을 다시
@@ -123,7 +123,7 @@ C# NUI 앱은 다루지 않습니다.
 | 설치·빌드 | "맥에 DALi 개발 환경 만들어줘"      | `--action setup`                                                         | DALi Desktop: Set Up            |
 | 앱 생성   | "HelloDali라는 DALi 앱 만들어줘"    | `--action create --name HelloDali --parent-path <폴더>`                  | DALi Desktop: Create App        |
 | 실행      | "이 앱 데스크톱에서 실행해줘"       | `--action run --project <앱 폴더>`                                       | DALi Desktop: Run App           |
-| 테스트    | "이 DALi 앱 테스트 돌려줘"          | `--action test --project <앱 폴더>`                                      | —                               |
+| 테스트    | "이 DALi 앱 테스트 돌려줘"          | `--action test --project <앱 폴더>`                                      | DALi Desktop: Run Tests         |
 | UI 테스트 | "이 DALi 앱 UI 테스트 돌려줘"       | `--action uitest --project <앱 폴더>`                                    | —                               |
 | 디버깅    | "39번 줄에서 멈추고 mTarget 보여줘" | `--action debug --project <앱 폴더> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 | API 찾기  | "DALi3에 View::SetPosition 있어?"   | `--action api --query View::SetPosition`                                 | —                               |
