@@ -25,6 +25,10 @@
   컴파일되는 고정 버전 DALi와 같고, 네트워크·키·색인이 필요 없습니다. 스킬과 에이전트는 DALi
   코드를 쓰기 전에 API를 먼저 찾습니다. `tizen-cli tizen-sdk dali-desktop --action api --query`로도
   씁니다.
+- **VS Code: DALi Desktop: Run UI Tests와 Package as RPM.** 커맨드 팔레트 항목 두 개를 추가합니다.
+  **Run UI Tests**는 고른 앱 폴더에 `dali-desktop --action uitest`를 실행하고, **Package as RPM**은
+  RPM 아키텍처(기본 `x86_64`, `aarch64`, `armv7l`, `i586`)를 물은 뒤 `dali-desktop --action package`를
+  실행합니다. 커맨드 팔레트 가이드와 DALi 데스크톱 가이드에 둘 다 적었습니다.
 - **DALi 데스크톱 앱으로 Tizen RPM 만들기 (`dali-desktop package`).** `package --project <dir>
 [--arch <arch>]`는 없는 파일만 만들고 덮어쓰지 않습니다. `packaging/<앱>.spec`(Release,
   `-DDALI_UITEST=OFF`, `/usr/bin/<앱>` 설치), GBS가 묶는 git 트리에서 `build/`와 `build-uitest/`를

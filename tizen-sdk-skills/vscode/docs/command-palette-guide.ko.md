@@ -39,6 +39,8 @@ VS Code 커맨드 팔레트의 **Tizen AI** 명령을 하나씩 설명합니다.
 | [DALi Desktop: Create App](#dali-desktop-create-app) | 데스크톱용 DALi C++ 앱 생성 | 아니요 |
 | [DALi Desktop: Run App](#dali-desktop-run-app) | DALi 앱을 빌드하고 창 띄우기 | 아니요 |
 | [DALi Desktop: Run Tests](#dali-desktop-run-tests) | DALi 앱을 빌드하고 단위 테스트 실행 | 아니요 |
+| [DALi Desktop: Run UI Tests](#dali-desktop-run-ui-tests) | DALi 앱 창에서 UI 테스트 스크립트 실행 | 아니요 |
+| [DALi Desktop: Package as RPM](#dali-desktop-package-as-rpm) | DALi 앱을 GBS로 Tizen RPM으로 빌드 | 아니요 |
 | [DALi Desktop: Debug App](#dali-desktop-debug-app) | 열린 DALi 앱을 CodeLLDB로 디버깅 | 아니요 |
 | [Run SDK Command...](#run-sdk-command) | `tizen-sdk` 명령 아무거나 실행 | 명령에 따라 다름 |
 
@@ -303,9 +305,10 @@ AI 호스트(Claude Code, Cline, Codex CLI)용으로 확장이 설치하는 파�
 
 ## DALi 데스크톱 명령
 
-SDK, 에뮬레이터, 서명 없이 이 PC에서 DALi3 C++ 앱을 데스크톱 창으로 만들고 실행합니다.
-`tizen-sdk dali-desktop`을 실행합니다. macOS(Apple Silicon), Ubuntu, Windows에서
-검증했습니다. 설치 내용, 걸리는 시간, 디버깅은 [DALi 데스크톱 개발 가이드](../../docs/dali-desktop/dali-desktop-guide.md)에
+SDK, 에뮬레이터, 서명 없이 이 PC에서 DALi3 C++ 앱을 데스크톱 창으로 만들고 테스트하고 실행하며,
+**Package as RPM**은 앱을 GBS로 Tizen RPM으로 빌드합니다. `tizen-sdk dali-desktop`을 실행합니다.
+macOS(Apple Silicon), Ubuntu, Windows에서 검증했습니다. 단, **Run UI Tests**는 macOS(Apple Silicon)에서만
+검증했고, **Package as RPM**은 Linux나 macOS의 GBS가 필요하며 Windows에서는 거부합니다. 설치 내용, 걸리는 시간, 디버깅은 [DALi 데스크톱 개발 가이드](../../docs/dali-desktop/dali-desktop-guide.md)에
 자세히 있습니다.
 
 ### DALi Desktop: Check Environment
@@ -342,6 +345,20 @@ DALi 빌드 여부(`dali_env_ready`)를 보여 주고, `next_step`이 다음에 
 창은 뜨지 않습니다. 성공하면 출력 채널이 열리고 `total`과 `passed`가 나옵니다. 검사가 실패하면
 오류에 실패한 테스트 이름이 나오고, **Show Output**에서 실패한 검사마다 `file:line: CHECK failed: …` 줄을 볼 수 있습니다.
 `enable_testing()`과 `add_test()`가 없는 앱은 거부합니다. 예시가 필요하면 `counter` 템플릿으로 만드세요.
+
+### DALi Desktop: Run UI Tests
+
+앱 폴더를 물은 뒤 `dali-desktop --action uitest`를 실행합니다. UI 테스트 hook을 넣어 앱을 빌드하고,
+`uitests/*.txt` 스크립트마다 앱 창에서 View를 누르고 글자를 확인합니다. 성공하면 출력 채널이 열리고
+스크립트마다 단계 수가 나옵니다. 틀린 단계가 있으면 `test_failed`로 실패하며, 기대한 글자와 실제 글자,
+스크린샷 경로가 나옵니다. 스크립트 작성법은 [UI 테스트 가이드](../../docs/dali-desktop/dali-desktop-uitest-guide.md)에 있습니다.
+
+### DALi Desktop: Package as RPM
+
+앱 폴더와 RPM 아키텍처(에뮬레이터용 `x86_64`가 기본, 기기용 `aarch64`나 `armv7l`, `i586`)를 물은 뒤
+`dali-desktop --action package`를 실행합니다. 없는 `packaging/<app>.spec`을 만들고, UI 테스트 hook 없이
+GBS로 RPM을 빌드합니다. GBS가 필요합니다: Ubuntu는 `gbs`, Mac은 `tizen-gbs-env` 컨테이너이며 Windows는
+거부합니다. 성공하면 출력 채널이 열리고 패키지 경로 `rpm`이 나옵니다. **Install App**으로 설치하세요.
 
 ### DALi Desktop: Debug App
 

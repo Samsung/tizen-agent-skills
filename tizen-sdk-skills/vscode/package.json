@@ -159,6 +159,16 @@
         "category": "Tizen AI"
       },
       {
+        "command": "tizenAiExtension.cli.daliUiTest",
+        "title": "DALi Desktop: Run UI Tests",
+        "category": "Tizen AI"
+      },
+      {
+        "command": "tizenAiExtension.cli.daliPackage",
+        "title": "DALi Desktop: Package as RPM",
+        "category": "Tizen AI"
+      },
+      {
         "command": "tizenAiExtension.cli.daliDebug",
         "title": "DALi Desktop: Debug App",
         "category": "Tizen AI"

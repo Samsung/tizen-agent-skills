@@ -29,15 +29,17 @@ flowchart LR
   end
 ```
 
-| 장점              | 내용                                                                                                                                               |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 빠른 수정–실행    | 코드를 고치고 `run`하면 빌드부터 창 표시까지 약 5초입니다(아래 측정값). 패키징, 설치, 에뮬레이터 부팅, 기기 연결이 없습니다.                       |
-| 진짜 디버거       | 앱과 DALi 라이브러리가 모두 Debug로 빌드되어, 중단점에서 앱 코드뿐 아니라 DALi 내부(`dali-core`, `dali-ui`)까지 소스 줄로 따라 들어갈 수 있습니다. |
-| 최신 DALi3        | dalihub `master`(DALi3, `dali-ui`)를 그대로 씁니다. SDK 에뮬레이터 이미지보다 새 API를 먼저 써 볼 수 있습니다.                                     |
-| Apple Silicon     | Tizen x86_64 에뮬레이터가 하드웨어 가상화 검사에서 막히는 Mac에서도 DALi 앱을 개발할 수 있습니다.                                                  |
-| 세 가지 사용 방식 | 같은 동작을 프롬프트(Claude Code 등), `tizen-sdk` CLI, VS Code 커맨드 팔레트에서 모두 쓸 수 있습니다.                                              |
+| 장점                  | 내용                                                                                                                                                                                                                                         |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 빠른 수정–실행        | 코드를 고치고 `run`하면 빌드부터 창 표시까지 약 5초입니다(아래 측정값). 패키징, 설치, 에뮬레이터 부팅, 기기 연결이 없습니다.                                                                                                                 |
+| 진짜 디버거           | 앱과 DALi 라이브러리가 모두 Debug로 빌드되어, 중단점에서 앱 코드뿐 아니라 DALi 내부(`dali-core`, `dali-ui`)까지 소스 줄로 따라 들어갈 수 있습니다.                                                                                           |
+| 최신 DALi3            | dalihub의 DALi3(`dali-core`, `dali-adaptor`, `dali-ui`)를 씁니다. 기본은 runner에 고정된, 함께 빌드되는 것을 확인한 커밋이고, `--latest`를 주면 각 브랜치의 최신 커밋을 받습니다. SDK 에뮬레이터 이미지보다 새 API를 먼저 써 볼 수 있습니다. |
+| Apple Silicon에서 RPM | Apple Silicon Mac에서도 GBS 환경(Colima 컨테이너)으로 같은 앱을 Tizen RPM으로 패키징합니다([4.7절](#47-tizen용-패키지-만들기-rpm)).                                                                                                          |
+| UI 테스트             | DALi3의 이벤트 주입(`EventFeeder`)으로 실제 창의 View를 누르고 화면 글자를 확인합니다. macOS(Apple Silicon)에서 검증했습니다([4.6절](#46-ui-테스트)).                                                                                        |
+| 정확한 DALi3 API      | `api`가 설치된 DALi 헤더에서 실제 시그니처를 찾아 주므로, 없는 API나 삭제된 API를 쓰는 오류를 미리 막습니다([4.4절](#44-앱-코드-작성-dali3-api-차이)).                                                                                       |
+| 세 가지 사용 방식     | `api`를 뺀 모든 동작을 프롬프트(Claude Code 등), `tizen-sdk` CLI, VS Code 커맨드 팔레트에서 쓸 수 있습니다. `api`는 프롬프트와 CLI에서 씁니다.                                                                                               |
 
-한계도 있습니다. 데스크톱 바이너리는 Tizen에서 실행되지 않습니다. Tizen에서는 `package`(4.7절)로 만든
+한계도 있습니다. 데스크톱 바이너리는 Tizen에서 실행되지 않습니다. Tizen에서는 `package`([4.7절](#47-tizen용-패키지-만들기-rpm))로 만든
 RPM을 DALi3가 있는 기기나 에뮬레이터에 설치하세요(Tizen 10.0 에뮬레이터에는 DALi2만 있습니다). DALi2만
 있는 대상이라면 Platform 프로젝트(`dali-demo`)를 GBS로 빌드하는 방법이 있지만, UI 코드를 `dali2-toolkit`에
 맞춰 고쳐야 합니다([GBS 빌드](../platform-gbs-build.md)). C# NUI 앱은 다루지 않습니다.
@@ -120,10 +122,10 @@ RPM을 DALi3가 있는 기기나 에뮬레이터에 설치하세요(Tizen 10.0 �
 | 앱 생성   | "HelloDali라는 DALi 앱 만들어줘"    | `--action create --name HelloDali --parent-path <폴더>`                  | DALi Desktop: Create App        |
 | 실행      | "이 앱 데스크톱에서 실행해줘"       | `--action run --project <앱 폴더>`                                       | DALi Desktop: Run App           |
 | 테스트    | "이 DALi 앱 테스트 돌려줘"          | `--action test --project <앱 폴더>`                                      | DALi Desktop: Run Tests         |
-| UI 테스트 | "이 DALi 앱 UI 테스트 돌려줘"       | `--action uitest --project <앱 폴더>`                                    | —                               |
+| UI 테스트 | "이 DALi 앱 UI 테스트 돌려줘"       | `--action uitest --project <앱 폴더>`                                    | DALi Desktop: Run UI Tests      |
 | 디버깅    | "39번 줄에서 멈추고 mTarget 보여줘" | `--action debug --project <앱 폴더> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
 | API 찾기  | "DALi3에 View::SetPosition 있어?"   | `--action api --query View::SetPosition`                                 | —                               |
-| 패키지    | "이 DALi 앱 RPM으로 패키징해줘"     | `--action package --project <앱 폴더>`                                   | —                               |
+| 패키지    | "이 DALi 앱 RPM으로 패키징해줘"     | `--action package --project <앱 폴더>`                                   | DALi Desktop: Package as RPM    |
 
 플러그인 안의 runner를 직접 쓸 수도 있습니다: `node <plugin>/lib/cli/dali-desktop-cli.js <동작> …`.
 
