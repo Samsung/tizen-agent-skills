@@ -15,6 +15,9 @@
 [![CI](https://github.com/Samsung/tizen-agent-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/Samsung/tizen-agent-skills/actions/workflows/ci.yml)
 [![GitHub stars](https://img.shields.io/github/stars/Samsung/tizen-agent-skills?style=social)](https://github.com/Samsung/tizen-agent-skills/stargazers)
 
+> **문제를 발견했거나 제안이 있나요?** 이슈로 남겨 주세요: [버그 신고](https://github.com/Samsung/tizen-agent-skills/issues/new?template=bug_report.yml)
+> 또는 [기능 제안](https://github.com/Samsung/tizen-agent-skills/issues/new?template=feature_request.yml).
+
 ## 이 저장소의 플러그인
 
 최상위 디렉터리 하나가 독립적으로 버전 관리되는 플러그인 하나이며, 각자 README와 변경 이력을

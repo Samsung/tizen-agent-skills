@@ -16,6 +16,9 @@ or Korean request.
 [![CI](https://github.com/Samsung/tizen-agent-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/Samsung/tizen-agent-skills/actions/workflows/ci.yml)
 [![GitHub stars](https://img.shields.io/github/stars/Samsung/tizen-agent-skills?style=social)](https://github.com/Samsung/tizen-agent-skills/stargazers)
 
+> **Found a problem or have an idea?** Open an issue: [report a bug](https://github.com/Samsung/tizen-agent-skills/issues/new?template=bug_report.yml)
+> or [request a feature](https://github.com/Samsung/tizen-agent-skills/issues/new?template=feature_request.yml).
+
 ## Plugins in this repository
 
 Each top-level directory is one independently versioned plugin with its own README and changelog.
