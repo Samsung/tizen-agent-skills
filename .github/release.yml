@@ -7,8 +7,6 @@
 # prefix. A unified release legitimately includes every PR (tizen-sdk-skills,
 # tizen-action-skills and root docs), so no per-plugin filtering is needed.
 # This file only categorises the PRs by label for a nicer presentation.
-#
-# Labels used by the issue templates: "tizen-sdk-skills", "tizen-action-skills".
 changelog:
   exclude:
     labels:
