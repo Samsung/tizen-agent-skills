@@ -405,8 +405,9 @@ tizen-sdk install-app --package <result.rpm> --serial <serial> --run
 | 기기       | 기기 CPU에 맞춰 `package --arch aarch64` 또는 `--arch armv7l` | USB로 연결하거나, 네트워크로 `tizen-remote-device`로 연결 |
 
 실행기는 `sdb root on` 뒤 `rpm -ivh`로 설치하고, `--run`이면 `/usr/bin/<앱>`을 `owner` 사용자로
-실행합니다. 플랫폼 앱은 홈 화면 아이콘이 없어서, 다시 설치하지 않고 앱을 다시 실행할 수 있도록 호스트에
-`~/bin/run-<앱>.sh`도 만들어 둡니다. 앱이 시작하자마자 종료되면 envelope의 `warnings`에 기기 로그
+실행합니다. 플랫폼 앱은 홈 화면 아이콘이 없습니다. 다시 설치하지 않고 앱을 다시 실행할 수 있도록, macOS와
+Linux에서는 호스트에 `~/bin/run-<앱>.sh`를 만들고, Windows에서는 앱을 실행하는 `sdb` 명령을 알려
+줍니다. 앱이 시작하자마자 종료되면 envelope의 `warnings`에 기기 로그
 줄(예: DALi3 런타임 패키지 없음)이 들어 있습니다.
 
 ## 5. 디버깅

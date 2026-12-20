@@ -410,8 +410,9 @@ tizen-sdk install-app --package <result.rpm> --serial <serial> --run
 | Device   | `package --arch aarch64` or `--arch armv7l`, as the device's CPU | Connect it over USB, or over the network with `tizen-remote-device` |
 
 The runner runs `sdb root on`, installs the RPM with `rpm -ivh` and, with `--run`, starts
-`/usr/bin/<app>` as the user `owner`. Platform apps have no home-screen icon, so it also writes
-`~/bin/run-<app>.sh` on the host to start the app again without reinstalling it. If the app exits
+`/usr/bin/<app>` as the user `owner`. Platform apps have no home-screen icon. To start the app again
+without reinstalling it, the runner writes `~/bin/run-<app>.sh` on the host on macOS and Linux, and
+prints the `sdb` command that starts it on Windows. If the app exits
 right after start, the envelope's `warnings` carry the device log lines (for example missing DALi3
 runtime packages).
 
