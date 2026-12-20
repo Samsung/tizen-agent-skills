@@ -3,11 +3,12 @@
 English | [한국어](dali-desktop-guide.md)
 
 The `tizen-dali-desktop` skill builds the DALi3 libraries on the developer's own machine (macOS,
-Ubuntu, Windows) and lets you **create, run and debug DALi C++ apps in a desktop window**. No
-emulator, package or signing is involved.
+Ubuntu, Windows) and lets you **create, run, test and debug DALi C++ apps in a desktop window**.
+No emulator, package or signing is needed while you develop. When the app is ready for Tizen,
+`package` builds a Tizen RPM from the same folder.
 
-This guide covers what gets installed, how long it takes, what you gain, and a walk-through from a
-new app to a debugging session.
+This guide covers what gets installed, how long it takes, what you gain, and a walk-through: create
+an app, look up DALi3 APIs, run unit and UI tests, package it as an RPM, and debug it.
 
 | Host                  | Status                                     |
 | --------------------- | ------------------------------------------ |
@@ -105,6 +106,8 @@ About 6 GB in all, plus the Homebrew packages.
 | First `run` (configure + build + window)   | 6.6 s               | includes the 2 s check that the app stays alive after its window is up  |
 | `run` after an edit                        | 5.2 s               | includes the same 2 s check                                             |
 | `debug` up to a breakpoint                 | 8.3 s               | build + lldb start + breakpoint + report                                |
+| `api` lookup                               | about 0.1 s         | reads the 833 installed headers on every call                           |
+| `uitest`                                   | a few s per script  | plus a build the first time                                             |
 
 `setup` is long, so Claude Code runs it in the background. If it is interrupted, run the same command
 again: it continues incrementally.
@@ -122,6 +125,8 @@ Each action is available in three ways.
 | Test    | "Run the tests of this DALi app"        | `--action test --project <app dir>`                                      | —                               |
 | UI test | "Run the UI tests of this DALi app"     | `--action uitest --project <app dir>`                                    | —                               |
 | Debug   | "Stop at line 39 and show mTarget"      | `--action debug --project <app dir> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
+| API     | "Is View::SetPosition in DALi3?"        | `--action api --query View::SetPosition`                                 | —                               |
+| Package | "Package this DALi app as an RPM"       | `--action package --project <app dir>`                                   | —                               |
 
 The runner inside the plugin works too: `node <plugin>/lib/cli/dali-desktop-cli.js <action> …`.
 
