@@ -363,8 +363,8 @@ tizen-sdk-skills/           # lives at tizen-agent-skills/tizen-sdk-skills/ in t
 │                           #   see _repo-root/UPLOAD.md)
 ├── common/                 # Shared by all harnesses (single source of truth)
 │   ├── .claude-plugin/     #   Claude Code plugin metadata (plugin.json)
-│   ├── agents/             #   29 agent .md files (runner lookup covers .claude/.cline/.codex/.gemini)
-│   ├── skills/             #   35 SKILL.md directories (runner lookup covers .claude/.cline/.codex/.gemini)
+│   ├── agents/             #   30 agent .md files (runner lookup covers .claude/.cline/.codex/.gemini)
+│   ├── skills/             #   36 SKILL.md directories (runner lookup covers .claude/.cline/.codex/.gemini)
 │   ├── lib/                #   CommonJS domain logic — CLI runners, core, envelope, tests
 │   │   ├── cli/            #     CLI entry points (one per command, run via `node <file>`)
 │   │   ├── core/           #     sdk-commands.js, plugin-cache.js, certificate, device, emulator, debug, ...
