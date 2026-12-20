@@ -38,7 +38,7 @@ below use those release tags.
   and a hook that stops at compiling `dali-uitest.h`, are reported as `uitest_hook_in_package`
   (`TIZEN_SDK_BUILD_E004`). A profile without DALi3 packages is named as such. Also in `tizen-cli
 tizen-sdk dali-desktop --action package [--arch]`. Verified on macOS (Apple Silicon) against
-  the Tizen snapshot: a `counter` app builds in 78 s into an RPM holding only `/usr/bin/<app>`
+  the Tizen snapshot: a `counter` app builds into an RPM holding only `/usr/bin/<app>`
   with no hook strings, and a binary that names the hook variable fails in `%install`.
 - **GBS on macOS (`tizen-gbs-env`).** A new skill and runner (`gbs-env-cli.js`) set up GBS on
   a Mac: Colima and the Docker CLI from Homebrew, a `tizen-gbs` VM (Apple Virtualization, with

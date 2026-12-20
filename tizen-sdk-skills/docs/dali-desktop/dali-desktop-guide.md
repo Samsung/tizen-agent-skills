@@ -3,11 +3,12 @@
 [English](dali-desktop-guide.en.md) | 한국어
 
 `tizen-dali-desktop` 스킬은 개발자 PC(macOS, Ubuntu, Windows)에 DALi3 라이브러리를 빌드해 두고,
-DALi C++ 앱을 **데스크톱 창에서 바로 만들고, 실행하고, 디버깅**하게 해 줍니다. 에뮬레이터,
-패키징, 서명이 필요 없습니다.
+DALi C++ 앱을 **데스크톱 창에서 바로 만들고, 실행하고, 테스트하고, 디버깅**하게 해 줍니다. 개발하는
+동안에는 에뮬레이터, 패키징, 서명이 필요 없습니다. 앱을 Tizen에 올릴 때가 되면 `package`가 같은
+폴더로 Tizen RPM을 만듭니다.
 
-이 문서는 무엇이 설치되는지, 얼마나 걸리는지, 무엇이 좋은지, 그리고 앱을 만들어 디버깅하는
-장면까지 순서대로 설명합니다.
+이 문서는 무엇이 설치되는지, 얼마나 걸리는지, 무엇이 좋은지 설명하고, 앱 만들기, DALi3 API 찾기,
+단위·UI 테스트, RPM 패키지, 디버깅까지 순서대로 따라갑니다.
 
 | 호스트                | 상태                                         |
 | --------------------- | -------------------------------------------- |
@@ -23,14 +24,14 @@ flowchart LR
   subgraph desktop["데스크톱 루프 (이 스킬)"]
     E1[코드 수정] --> R1[run<br/>빌드+창 표시 약 5초] --> E1
   end
-  subgraph emulator["에뮬레이터 루프"]
-    E2[코드 수정] --> B2[TPK 빌드] --> S2[서명] --> I2[에뮬레이터에 설치] --> L2[실행] --> E2
+  subgraph tizen["Tizen 루프 (에뮬레이터 또는 기기)"]
+    E2[코드 수정] --> P2[package<br/>GBS로 RPM 빌드] --> I2[에뮬레이터나<br/>기기에 설치] --> L2[실행] --> E2
   end
 ```
 
 | 장점              | 내용                                                                                                                                               |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 빠른 수정–실행    | 코드를 고치고 `run`하면 빌드부터 창 표시까지 약 5초입니다(아래 측정값). 패키징, 서명, 설치, 에뮬레이터 부팅이 없습니다.                            |
+| 빠른 수정–실행    | 코드를 고치고 `run`하면 빌드부터 창 표시까지 약 5초입니다(아래 측정값). 패키징, 설치, 에뮬레이터 부팅, 기기 연결이 없습니다.                       |
 | 진짜 디버거       | 앱과 DALi 라이브러리가 모두 Debug로 빌드되어, 중단점에서 앱 코드뿐 아니라 DALi 내부(`dali-core`, `dali-ui`)까지 소스 줄로 따라 들어갈 수 있습니다. |
 | 최신 DALi3        | dalihub `master`(DALi3, `dali-ui`)를 그대로 씁니다. SDK 에뮬레이터 이미지보다 새 API를 먼저 써 볼 수 있습니다.                                     |
 | Apple Silicon     | Tizen x86_64 에뮬레이터가 하드웨어 가상화 검사에서 막히는 Mac에서도 DALi 앱을 개발할 수 있습니다.                                                  |
@@ -95,17 +96,19 @@ C# NUI 앱은 다루지 않습니다.
 
 ## 3. 얼마나 걸리나
 
-| 단계                                  | 시간           | 비고                                                              |
-| ------------------------------------- | -------------- | ----------------------------------------------------------------- |
-| Homebrew 패키지                       | 수 분          | 이미 설치된 패키지 수와 네트워크에 따라 다름                      |
-| vcpkg 의존성 빌드                     | 약 21분        | 처음 한 번만                                                      |
-| DALi 세 저장소 Debug 빌드             | 약 8분 30초    | `dali-core` 2분 40초, `dali-adaptor` 2분 15초, `dali-ui` 3분 40초 |
-| **첫 `setup` 합계**                   | **약 35–45분** | 느린 PC는 30–90분까지 예상                                        |
-| `setup` 다시 실행                     | 수 분          | 증분 빌드. 바뀐 것만 다시 빌드                                    |
-| `create`                              | 0.04초         |                                                                   |
-| 첫 `run` (configure + 빌드 + 창 표시) | 6.6초          | 창이 뜬 뒤 2초 동안 살아 있는지 확인하는 시간 포함                |
-| 코드 수정 후 `run`                    | 5.2초          | 같은 2초 확인 포함                                                |
-| `debug`로 중단점까지                  | 8.3초          | 빌드 + lldb 실행 + 중단점 + 보고                                  |
+| 단계                                  | 시간             | 비고                                                              |
+| ------------------------------------- | ---------------- | ----------------------------------------------------------------- |
+| Homebrew 패키지                       | 수 분            | 이미 설치된 패키지 수와 네트워크에 따라 다름                      |
+| vcpkg 의존성 빌드                     | 약 21분          | 처음 한 번만                                                      |
+| DALi 세 저장소 Debug 빌드             | 약 8분 30초      | `dali-core` 2분 40초, `dali-adaptor` 2분 15초, `dali-ui` 3분 40초 |
+| **첫 `setup` 합계**                   | **약 35–45분**   | 느린 PC는 30–90분까지 예상                                        |
+| `setup` 다시 실행                     | 수 분            | 증분 빌드. 바뀐 것만 다시 빌드                                    |
+| `create`                              | 0.04초           |                                                                   |
+| 첫 `run` (configure + 빌드 + 창 표시) | 6.6초            | 창이 뜬 뒤 2초 동안 살아 있는지 확인하는 시간 포함                |
+| 코드 수정 후 `run`                    | 5.2초            | 같은 2초 확인 포함                                                |
+| `debug`로 중단점까지                  | 8.3초            | 빌드 + lldb 실행 + 중단점 + 보고                                  |
+| `api` 찾기                            | 약 0.1초         | 호출마다 설치된 헤더를 읽음(고정 커밋 기준 833개)                 |
+| `uitest`                              | 스크립트당 몇 초 | 첫 실행은 빌드 시간 추가                                          |
 
 `setup`은 오래 걸리므로 Claude Code에서는 백그라운드로 실행합니다. 중간에 끊겨도 같은 명령을 다시
 실행하면 이어서 증분 빌드합니다.
@@ -120,9 +123,11 @@ C# NUI 앱은 다루지 않습니다.
 | 설치·빌드 | "맥에 DALi 개발 환경 만들어줘"      | `--action setup`                                                         | DALi Desktop: Set Up            |
 | 앱 생성   | "HelloDali라는 DALi 앱 만들어줘"    | `--action create --name HelloDali --parent-path <폴더>`                  | DALi Desktop: Create App        |
 | 실행      | "이 앱 데스크톱에서 실행해줘"       | `--action run --project <앱 폴더>`                                       | DALi Desktop: Run App           |
-| 테스트    | "이 DALi 앱 테스트 돌려줘"          | `--action test --project <앱 폴더>`                                      | —                               |
+| 테스트    | "이 DALi 앱 테스트 돌려줘"          | `--action test --project <앱 폴더>`                                      | DALi Desktop: Run Tests         |
 | UI 테스트 | "이 DALi 앱 UI 테스트 돌려줘"       | `--action uitest --project <앱 폴더>`                                    | —                               |
 | 디버깅    | "39번 줄에서 멈추고 mTarget 보여줘" | `--action debug --project <앱 폴더> --break main.cpp:39 --print mTarget` | DALi Desktop: Debug App         |
+| API 찾기  | "DALi3에 View::SetPosition 있어?"   | `--action api --query View::SetPosition`                                 | —                               |
+| 패키지    | "이 DALi 앱 RPM으로 패키징해줘"     | `--action package --project <앱 폴더>`                                   | —                               |
 
 플러그인 안의 runner를 직접 쓸 수도 있습니다: `node <plugin>/lib/cli/dali-desktop-cli.js <동작> …`.
 
@@ -361,8 +366,7 @@ DALi3(`dali3-ui-foundation`)는 Tizen snapshot에만 있으므로 GBS 프로파�
 합니다. `result.created`에 만든 파일이, `result.rpm`에 패키지가 나옵니다. 예:
 `~/GBS-ROOT-snapshot/local/repos/tizen_snapshot/x86_64/RPMS/MyDaliApp-1.0.0-1.x86_64.rpm`
 
-Apple Silicon 측정값(counter 앱, snapshot 빌드 루트가 이미 있을 때): 78초. RPM에는 `/usr/bin/<앱>`만
-있고, 바이너리에 `DALI_UITEST_SCRIPT`나 `DaliUiTest` 문자열이 없습니다.
+RPM에는 `/usr/bin/<앱>`만 있고, 바이너리에 `DALI_UITEST_SCRIPT`나 `DaliUiTest` 문자열이 없습니다.
 
 생성된 spec은 `-DDALI_UITEST=OFF`로 빌드하고 `%install`에서 `DALI_UITEST_SCRIPT`를 검사합니다.
 GBS 빌드가 끝나면 `package`는 요청한 아키텍처의 앱 RPM을 선택하고 `/usr/bin/<앱>`이 있는지 확인합니다.
@@ -374,6 +378,37 @@ macOS에서는 `bsdtar`, Ubuntu에서는 `rpm2cpio`를 사용합니다. 앱 RPM�
 spec의 `Version`(`1.0.0`)과 `License`(`Apache-2.0`)는 기본값이니 앱에 맞게 바꾸세요.
 이미지 같은 다른 파일을 넣으려면 spec의 `%install`과 `%files`를 고치세요. RPM을 실행하려면 DALi3가
 있는 에뮬레이터나 기기가 필요합니다. Tizen 10.0 에뮬레이터에는 DALi2만 있습니다.
+
+#### 에뮬레이터나 기기에 설치하고 실행하기
+
+`tizen-install-app` 스킬이 `result.rpm`의 RPM을 설치하고 실행합니다.
+
+```
+이 RPM 내 기기에 설치하고 실행해줘
+```
+
+```bash
+# 에뮬레이터나 기기가 하나만 연결돼 있으면 자동으로 고름
+node <plugin>/lib/cli/project-manager-cli.js install --package <result.rpm> --run
+
+# 여러 대가 연결돼 있으면 목록을 보고 serial로 지정
+node <plugin>/lib/cli/device-manager-cli.js list
+node <plugin>/lib/cli/project-manager-cli.js install --package <result.rpm> --device-serial <serial> --run
+
+# tizen-cli로 같은 작업
+tizen-sdk install-app --package <result.rpm> --serial <serial> --run
+```
+
+| 대상       | RPM 빌드                                                      | 참고                                                      |
+| ---------- | ------------------------------------------------------------- | --------------------------------------------------------- |
+| 에뮬레이터 | `package`(기본 `--arch x86_64`)                               | `tizen-launch-emulator`로 먼저 실행                       |
+| 기기       | 기기 CPU에 맞춰 `package --arch aarch64` 또는 `--arch armv7l` | USB로 연결하거나, 네트워크로 `tizen-remote-device`로 연결 |
+
+실행기는 `sdb root on` 뒤 `rpm -ivh`로 설치하고, `--run`이면 `/usr/bin/<앱>`을 `owner` 사용자로
+실행합니다. 플랫폼 앱은 홈 화면 아이콘이 없습니다. 다시 설치하지 않고 앱을 다시 실행할 수 있도록, macOS와
+Linux에서는 호스트에 `~/bin/run-<앱>.sh`를 만들고, Windows에서는 앱을 실행하는 `sdb` 명령을 알려
+줍니다. 앱이 시작하자마자 종료되면 envelope의 `warnings`에 기기 로그
+줄(예: DALi3 런타임 패키지 없음)이 들어 있습니다.
 
 ## 5. 디버깅
 
