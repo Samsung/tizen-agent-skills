@@ -2,7 +2,7 @@
 
 [English](README.md) | 한국어
 
-v1.13.0 기준 · 2026-12-17 · 한 장 요약본. 호스트별 설치, 전체 명령, 아키텍처, 문제 해결, 개발 방법은 **[README_FULL.ko.md](README_FULL.ko.md)** 에 모두 있습니다.
+v1.14.0 기준 · 2026-12-20 · 한 장 요약본. 호스트별 설치, 전체 명령, 아키텍처, 문제 해결, 개발 방법은 **[README_FULL.ko.md](README_FULL.ko.md)** 에 모두 있습니다.
 
 ## 1. tizen-sdk-skills란
 

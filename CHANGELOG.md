@@ -12,6 +12,35 @@ Each plugin also keeps its own `CHANGELOG.md` with its independent version histo
 
 ## [Unreleased]
 
+## [1.11.0] — 2026-12-20
+
+Repository-wide release that ships `tizen-sdk-skills` 1.14.0 and `tizen-action-skills` 1.0.0.
+The plugin moved by a minor version, so the release does too.
+
+### Changed
+
+- `tizen-sdk-skills` plugin advanced from 1.13.0 to 1.14.0. Highlights:
+  - New `tizen-dali-desktop` skill and agent. It builds DALi3 on macOS, Ubuntu or Windows, then
+    creates, builds, unit-tests, UI-tests, runs and debugs (lldb) DALi C++ apps in a desktop
+    window, and packages them as Tizen RPMs. `dali-desktop api` looks DALi3 APIs up in the
+    installed headers.
+  - New `tizen-gbs-env` skill and agent. It sets up a Colima VM with an x86_64 Ubuntu
+    container, so Platform (GBS) projects build to RPMs on a Mac.
+  - The Tizen AI Extension adds DALi Desktop commands to the Command Palette: Check
+    Environment, Set Up, Create App, Run App, Run Tests, Run UI Tests, Package as RPM and
+    Debug App.
+  - A timed-out build no longer leaves compilers running, and it says that it timed out. A GBS
+    build on a Mac stops the VM it started.
+  - Emulator screenshots no longer stay black when the window holds GL content.
+  - `tizen-sdk-skills/README.md` is now a one-page summary; the full README is
+    `README_FULL.md`.
+
+  See [tizen-sdk-skills/CHANGELOG.md](tizen-sdk-skills/CHANGELOG.md) for details. The release
+  assets stamped with the plugin version are therefore `tizen-sdk-v1.14.0.zip`,
+  `tizen-ai-extension-v1.14.0.vsix` and `tizen-sdk-skills-source-v1.14.0.zip`, plus
+  `tizen-action-skills-source-v1.0.0.zip` for the unchanged action plugin.
+- The marketplace catalog version follows `tizen-sdk-skills` and is now 1.14.0.
+
 ## [1.10.0] — 2026-12-14
 
 Repository-wide release that ships `tizen-sdk-skills` 1.13.0 and `tizen-action-skills` 1.0.0.

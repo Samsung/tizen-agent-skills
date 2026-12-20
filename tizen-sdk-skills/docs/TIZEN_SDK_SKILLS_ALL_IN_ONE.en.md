@@ -14,7 +14,7 @@ English | [한국어](TIZEN_SDK_SKILLS_ALL_IN_ONE.md)
 
 | Part | Contents | Jump to |
 |------|----------|---------|
-| Part 1 | Reference for skills 1–29 (parameters, CLI runners, response formats); all 35 skills, `tizen-dali-desktop` included, are in [SKILLS_REFERENCE.en.md](SKILLS_REFERENCE.en.md) | [Skills Reference](#tizen-sdk-skills--skills-reference) |
+| Part 1 | Reference for skills 1–29 (parameters, CLI runners, response formats); all 36 skills, `tizen-dali-desktop` and `tizen-gbs-env` included, are in [SKILLS_REFERENCE.en.md](SKILLS_REFERENCE.en.md) | [Skills Reference](#tizen-sdk-skills--skills-reference) |
 | Part 2 | Command layer architecture and call flow | [Command Architecture](#tizen-sdk-command-layer--architecture--call-flow) |
 | Part 3 | End-to-end usage scenarios & walkthrough guide | [Usage Scenarios](#tizen-sdk-skills--usage-scenarios--walkthrough-guide) |
 
@@ -41,7 +41,7 @@ All skills return responses in **Standard JSON Envelope** format, ensuring consi
 ## Features
 
 - ✅ **One-command SDK setup** — Node.js check → disk space check → SDK install, fully automated
-- ✅ **35 skills** covering the full Tizen development lifecycle (build, deploy, debug, screenshot capture, log analysis, platform/rootstrap install)
+- ✅ **36 skills** covering the full Tizen development lifecycle (build, deploy, debug, screenshot capture, log analysis, platform/rootstrap install)
 
 - ✅ **Cross-platform** — Windows (PowerShell/cmd), Linux, macOS
 - ✅ **Multi-harness support** — Claude Code, Cline, Codex CLI, Gemini CLI, tizen-cli (one shared `common/`; per-harness setup is `common/setup/setup.{sh,ps1} --harness <name>`)
@@ -2003,7 +2003,7 @@ Functions that invoke scripts leaving (or potentially leaving) background proces
 ## Related Documents
 
 - [Intermediate Layer Introductions](SDK_LAYERS_OVERVIEW.en.md) — Why each layer is needed and why .ps1 is not called directly
-- [Skill ↔ Command Mapping](SKILLS_COMMANDS_MAPPING.en.md) — How the 35 skills map onto the 38 commands (and why the counts differ)
+- [Skill ↔ Command Mapping](SKILLS_COMMANDS_MAPPING.en.md) — How the 36 skills map onto the 38 commands (and why the counts differ)
 
 ---
 
