@@ -1167,7 +1167,11 @@ if (process.platform !== "win32") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kill-tree-"));
   const pidFile = path.join(dir, "child.pid");
   const hang = path.join(dir, "hang.sh");
-  fs.writeFileSync(hang, `sleep 30 &\necho $! > "${pidFile}"\nsleep 30\n`);
+  // The grandchild is a shell with its own child, so the kill has to recurse.
+  fs.writeFileSync(
+    hang,
+    `bash -c "sleep 30; :" &\necho $! > "${pidFile}"\nsleep 30\n`,
+  );
   const fail = path.join(dir, "fail.sh");
   fs.writeFileSync(fail, 'echo "out $1"\necho err >&2\nexit 3\n');
   const run = (script, args, opts) => {
@@ -1186,11 +1190,38 @@ if (process.platform !== "win32") {
     }
   };
 
+  const grandchild = () => {
+    const pid = parseInt(fs.readFileSync(pidFile, "utf8"), 10);
+    spawnSync("sleep", ["0.5"]);
+    const left = alive(pid);
+    if (left) spawnSync("pkill", ["-P", String(pid)]);
+    if (left) process.kill(pid);
+    fs.rmSync(pidFile, { force: true });
+    return left;
+  };
+
   run(hang, "", { killTreeOnTimeout: true, timeout: 1500 });
-  const pid = parseInt(fs.readFileSync(pidFile, "utf8"), 10);
-  spawnSync("sleep", ["0.5"]);
-  check("  grandchild killed on timeout", alive(pid), false);
-  if (alive(pid)) process.kill(pid);
+  check("  grandchild killed on timeout", grandchild(), false);
+
+  // A harness that SIGKILLs the runner's whole process group must still reach
+  // the build: the wrapper gets no chance to run its trap then.
+  const runner = path.join(dir, "runner.js");
+  fs.writeFileSync(
+    runner,
+    `try { require(${JSON.stringify(require.resolve("../core/plugin-cache"))}).execPluginScript(${JSON.stringify(hang)}, "", "", { killTreeOnTimeout: true, timeout: 60000 }); } catch (_e) {}\n`,
+  );
+  spawnSync(
+    "bash",
+    [
+      "-c",
+      'set -m; "$1" "$2" & p=$!; sleep 1.5; kill -KILL -$p; sleep 0.5',
+      "_",
+      process.execPath,
+      runner,
+    ],
+    { stdio: "ignore" },
+  );
+  check("  grandchild killed with the runner's group", grandchild(), false);
 
   check(
     "  exit code, stdout and stderr pass through",

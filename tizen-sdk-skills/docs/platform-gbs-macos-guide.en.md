@@ -163,7 +163,7 @@ node <plugin>/lib/cli/project-manager-cli.js build --project ~/tizen-apps/MyApp
 | Later builds                | about 75 seconds                                       |
 
 The progress is the normal `gbs build` output. A stopped VM is started first, which adds about
-30 seconds, and stopped again when the build ends. Run `start` first to keep it up across builds.
+30 seconds, and stopped again when the build ends. Run `start` first to keep it up across builds, and before running two builds at once: otherwise the first to finish stops the VM under the other.
 
 ### 3.6 Find the RPM and install it
 

@@ -471,24 +471,39 @@ function execGbs(args, cwd = process.cwd()) {
     say(`no ${PROFILE} VM: run the gbs-env setup action first.`);
     return 6;
   }
-  if (vm.status === "Running") return runGbs(args, dir, tree, home, say);
-  // A VM left running keeps its memory and drains the battery, so a VM this
-  // build started is stopped again; one the user started stays up.
+  const colima = (action) =>
+    spawnSync(tool("colima"), [action, PROFILE], { stdio: ["ignore", 2, 2] });
+  return withVm(
+    vm.status === "Running",
+    {
+      start: () => colima("start"),
+      stop: () => colima("stop"),
+      run: () => runGbs(args, dir, tree, home, say),
+    },
+    say,
+  );
+}
+
+/**
+ * Runs `steps.run` with the VM up and returns its exit code. A VM left running
+ * keeps its memory and drains the battery, so a VM this call started is
+ * stopped again, whether the run passed, failed or threw; one that was
+ * already running stays up. A failed stop is reported but does not change the
+ * build's exit code.
+ */
+function withVm(running, steps, say) {
+  if (running) return steps.run();
   say(`starting the ${PROFILE} VM...`);
-  const r = spawnSync(tool("colima"), ["start", PROFILE], {
-    stdio: ["ignore", 2, 2],
-  });
+  const r = steps.start();
   if (r.status !== 0) {
     say(`colima start ${PROFILE} failed (exit ${r.status}).`);
     return 1;
   }
   try {
-    return runGbs(args, dir, tree, home, say);
+    return steps.run();
   } finally {
     say(`stopping the ${PROFILE} VM this build started...`);
-    const s = spawnSync(tool("colima"), ["stop", PROFILE], {
-      stdio: ["ignore", 2, 2],
-    });
+    const s = steps.stop();
     if (s.status !== 0) {
       say(
         `colima stop ${PROFILE} failed (exit ${s.status}): run the gbs-env stop action.`,
@@ -550,6 +565,7 @@ module.exports = {
   execGbs,
   ready,
   // for tests
+  withVm,
   COMMAND,
   DOCKERFILE,
   IMAGE,

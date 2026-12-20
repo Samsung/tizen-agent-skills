@@ -204,13 +204,15 @@ function resolveScript(group) {
 }
 
 /**
- * bash -c body for opts.killTreeOnTimeout: `set -m` starts "$@" in its own
- * process group, `set +m` then silences bash 3.2's job notices on stderr, and
- * the trap (execSync's timeout sends SIGTERM to this shell) kills that group.
- * No single quotes: the body is passed inside them.
+ * bash -c body for opts.killTreeOnTimeout. execSync's timeout sends SIGTERM to
+ * this shell; the trap then walks the tree of "$@" and kills every process in
+ * it. Each process is stopped before its children are listed, so it cannot
+ * start new ones meanwhile. "$@" stays in the runner's process group, so a
+ * kill of that whole group still reaches the build. No single quotes: the body
+ * is passed inside them.
  */
 const KILL_TREE_WRAPPER =
-  'set -m; "$@" & p=$!; set +m; trap "kill -TERM -$p 2>/dev/null; exit 143" TERM INT HUP; wait $p';
+  'kt() { kill -STOP "$1" 2>/dev/null; for c in $(pgrep -P "$1"); do kt "$c"; done; kill -TERM "$1" 2>/dev/null; kill -CONT "$1" 2>/dev/null; }; "$@" & p=$!; trap "kt $p; exit 143" TERM INT HUP; wait $p';
 
 /**
  * Synchronously execute plugin script in platform-specific way
@@ -223,8 +225,8 @@ const KILL_TREE_WRAPPER =
  * @param {string} unixArgs - Linux/macOS bash arguments (example: '--check --sdk-path="..."')
  * @param {object} [opts]
  * @param {object} [opts.env] - environment for the script (default: this process's)
- * @param {boolean} [opts.killTreeOnTimeout] - on Linux/macOS, run the script in its own
- *   process group and kill the whole group on timeout. Without it the timeout kills only
+ * @param {boolean} [opts.killTreeOnTimeout] - on Linux/macOS, kill the script and every
+ *   process under it on timeout. Without it the timeout kills only
  *   the shell, and grandchildren such as ninja and cc1plus keep running (observed: 6
  *   orphaned cc1plus processes at 100% CPU for 4 days after a hung native build).
  * @param {boolean} [opts.captureViaTempFile] - capture stdout/stderr via temp file instead of pipe.
