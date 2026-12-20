@@ -208,11 +208,21 @@ function resolveScript(group) {
  * this shell; the trap then walks the tree of "$@" and kills every process in
  * it. Each process is stopped before its children are listed, so it cannot
  * start new ones meanwhile. "$@" stays in the runner's process group, so a
- * kill of that whole group still reaches the build. No single quotes: the body
- * is passed inside them.
+ * kill of that whole group still reaches the build. Without pgrep (a minimal
+ * Linux without procps) only "$@" itself is killed and its children keep
+ * running. No single quotes: the body is passed inside them.
  */
 const KILL_TREE_WRAPPER =
   'kt() { kill -STOP "$1" 2>/dev/null; for c in $(pgrep -P "$1"); do kt "$c"; done; kill -TERM "$1" 2>/dev/null; kill -CONT "$1" 2>/dev/null; }; "$@" & p=$!; trap "kt $p; exit 143" TERM INT HUP; wait $p';
+
+/**
+ * Default execPluginScript timeout in ms: TIZEN_TOOL_TIMEOUT, else 30 minutes.
+ * It keeps the MCP call timeout (default 60 s) from killing long-running
+ * operations like SDK install, emulator boot, or large builds.
+ */
+function defaultScriptTimeout() {
+  return parseInt(process.env.TIZEN_TOOL_TIMEOUT, 10) || 1800000;
+}
 
 /**
  * Synchronously execute plugin script in platform-specific way
@@ -245,14 +255,7 @@ const KILL_TREE_WRAPPER =
  * @throws propagates execSync error as-is (caller handles; error.stdout preserves output)
  */
 function execPluginScript(scriptPath, winArgs, unixArgs, opts = {}) {
-  // Default timeout: 30 minutes (1800s). Override via:
-  //   1. opts.timeout (per-call)
-  //   2. TIZEN_TOOL_TIMEOUT env var (global, in milliseconds)
-  // This prevents MCP call timeout (default 60s) from killing long-running
-  // operations like SDK install, emulator boot, or large builds.
-  const defaultTimeout =
-    parseInt(process.env.TIZEN_TOOL_TIMEOUT, 10) || 1800000;
-  const timeout = opts.timeout || defaultTimeout;
+  const timeout = opts.timeout || defaultScriptTimeout();
 
   // -NoProfile -NonInteractive: the user's PowerShell profile (oh-my-posh, conda
   // init, module imports) can add seconds to EVERY script start, and a prompt
@@ -354,4 +357,5 @@ module.exports = {
   findLatestVersionDir,
   resolveScript,
   execPluginScript,
+  defaultScriptTimeout,
 };
