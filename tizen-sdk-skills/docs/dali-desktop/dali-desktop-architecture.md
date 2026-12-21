@@ -1,0 +1,129 @@
+# DALi 계층 구조와 Tizen API
+
+[English](dali-desktop-architecture.en.md) | 한국어
+
+이 문서는 DALi3의 세 저장소(dali-core, dali-adaptor, dali-ui)가 어떻게 쌓여 있는지, 그리고 Tizen API가
+그중 어디에서 쓰이는지 설명합니다. DALi 앱을 만들 때 Tizen API를 얼마나 알아야 하는지도 정리합니다.
+설치와 실행은 [DALi 데스크톱 개발 가이드](dali-desktop-guide.md)를 보세요.
+
+## 1. 세 계층
+
+DALi는 세 개의 층으로 쌓여 있습니다. 위층은 아래층만 쓰고, 아래층은 위층을 모릅니다.
+
+```
+┌──────────────────────────────┐
+│  앱 (예: CounterApp)          │
+├──────────────────────────────┤
+│  dali-ui      UI 부품          │  View, Label, TextButton, 레이아웃
+├──────────────────────────────┤
+│  dali-adaptor 플랫폼 연결       │  Application, Window, Timer, 입력, GL/EGL
+├──────────────────────────────┤
+│  dali-core    엔진             │  Actor, 장면 그래프, Animation, 렌더링
+└──────────────────────────────┘
+        ↓ OS: macOS / Linux / Windows / Tizen
+```
+
+### 1.1 dali-core (엔진)
+
+- 장면 그래프(Actor 트리), 속성, Animation, Constraint, Renderer, 터치 판정을 맡습니다.
+- 창, OS, GPU API를 직접 다루지 않습니다. 필요한 기능은 인터페이스로만 정해 두고(Integration API),
+  그 구현은 adaptor가 넣어 줍니다.
+- 이벤트 스레드와 Update/Render 스레드로 나뉘어 동작합니다.
+
+### 1.2 dali-adaptor (플랫폼 연결)
+
+- core가 정해 둔 인터페이스를 각 플랫폼에 맞게 구현합니다. 다루는 것은 창, 그래픽 컨텍스트(GL/EGL
+  또는 Vulkan), 메인 루프, 입력 이벤트, Timer, 이미지 디코딩, 폰트/텍스트 셰이핑입니다.
+- 앱이 쓰는 `Application`과 `Window`가 여기에 있습니다.
+- 맥에서 `Dali::Timer`가 동작하지 않는 문제도 이 층의 Mac 구현(`TimerMac`)에서 생깁니다.
+
+### 1.3 dali-ui (UI 부품)
+
+- core와 adaptor 위에 만든 UI 컨트롤 라이브러리입니다. DALi2의 dali-toolkit에 해당합니다.
+- `View`, `Label`, 버튼, 레이아웃(`SetRequestedWidth`, `LayoutMode`)을 제공합니다.
+- 위치와 크기는 레이아웃이 정하기 때문에 `View::SetPosition`/`SetSize`는 막혀 있습니다.
+
+### 1.4 카운터 앱에서 각 층이 쓰이는 곳
+
+`create --template counter`로 만든 앱을 예로 들면 다음과 같습니다.
+
+- `Application`과 메인 루프는 adaptor에서 옵니다.
+- 숫자를 보여 주는 `Label`과 버튼으로 쓰는 `InteractiveView`는 ui에서 옵니다.
+- `Vector4` 색상 값과 Actor 트리, 화면 그리기는 core가 맡습니다.
+
+빌드도 이 순서대로 core → adaptor → ui로 진행됩니다. `setup`이 `dali-env`를 만들 때 이 순서로
+빌드합니다.
+
+## 2. Tizen API가 쓰이는 곳
+
+Tizen API는 **dali-adaptor에서만** 씁니다. core와 ui는 Tizen API를 직접 부르지 않습니다.
+
+```
+앱 ──────────────── (원하면 앱이 Tizen C API를 직접 써도 됨)
+dali-ui ─────────── Tizen API 없음
+dali-adaptor
+ ├ common/            공통 코드
+ ├ macos/ ubuntu/ windows/ android/   ← 데스크톱 빌드는 이쪽
+ └ tizen/ tizen-wayland/              ← Tizen 빌드에서 이쪽이 Tizen API를 부름
+dali-core ───────────── Tizen API 없음
+```
+
+adaptor 소스(`dali/internal/<기능>/<플랫폼>/`)를 보면, 같은 기능을 플랫폼마다 따로 구현해 두었습니다.
+빌드할 때 어느 플랫폼으로 빌드하느냐에 따라 그중 하나가 들어갑니다. dali-adaptor의 Tizen 구현은
+다음과 같습니다(2026년 12월 `master` 기준). `plugins/feedback`만 `dali/internal/` 밖에 있습니다.
+
+| 기능 폴더                                                          | 하는 일                                               | 쓰는 Tizen 라이브러리 (`build/tizen` 빌드 설정 기준)        |
+| ------------------------------------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------- |
+| `adaptor/tizen`, `app-entity/tizen`                                | 앱 생명주기(create/pause/resume/terminate), 메인 루프 | `app-core-ui-cpp`, `app-core-tcore-cpp`, `appcore-common`   |
+| `window-system/tizen`                                              | 창 관리 (Wayland)                                     | `ecore-wl2`, `tizen-core-wl`, `tizen-extension-client`      |
+| `input/tizen-wayland`                                              | 터치, 키, IME 입력                                    | Wayland 계열                                                |
+| `clipboard/tizen-wayland`, `drag-and-drop/tizen-wayland`           | 클립보드, 드래그 앤 드롭                              | Wayland 계열                                                |
+| `graphics/tizen`                                                   | GPU 출력과 네이티브 버퍼                              | EGL, Tizen 버퍼                                             |
+| `accessibility/tizen`                                              | 스크린리더(AT-SPI)                                    | —                                                           |
+| `sensor/tizen`, `system/tizen`                                     | 센서, 언어·폰트 같은 시스템 설정, 로그                | `capi-system-sensor`, `capi-system-system-settings`, `dlog` |
+| `plugins/feedback`                                                 | 진동, 효과음                                          | `feedback`, `mm-sound`                                      |
+| `imaging/tizen`, `vector-animation/tizen`, `canvas-renderer/tizen` | 이미지 디코딩, Lottie 애니메이션, 벡터 그리기         | —                                                           |
+| `trace/tizen`                                                      | 성능 추적                                             | —                                                           |
+
+이 구조 덕분에 같은 앱 코드(`Application`, `Window`, `View` 등)를 맥에서도 Tizen에서도 그대로 쓸 수
+있습니다. 바뀌는 것은 adaptor 아래쪽 구현뿐입니다.
+
+`package`는 데스크톱 바이너리를 변환하지 않습니다. 같은 소스를 GBS로 Tizen snapshot 저장소의 DALi3에
+맞춰 다시 컴파일해 RPM을 만듭니다. 그래서 원리상 DALi3가 있는 Tizen 기기에서 돕니다. 데스크톱 바이너리
+자체는 Tizen에서 실행되지 않습니다. Tizen 10.0 에뮬레이터에는 DALi2만 있으므로 이 RPM이 돌지 않습니다.
+
+앱 코드에서 Tizen C API(예: `dlog`, `app_control`, `system_info`)를 직접 부를 수도 있습니다. 하지만
+그렇게 하면 그 앱은 Tizen에서만 빌드되므로 맥 데스크톱에서는 실행할 수 없습니다.
+
+## 3. 앱 개발자가 Tizen API를 봐야 할까
+
+대부분은 안 봐도 됩니다. 다만 어떤 기능을 만드느냐에 따라 달라집니다.
+
+### 3.1 안 봐도 되는 경우 (대부분의 UI 앱)
+
+- 화면, 버튼, 레이아웃, 애니메이션, 터치 처리, 앱 시작과 종료는 모두 DALi API(`Application`,
+  `Window`, `View`, `Label`, `Animation`)로 해결됩니다. Tizen API를 쓸 일이 없습니다.
+- 데스크톱에서 만들고 테스트한 뒤 `package`로 Tizen용 RPM을 만들면 됩니다.
+
+### 3.2 봐야 하는 경우 (DALi에 없는 기기 기능)
+
+- 로그(`dlog`), 다른 앱 실행(`app_control`), 기기 정보(`system_info`), 네트워크 상태, 알림, 저장소
+  경로, 권한 같은 기능은 Tizen C API로 직접 불러야 합니다.
+- 이런 코드를 앱에 그대로 넣으면 맥에서는 빌드가 안 됩니다. 그래서 Tizen 전용 코드는 작은 인터페이스
+  뒤로 분리해 두는 것이 좋습니다. 맥에서는 가짜 구현을 쓰고, Tizen 빌드에서만 실제 구현을 넣는
+  방식입니다. counter 템플릿이 로직을 `counter_model.h`로 분리해 둔 것과 같은 방식입니다.
+
+### 3.3 알아 두면 좋은 경우
+
+- 데스크톱에서는 잘 되는데 Tizen 기기에서만 문제가 생길 때가 있습니다. 창 크기, 입력, 폰트, 생명주기
+  같은 문제는 대개 adaptor의 Tizen 구현 쪽에서 생깁니다. 이때는 Tizen API가 아니라 dali-adaptor의
+  `tizen/` 폴더 코드를 보면 됩니다.
+
+정리하면, 화면 개발은 DALi API만 보면 됩니다. Tizen API는 기기 기능이 필요할 때 그 기능에 해당하는
+부분만 찾아보면 됩니다.
+
+## 4. 관련 문서
+
+- [DALi 데스크톱 개발 가이드](dali-desktop-guide.md)
+- [DALi3 API 찾기 가이드](dali-desktop-api-guide.md)
+- [DALi 데스크톱 앱 UI 테스트 가이드](dali-desktop-uitest-guide.md)

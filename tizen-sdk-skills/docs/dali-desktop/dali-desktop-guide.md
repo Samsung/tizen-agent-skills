@@ -614,6 +614,7 @@ macOS의 `/usr/bin/lldb`는 보안(SIP) 때문에 `DYLD_*` 변수가 지워진 �
 
 - [DALi 데스크톱 앱 UI 테스트 가이드](dali-desktop-uitest-guide.md)
 - [DALi3 API 찾기 가이드](dali-desktop-api-guide.md)
+- [DALi 계층 구조와 Tizen API](dali-desktop-architecture.md)
 - [macOS GBS 가이드](../platform-gbs-macos-guide.md)
 - 스킬 정의: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - 스킬 레퍼런스: [SKILLS_REFERENCE.md](../SKILLS_REFERENCE.md) — 34. tizen-dali-desktop

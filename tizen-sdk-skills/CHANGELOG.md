@@ -16,6 +16,10 @@ below use those release tags.
 
 ### Added
 
+- **DALi layers and the Tizen API document** (`docs/dali-desktop/dali-desktop-architecture.en.md`,
+  Korean mirror): how dali-core, dali-adaptor and dali-ui are layered, that only dali-adaptor calls
+  the Tizen API, that `package` recompiles the sources against the DALi3 in the Tizen snapshot
+  repositories instead of converting the desktop binary, and when an app needs the Tizen API.
 - **DALi desktop UI test `capture <filename>` step.** A `uitests/*.txt` step that saves the
   window at that point, pass or fail, as `build-uitest/<filename>` (`.png` added when missing;
   letters, digits, `.`, `_` and `-` only), with the same `Dali::Capture` as the failure
