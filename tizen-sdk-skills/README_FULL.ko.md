@@ -466,7 +466,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 
 ### 프로젝트 현황
 
-2026-12-20, v1.14.0 기준 실측값입니다. 각 행은 마지막 열의 명령으로 다시 측정할 수
+2026-12-21, v1.15.0 기준 실측값입니다. 각 행은 마지막 열의 명령으로 다시 측정할 수
 있으며, 스킬·에이전트·커맨드·테스트 스위트가 추가될 때마다 이 표를 갱신합니다.
 
 | 항목 | 수치 | 재측정 방법 |
@@ -481,7 +481,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 | VS Code 확장 테스트 | 3 파일, 145 케이스 | `cd vscode && npm test` |
 | 훅 테스트 | 261 케이스 | `bash common/hooks/hooks.test.sh` |
 | 통합 TC (`tests/tc/`) | 301 TC / 294 YAML — safe 76 / mutating 79 / device 146; approved 291 | `cd tests && node scripts/verify-doc-stats.mjs` |
-| 문서 | Markdown 246개 (`docs/` 107개, en/ko 쌍), SKILL.md 69개 | `git ls-files \| grep -c '\.md$'` |
+| 문서 | Markdown 248개 (`docs/` 109개, en/ko 쌍), SKILL.md 69개 | `git ls-files \| grep -c '\.md$'` |
 
 ### 릴리즈
 

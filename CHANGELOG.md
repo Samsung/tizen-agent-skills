@@ -12,6 +12,28 @@ Each plugin also keeps its own `CHANGELOG.md` with its independent version histo
 
 ## [Unreleased]
 
+## [1.12.0] — 2026-12-21
+
+Repository-wide release that ships `tizen-sdk-skills` 1.15.0 and `tizen-action-skills` 1.0.0.
+The plugin moved by a minor version, so the release does too.
+
+### Changed
+
+- `tizen-sdk-skills` plugin advanced from 1.14.0 to 1.15.0. Highlights:
+  - DALi desktop UI tests gain a `capture <filename>` step that saves the window at any point of
+    a script as `build-uitest/<filename>`, and `uitest` returns the paths of the saved PNGs.
+  - DALi desktop `setup` on Ubuntu now installs the apt packages itself when it runs as root or
+    with passwordless sudo, and its package list installs on Ubuntu 24.04
+    (`libcurl4-openssl-dev`, `libfreetype-dev`, `lldb`).
+  - New DALi layers document (English and Korean): how dali-core, dali-adaptor and dali-ui are
+    layered, where the Tizen API is used, and when a DALi app needs it.
+
+  See [tizen-sdk-skills/CHANGELOG.md](tizen-sdk-skills/CHANGELOG.md) for details. The release
+  assets stamped with the plugin version are therefore `tizen-sdk-v1.15.0.zip`,
+  `tizen-ai-extension-v1.15.0.vsix` and `tizen-sdk-skills-source-v1.15.0.zip`, plus
+  `tizen-action-skills-source-v1.0.0.zip` for the unchanged action plugin.
+- The marketplace catalog version follows `tizen-sdk-skills` and is now 1.15.0.
+
 ## [1.11.0] — 2026-12-20
 
 Repository-wide release that ships `tizen-sdk-skills` 1.14.0 and `tizen-action-skills` 1.0.0.
