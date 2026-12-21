@@ -114,6 +114,7 @@ expect counter-value Count: 0
 | `click <automation-id>`         | Touches (presses and releases) the centre of the view and checks that it was clicked |
 | `expect <automation-id> <text>` | Checks that the `Label` shows exactly `<text>`                                       |
 | `wait <ms>`                     | Waits, for an animation, an image load or a screen change                            |
+| `capture <filename>`            | Saves the window as `build-uitest/<filename>` (`.png` added) and waits for the file  |
 
 Tips:
 
@@ -196,19 +197,24 @@ So the hook can stay in the source: there is no need to delete or comment it out
 
 On failure, `errors[0].details` has one line per problem: script name, step number and reason.
 
-| Message                                         | Meaning                                       | Try                                                                     |
-| ----------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------- |
-| `expect … "A", got "B"`                         | Different text                                | Look at the screenshot. Stale text, or checked too early: add `wait`    |
-| `click …: no view with this automation ID`      | No view with that ID on screen                | A typo, a missing `SetAutomationId`, or a screen not shown yet (`wait`) |
-| `expect …: no label with this automation ID`    | No such ID, or the view is not a `Label`      | Check the ID; show the value in a `Label`                               |
-| `click …: the view is hidden`                   | The view or a parent is hidden                | Did the screen change before that step?                                 |
-| `click …: the view is disabled`                 | A disabled button (`SetClickable(false)` …)   | Is the app in another state than expected (for example `-` at 0)?       |
-| `click …: the touch did not click it`           | Touched, but no click followed                | Check the screenshot for a view covering it                             |
-| `unknown step: …`                               | A typo in the script                          | Only `click`, `expect` and `wait` exist                                 |
-| `no result within 60s; it stopped after step N` | The app hung or crashed                       | See 5.3                                                                 |
-| `the app ended after step N without a result`   | The app quit midway                           | Read the log tail; find the cause with the `debug` action               |
-| `the app exited with … after its result`        | Every step ran, then it failed while quitting | Check shutdown code (destructors, clean-up)                             |
-| `cannot read …`                                 | The script file could not be read             | Check the `--script` path                                               |
+| Message                                                             | Meaning                                          | Try                                                                     |
+| ------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------- |
+| `expect … "A", got "B"`                                             | Different text                                   | Look at the screenshot. Stale text, or checked too early: add `wait`    |
+| `click …: no view with this automation ID`                          | No view with that ID on screen                   | A typo, a missing `SetAutomationId`, or a screen not shown yet (`wait`) |
+| `expect …: no label with this automation ID`                        | No such ID, or the view is not a `Label`         | Check the ID; show the value in a `Label`                               |
+| `click …: the view is hidden`                                       | The view or a parent is hidden                   | Did the screen change before that step?                                 |
+| `click …: the view is disabled`                                     | A disabled button (`SetClickable(false)` …)      | Is the app in another state than expected (for example `-` at 0)?       |
+| `click …: the touch did not click it`                               | Touched, but no click followed                   | Check the screenshot for a view covering it                             |
+| `capture …: give a file name …`                                     | The name holds `/`, a space or another character | Use letters, digits, `.`, `_` and `-` only                              |
+| `capture …: give one file name, without spaces`                     | More than one word after `capture`               | Join the words with `-` or `_`                                          |
+| `capture …: no PNG within 5s`                                       | DALi did not finish the capture                  | Check the log; the app may be busy or its window not shown              |
+| `capture …: the PNG is empty` / `DALi could not capture the window` | The capture ran but wrote no picture             | Check the log and that `build-uitest/` is writable                      |
+| `capture …: DALI_UITEST_SHOTS is not set`                           | The app ran outside `uitest`                     | Run the script with the `uitest` action                                 |
+| `unknown step: …`                                                   | A typo in the script                             | Only `click`, `expect`, `wait` and `capture` exist                      |
+| `no result within 60s; it stopped after step N`                     | The app hung or crashed                          | See 5.3                                                                 |
+| `the app ended after step N without a result`                       | The app quit midway                              | Read the log tail; find the cause with the `debug` action               |
+| `the app exited with … after its result`                            | Every step ran, then it failed while quitting    | Check shutdown code (destructors, clean-up)                             |
+| `cannot read …`                                                     | The script file could not be read                | Check the `--script` path                                               |
 
 A failed step does not stop the script, so one run shows every wrong step.
 
@@ -217,6 +223,15 @@ A failed step does not stop the script, so one run shows every wrong step.
 - **Screenshots**: each failed step saves the window as
   `build-uitest/uitest-<script>-step<N>.png` and ends its line in `details` with
   `(screenshot: …)`. The pictures of the previous run are removed first.
+- **Captures**: `capture <filename>` saves the window at that point of the script, pass or fail, as
+  `build-uitest/<filename>` (`.png` is added when missing). The name may hold only letters, digits,
+  `.`, `_` and `-`. The step waits up to 5 seconds for the file and fails when DALi writes none or
+  an empty one; a file left by an earlier run is removed first. The result lists every capture in
+  each script's `captures` (`step`, `path`), and on failure adds a `captured …` line per capture to
+  `details`. Two scripts that capture the same name overwrite each other's file. `uitest` writes
+  `src/dali-uitest.h` only when it is missing, so an app made before this step keeps a hook without
+  it: a script with `capture` then stops before the build with a message to delete the header and
+  run `uitest` again.
 - **Logs**: each script's full output is in `build-uitest/uitest-<script>.log`. When the app ends
   without a result, `details` adds the end of the log, without the DALi `INFO` lines printed every
   frame.

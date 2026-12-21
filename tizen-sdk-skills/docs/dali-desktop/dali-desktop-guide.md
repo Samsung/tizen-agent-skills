@@ -305,11 +305,12 @@ click  counter-increment
 expect counter-value Count: 2
 ```
 
-| 단계                            | 하는 일                                          |
-| ------------------------------- | ------------------------------------------------ |
-| `click <automation-id>`         | 그 automation ID를 가진 View의 가운데를 누릅니다 |
-| `expect <automation-id> <text>` | 그 `Label`의 글자가 `<text>`와 같으면 통과합니다 |
-| `wait <ms>`                     | 애니메이션이나 이미지 로딩 등을 기다립니다       |
+| 단계                            | 하는 일                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `click <automation-id>`         | 그 automation ID를 가진 View의 가운데를 누릅니다                         |
+| `expect <automation-id> <text>` | 그 `Label`의 글자가 `<text>`와 같으면 통과합니다                         |
+| `wait <ms>`                     | 애니메이션이나 이미지 로딩 등을 기다립니다                               |
+| `capture <filename>`            | 그 순간의 창을 `build-uitest/<filename>`로 저장합니다 (`.png` 자동 추가) |
 
 View는 automation ID로 찾으므로, 테스트에서 누르거나 읽는 View에는 ID를 붙이세요
 (`button.SetAutomationId("counter-increment")`). 앱은 작은 훅으로 스크립트를 실행합니다.

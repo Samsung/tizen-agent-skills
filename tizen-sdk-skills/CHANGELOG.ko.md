@@ -13,6 +13,17 @@
 
 ## [Unreleased]
 
+### 추가
+
+- **DALi desktop UI 테스트 `capture <filename>` 단계.** 성공·실패와 관계없이 그 시점의 창을
+  `build-uitest/<filename>`로 저장하는 `uitests/*.txt` 단계입니다(`.png`가 없으면 붙이고, 이름에는
+  영문자, 숫자, `.`, `_`, `-`만 사용). 실패 스크린샷과 같은 `Dali::Capture`를 씁니다. 파일이 써질
+  때까지 최대 5초 기다리고, 파일이 없거나 비어 있으면 실패합니다. 이전 실행이 남긴 파일은 먼저
+  지웁니다. `uitest`는 스크립트별 `captures`에 파일을 알려 주고, 실패하면 파일마다 `captured …` 줄을
+  `details`에 붙입니다. 루트 레이어가 크기를 알려 주지 않으면 실패 스크린샷과 캡처 모두 `uitest`가
+  연 창 크기를 씁니다. 이름 뒤에 단어가 더 있으면 그 단계는 실패합니다. `src/dali-uitest.h`가 이 단계보다
+  오래된 앱은 빌드 전에 멈추고, 헤더를 지운 뒤 `uitest`를 다시 실행하라고 알려 줍니다.
+
 ### 변경
 
 - **Ubuntu에서 DALi desktop `setup`이 apt 패키지를 설치합니다.** root이거나 비밀번호 없는 sudo가

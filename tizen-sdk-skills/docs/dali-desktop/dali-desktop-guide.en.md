@@ -308,11 +308,12 @@ click  counter-increment
 expect counter-value Count: 2
 ```
 
-| Step                            | What it does                                            |
-| ------------------------------- | ------------------------------------------------------- |
-| `click <automation-id>`         | Touches the centre of the view with that automation ID  |
-| `expect <automation-id> <text>` | Passes when that `Label` shows exactly `<text>`         |
-| `wait <ms>`                     | Waits, for example for an animation or an image to load |
+| Step                            | What it does                                                 |
+| ------------------------------- | ------------------------------------------------------------ |
+| `click <automation-id>`         | Touches the centre of the view with that automation ID       |
+| `expect <automation-id> <text>` | Passes when that `Label` shows exactly `<text>`              |
+| `wait <ms>`                     | Waits, for example for an animation or an image to load      |
+| `capture <filename>`            | Saves the window as `build-uitest/<filename>` (`.png` added) |
 
 Views are found by automation ID, so give every view a test touches or reads one
 (`button.SetAutomationId("counter-increment")`). The app runs the script through a small hook:
