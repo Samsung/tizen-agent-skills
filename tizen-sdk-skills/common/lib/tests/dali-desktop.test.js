@@ -347,6 +347,26 @@ test("parseUitestLog reads capture lines; the hook runs capture steps", () => {
   assert.ok(h.includes('find_last_of("/\\\\")'));
   // An earlier run's file must not pass for this one.
   assert.ok(h.includes("std::remove(mCapturePath.c_str());"));
+  // A second word fails the step instead of being dropped.
+  assert.ok(h.includes(": give one file name, without spaces"));
+  // An app made before the step keeps its old hook: uitest says so first.
+  const old = 'if(verb == "click")';
+  assert.match(
+    dali.uitestCaptureProblem(old, ["click a\n  capture x\n"], "/a/h"),
+    /\/a\/h predates the capture step/,
+  );
+  assert.strictEqual(
+    dali.uitestCaptureProblem(old, ["click a\n"], "/a/h"),
+    null,
+  );
+  assert.strictEqual(
+    dali.uitestCaptureProblem(old, ["# capture x\n"], "/a/h"),
+    null,
+  );
+  assert.strictEqual(
+    dali.uitestCaptureProblem(h, ["capture x\n"], "/a/h"),
+    null,
+  );
 });
 
 test("uitestLogTail drops DALi INFO lines", () => {

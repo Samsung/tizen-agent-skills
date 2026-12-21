@@ -1689,7 +1689,17 @@ private:
     }
     else if(verb == "capture")
     {
-      Capture(index, id);
+      // A second word would otherwise be dropped without a word.
+      std::string extra;
+      std::getline(step >> std::ws, extra);
+      if(extra.empty())
+      {
+        Capture(index, id);
+      }
+      else
+      {
+        Report(index, false, "capture " + id + " " + extra + ": give one file name, without spaces");
+      }
     }
     else
     {
@@ -2449,6 +2459,17 @@ function parseUitestLog(text) {
 }
 
 /**
+ * Why the scripts cannot run their capture steps, or null: the app's
+ * dali-uitest.h was written before the step existed. uitest writes the header
+ * only when it is missing, so an older app keeps the hook it was created with.
+ */
+function uitestCaptureProblem(headerText, scriptTexts, headerPath) {
+  const uses = scriptTexts.some((t) => /^[ \t]*capture\b/m.test(t));
+  if (!uses || headerText.includes('verb == "capture"')) return null;
+  return `${headerPath} predates the capture step, so the app would report "unknown step: capture". Delete it and run uitest again to get the current hook, or add the capture step to it yourself.`;
+}
+
+/**
  * What an app lacks to run UI tests, as the lines to add, or null when it has
  * the hook: the CMake switch and the DALI_UITEST_ENABLE call. The header
  * itself the uitest action writes when it is missing.
@@ -2633,6 +2654,20 @@ async function uitest({
     fs.mkdirSync(path.dirname(header), { recursive: true });
     fs.writeFileSync(header, UITEST_HEADER);
     warnings.push(`Wrote ${header}, the UI test hook the app includes.`);
+  }
+  const captureProblem = uitestCaptureProblem(
+    fs.readFileSync(header, "utf8"),
+    scripts.map((f) => fs.readFileSync(f, "utf8")),
+    header,
+  );
+  if (captureProblem) {
+    return formatError(
+      COMMAND,
+      "invalid_parameters",
+      captureProblem,
+      null,
+      env.startTime,
+    );
   }
   const built = buildApp(env, projectDir, paths, host, {
     buildDir: UITEST_BUILD_DIR,
@@ -4186,6 +4221,7 @@ module.exports = {
   // exported for tests
   setupLinux,
   setupToolsMissing,
+  uitestCaptureProblem,
   scanHeader,
   docAbove,
   briefOf,

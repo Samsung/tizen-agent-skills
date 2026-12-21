@@ -22,7 +22,9 @@ below use those release tags.
   screenshots. The step waits up to 5 seconds for the file and fails when none or an empty one is
   written; a file from an earlier run is removed first. `uitest` lists the files in each script's
   `captures`, and on failure adds a `captured …` line per file to `details`. Failure screenshots
-  and captures fall back to the window size `uitest` opened when the root layer reports none.
+  and captures fall back to the window size `uitest` opened when the root layer reports none. A
+  name followed by more words fails the step. An app whose `src/dali-uitest.h` predates the step
+  is stopped before the build with a message to delete the header and run `uitest` again.
 
 ### Changed
 
