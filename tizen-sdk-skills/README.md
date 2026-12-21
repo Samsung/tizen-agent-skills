@@ -112,7 +112,7 @@ flowchart LR
 | Host | Build tools that `setup` installs | Status |
 |------|-----------------------------------|--------|
 | macOS (Apple Silicon) | Homebrew + vcpkg | Verified |
-| Ubuntu | apt packages (you run the `sudo apt-get install` line it gives you) | Verified |
+| Ubuntu | apt packages (installed as root or with passwordless sudo; otherwise you run the `sudo apt-get install` line it gives you) | Verified |
 | Windows | `winget`: Visual Studio 2022 Build Tools (C++), CMake, Ninja, Git | Verified (lldb and VS Code debugging) |
 
 Ask "Set up a DALi development environment" first; it takes the longest. Then "Create a DALi app

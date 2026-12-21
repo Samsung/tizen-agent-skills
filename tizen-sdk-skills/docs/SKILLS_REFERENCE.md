@@ -1612,7 +1612,7 @@ node <plugin>/lib/cli/dali-desktop-cli.js api    --query <Class|member|Class::me
 
 **자동 단계:**
 
-1. `setup` — macOS: Homebrew 패키지(`efl` 포함) + vcpkg `arm64-osx`/`x64-osx`, Ubuntu: apt 확인(누락 시 `sudo apt-get` 명령을 담은 `needs_action`, runner는 sudo를 실행하지 않음), Windows: `windows-dependencies/install.ps1`
+1. `setup` — macOS: Homebrew 패키지(`efl` 포함) + vcpkg `arm64-osx`/`x64-osx`, Ubuntu: apt 패키지(root 또는 비밀번호 없는 sudo면 자동 설치, 아니면 `sudo apt-get` 명령을 담은 `needs_action`), Windows: `windows-dependencies/install.ps1`
 2. 세 저장소를 `~/dali-workspace`에 클론하고 CMake/Ninja(Debug)로 `dali-env`에 빌드 (macOS의 adaptor는 `ENABLE_PROFILE=MACOS`). 단계별 로그는 `<workspace>/logs/<step>.log`
 3. `create` — `CMakeLists.txt`(pkg-config `dali3-ui-foundation`, `dali3-adaptor`) + dali-ui 예제 기반 `src/main.cpp` + CodeLLDB용 `.vscode/launch.json`/`tasks.json`. `--template counter`는 대신 로직을 DALi 없는 `src/counter_model.h`에 두고 CTest 단위 테스트 `tests/counter_model_test.cpp`, UI 테스트 훅 `src/dali-uitest.h`와 `uitests/counter.txt`를 갖춘 카운터 앱을 생성
 4. `run` — 빌드 후 dali-env 실행 환경으로 앱을 분리 실행하고, DALi 시작 로그와 2초 유예를 확인한 뒤 `pid`, `log`, `stop_command` 반환

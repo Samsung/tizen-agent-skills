@@ -49,9 +49,11 @@ Say which status applies when you report a result on Ubuntu or Windows.
 
 Workspace default: `~/dali-workspace` (`--workspace <dir>` to change). `setup` is incremental:
 re-running it rebuilds only what changed. It clones each DALi repository at a commit pinned in
-the runner, verified to build together; repositories already in the workspace are left as they are. It never runs `sudo`: on Ubuntu, missing apt
-packages come back as a `needs_action` envelope whose `suggested_fix.command` is the
-`sudo apt-get install …` line for the **user** to run.
+the runner, verified to build together; repositories already in the workspace are left as they are. On Ubuntu it installs missing apt
+packages itself when it runs as root or `sudo -n` works (passwordless sudo, or a password sudo
+still has cached); otherwise they come back as a `needs_action` envelope whose
+`suggested_fix.command` is the `sudo apt-get install …` line for the **user** to run. An
+installed `libcurl4-gnutls-dev` also comes back as `needs_action`, with the `apt-get remove` line.
 
 Typical flow: `check` → `setup` (if `dali_env_ready` is false) → `create --name <App>` → `run --project <dir>`.
 

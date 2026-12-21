@@ -1950,6 +1950,141 @@ test("test action: stale tests removed before the build, then passed, failed and
   assert.match(removed.errors[0].message, /defines no tests/);
 });
 
+test("setup prechecks git/cmake on macOS, and on Linux only with --skip-deps", () => {
+  const none = () => false;
+  const all = () => true;
+  assert.strictEqual(dali.setupToolsMissing("darwin", false, none), true);
+  assert.strictEqual(dali.setupToolsMissing("darwin", false, all), false);
+  assert.strictEqual(dali.setupToolsMissing("linux", false, none), false);
+  assert.strictEqual(dali.setupToolsMissing("linux", true, none), true);
+  assert.strictEqual(dali.setupToolsMissing("linux", true, all), false);
+  assert.strictEqual(dali.setupToolsMissing("win32", true, none), false);
+});
+
+test("Ubuntu setup: curl conflict, no sudo, apt install, apt and update failures", () => {
+  if (process.platform === "win32") return;
+  // Stand-ins: dpkg-query reports FAKE_INSTALLED, `sudo -n true` exits
+  // FAKE_SUDO, apt-get records its arguments, git fails so setup stops
+  // right after the apt step.
+  const bin = tmpDir();
+  const script = (name, lines) =>
+    fs.writeFileSync(
+      path.join(bin, name),
+      ["#!/bin/sh", ...lines, ""].join("\n"),
+      {
+        mode: 0o755,
+      },
+    );
+  script("dpkg-query", [
+    'for p in $FAKE_INSTALLED; do [ "$p" = "$3" ] && { printf "install ok installed"; exit 0; }; done',
+    "exit 1",
+  ]);
+  script("sudo", [
+    'if [ "$1" = "-n" ] && [ "$2" = "true" ]; then exit "${FAKE_SUDO:-1}"; fi',
+    "shift",
+    'exec "$@"',
+  ]);
+  script("apt-get", [
+    'echo "$*" >> "$APT_ARGS"',
+    'case "$*" in *" update") exit "${FAKE_APT_UPDATE:-0}" ;; esac',
+    'exit "${FAKE_APT:-0}"',
+  ]);
+  script("git", ["exit 1"]);
+  const ws = tmpDir();
+  const paths = dali.workspacePaths(ws);
+  const aptArgs = path.join(ws, "apt-args");
+  const host = { platform: "linux", arch: "x64" };
+  const allButLldb = dali.APT_PACKAGES.filter((p) => p !== "lldb").join(" ");
+  const asRoot = process.getuid?.() === 0;
+  const saved = { ...process.env };
+  const setup = (vars) => {
+    Object.assign(process.env, vars);
+    fs.rmSync(aptArgs, { force: true });
+    const env = new (require("../envelope/envelope").Envelope)("t");
+    return dali.setupLinux(env, paths, host, { skipDeps: false });
+  };
+  let conflict, noSudo, installed, aptFailed, installArgs;
+  let updateFailedOnly, bothFailed;
+  try {
+    process.env.PATH = bin + path.delimiter + saved.PATH;
+    process.env.APT_ARGS = aptArgs;
+    conflict = setup({ FAKE_INSTALLED: "libcurl4-gnutls-dev", FAKE_SUDO: "0" });
+    assert.ok(!fs.existsSync(aptArgs), "apt-get ran despite the conflict");
+    if (!asRoot) noSudo = setup({ FAKE_INSTALLED: allButLldb, FAKE_SUDO: "1" });
+    installed = setup({
+      FAKE_INSTALLED: allButLldb,
+      FAKE_SUDO: "0",
+      FAKE_APT: "0",
+    });
+    installArgs = fs.readFileSync(aptArgs, "utf8").trim().split("\n");
+    aptFailed = setup({
+      FAKE_INSTALLED: allButLldb,
+      FAKE_SUDO: "0",
+      FAKE_APT: "100",
+    });
+    updateFailedOnly = setup({
+      FAKE_INSTALLED: allButLldb,
+      FAKE_SUDO: "0",
+      FAKE_APT: "0",
+      FAKE_APT_UPDATE: "100",
+    });
+    bothFailed = setup({
+      FAKE_INSTALLED: allButLldb,
+      FAKE_SUDO: "0",
+      FAKE_APT: "100",
+      FAKE_APT_UPDATE: "100",
+    });
+  } finally {
+    for (const k of [
+      "PATH",
+      "APT_ARGS",
+      "FAKE_INSTALLED",
+      "FAKE_SUDO",
+      "FAKE_APT",
+      "FAKE_APT_UPDATE",
+    ]) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  }
+  assert.strictEqual(conflict.status, "needs_action");
+  assert.deepStrictEqual(conflict.errors[0].details, ["libcurl4-gnutls-dev"]);
+  assert.strictEqual(
+    conflict.errors[0].suggested_fix.command,
+    "sudo apt-get remove -y libcurl4-gnutls-dev",
+  );
+  if (noSudo) {
+    assert.strictEqual(noSudo.status, "needs_action");
+    assert.deepStrictEqual(noSudo.errors[0].details, ["lldb"]);
+    assert.strictEqual(
+      noSudo.errors[0].suggested_fix.command,
+      "sudo apt-get install -y --no-remove lldb",
+    );
+  }
+  assert.strictEqual(installArgs.length, 2);
+  assert.strictEqual(installArgs[0], "-o DPkg::Lock::Timeout=300 update");
+  assert.strictEqual(
+    installArgs[1],
+    "-o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install -y --no-remove lldb",
+  );
+  // apt succeeded, so setup went on to clone and failed there.
+  assert.match(installed.errors[0].message, /clone/);
+  assert.strictEqual(aptFailed.errors[0].error_category, "execution_error");
+  assert.match(
+    aptFailed.errors[0].message,
+    /Step 'apt-get install' failed \(exit 100\)/,
+  );
+  assert.match(JSON.stringify(aptFailed), /dpkg lock/);
+  assert.doesNotMatch(JSON.stringify(aptFailed), /update failed/);
+  // A failed update alone does not stop the install; setup goes on to clone.
+  assert.match(updateFailedOnly.errors[0].message, /clone/);
+  assert.match(bothFailed.errors[0].message, /'apt-get install' failed/);
+  assert.match(
+    JSON.stringify(bothFailed),
+    /apt-get update failed too \(exit 100\)/,
+  );
+});
+
 (async () => {
   for (const t of pending) await t();
   console.log(`\n${passed} passed, ${failed} failed`);

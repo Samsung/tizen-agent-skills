@@ -122,7 +122,8 @@ All three hosts are verified, and lldb and VS Code debugging work on all of them
   `Dali::Application::New` symbol.
 - C# NUI apps are not covered.
 - The first `setup` needs about 35–45 minutes and about 6 GB of disk (measured on macOS).
-- On Ubuntu the runner never runs `sudo`. You run the `sudo apt-get install` line it gives you.
+- On Ubuntu the runner installs the apt packages itself when it runs as root or with passwordless
+  sudo. Otherwise you run the `sudo apt-get install` line it gives you.
 
 ## Which environment to use
 

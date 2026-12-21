@@ -74,8 +74,8 @@ click in the app window before `--timeout`: tell them before running.
 ## Output
 - `check`: `host`, `dali_env_ready`, `revisions`, `missing_tools`, `next_step`.
 - `setup`: `dali_env`, `setenv`, `revisions`, `logs`. `revisions` gives each DALi repository its
-  `url`, `branch` (`null` on a checked-out tag), `tag`, `commit`, `date` and `subject`; report them. On Ubuntu, missing apt packages come back as
-  `needs_action` with the `sudo apt-get install` line in `suggested_fix.command` for the user —
+  `url`, `branch` (`null` on a checked-out tag), `tag`, `commit`, `date` and `subject`; report them. On Ubuntu, missing apt packages are installed when
+  setup runs as root or with passwordless sudo; otherwise they come back as `needs_action` with the `sudo apt-get install` line in `suggested_fix.command` for the user —
   never run sudo yourself.
 - `create`: `project_path`, `template`, `files` (with `.vscode/launch.json`/`tasks.json`).
 - `test`: `total`, `passed`, `log`; on `test_failed`, `errors[0].details` holds every failed
