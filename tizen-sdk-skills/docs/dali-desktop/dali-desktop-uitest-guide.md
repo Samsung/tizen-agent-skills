@@ -108,11 +108,12 @@ click  counter-reset
 expect counter-value Count: 0
 ```
 
-| 단계                            | 하는 일                                                        |
-| ------------------------------- | -------------------------------------------------------------- |
-| `click <automation-id>`         | 그 View의 가운데를 터치(누르고 뗌)하고, 클릭이 되었는지 확인   |
-| `expect <automation-id> <text>` | 그 `Label`의 글자가 `<text>`와 정확히 같은지 확인              |
-| `wait <ms>`                     | 정해진 시간만큼 기다림 (애니메이션, 이미지 로딩, 화면 전환 등) |
+| 단계                            | 하는 일                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `click <automation-id>`         | 그 View의 가운데를 터치(누르고 뗌)하고, 클릭이 되었는지 확인                                     |
+| `expect <automation-id> <text>` | 그 `Label`의 글자가 `<text>`와 정확히 같은지 확인                                                |
+| `wait <ms>`                     | 정해진 시간만큼 기다림 (애니메이션, 이미지 로딩, 화면 전환 등)                                   |
+| `capture <filename>`            | 그 순간의 창을 `build-uitest/<filename>`로 저장하고 파일이 써질 때까지 기다림 (`.png` 자동 추가) |
 
 작성 요령:
 
@@ -202,7 +203,7 @@ mValueLabel.SetAutomationId("counter-value");
 | `click …: the view is hidden`                   | View나 그 부모가 숨겨져 있음               | 그 단계 전에 화면이 바뀌었는지 확인                                       |
 | `click …: the view is disabled`                 | 비활성 버튼 (`SetClickable(false)` 등)     | 앱 상태가 예상과 다른지 확인 (예: 0에서 `-` 버튼)                         |
 | `click …: the touch did not click it`           | 터치는 했지만 클릭으로 이어지지 않음       | 다른 View가 위를 덮고 있는지 스크린샷으로 확인                            |
-| `unknown step: …`                               | 스크립트 오타                              | `click`, `expect`, `wait`만 쓸 수 있음                                    |
+| `unknown step: …`                               | 스크립트 오타                              | `click`, `expect`, `wait`, `capture`만 쓸 수 있음                         |
 | `no result within 60s; it stopped after step N` | 앱이 멈췄거나 죽음                         | 아래 5.3 참고                                                             |
 | `the app ended after step N without a result`   | 앱이 중간에 종료됨                         | 로그 끝부분 확인, `debug` 동작으로 원인 찾기                              |
 | `the app exited with … after its result`        | 모든 단계는 끝났지만 종료 중에 비정상 종료 | 종료 처리(소멸자, 정리 코드) 확인                                         |
@@ -214,6 +215,12 @@ mValueLabel.SetAutomationId("counter-value");
 
 - **스크린샷**: 실패한 단계마다 그 순간의 창을 `build-uitest/uitest-<스크립트>-step<N>.png`로 저장하고,
   `details`의 해당 줄 끝에 `(screenshot: …)`로 경로를 붙입니다. 다음 실행 전에 이전 사진은 지워집니다.
+- **캡처**: `capture <filename>`은 성공·실패와 관계없이 스크립트의 그 시점 창을
+  `build-uitest/<filename>`로 저장합니다(`.png`가 없으면 붙임). 이름에는 영문자, 숫자, `.`, `_`, `-`만
+  쓸 수 있습니다. 이 단계는 파일이 써질 때까지 최대 5초 기다리고, DALi가 파일을 쓰지 못하거나 빈
+  파일이면 실패합니다. 이전 실행이 남긴 같은 이름의 파일은 먼저 지웁니다. 결과의 스크립트별
+  `captures`(`step`, `path`)에 모든 캡처가 나오고, 실패하면 `details`에 캡처마다 `captured …` 줄이
+  붙습니다. 두 스크립트가 같은 이름으로 캡처하면 파일을 서로 덮어씁니다.
 - **로그**: 스크립트별 전체 출력은 `build-uitest/uitest-<스크립트>.log`에 있습니다. 앱이 결과 없이
   끝나면 `details`에 로그 끝부분이 붙습니다. 매 프레임 찍히는 DALi `INFO` 줄은 뺍니다.
 

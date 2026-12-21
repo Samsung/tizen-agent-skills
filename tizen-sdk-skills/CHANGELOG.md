@@ -14,6 +14,16 @@ below use those release tags.
 
 ## [Unreleased]
 
+### Added
+
+- **DALi desktop UI test `capture <filename>` step.** A `uitests/*.txt` step that saves the
+  window at that point, pass or fail, as `build-uitest/<filename>` (`.png` added when missing;
+  letters, digits, `.`, `_` and `-` only), with the same `Dali::Capture` as the failure
+  screenshots. The step waits up to 5 seconds for the file and fails when none or an empty one is
+  written; a file from an earlier run is removed first. `uitest` lists the files in each script's
+  `captures`, and on failure adds a `captured …` line per file to `details`. Failure screenshots
+  and captures fall back to the window size `uitest` opened when the root layer reports none.
+
 ### Changed
 
 - **DALi desktop `setup` installs apt packages on Ubuntu.** As root or with passwordless sudo

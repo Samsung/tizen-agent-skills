@@ -55,7 +55,8 @@ the app has a `uitests/` folder. Add
 
 UI test requests ("UI 테스트", "test the UI") map to `uitest`: it builds with `-DDALI_UITEST=ON`
 in `build-uitest/` and runs each `uitests/*.txt` (`click <automation-id>`, `expect <automation-id>
-<text>`, `wait <ms>`) in the app window. An app without the hook (`#include "dali-uitest.h"`,
+<text>`, `wait <ms>`, `capture <filename>`) in the app window. `capture` saves the window as
+`build-uitest/<filename>` (`.png` added) and the result lists the files in each script's `captures`. An app without the hook (`#include "dali-uitest.h"`,
 `DALI_UITEST_ENABLE(application);` in `main()`, the `DALI_UITEST` CMake option) is refused with the
 lines to add. Other builds leave the hook out. A `click` fails on a hidden or disabled view, or
 when the touch does not click it.

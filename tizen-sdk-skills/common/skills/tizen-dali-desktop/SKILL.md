@@ -153,7 +153,11 @@ A project without `enable_testing()` and `add_test()` is refused: offer `create 
 **UI tests.** Map "UI 테스트", "통합 테스트", "버튼 눌러서 확인해줘" or "test the UI" for a DALi desktop
 app to `uitest`; "run the tests" with no kind given runs `test` and, when `uitests/` exists, `uitest`
 too. A script in `uitests/<name>.txt` has one step per line: `click <automation-id>`,
-`expect <automation-id> <text>` (a `Label`'s text) and `wait <ms>`; `#` starts a comment. The app
+`expect <automation-id> <text>` (a `Label`'s text), `wait <ms>` and `capture <filename>` (saves
+the window as `build-uitest/<filename>`, `.png` added; letters, digits, `.`, `_`, `-` only); `#`
+starts a comment. For "화면 캡처해줘" or "show me the screen after …", add `capture` steps where the
+screen should be seen, run `uitest`, and open each PNG in `captures` (success) or the `captured …`
+lines of `errors[0].details` (failure) with the file-reading tool. The app
 must include `src/dali-uitest.h` and call `DALI_UITEST_ENABLE(application);` in `main()` after
 creating its controller, and its `CMakeLists.txt` carries the `DALI_UITEST` option (off). `uitest`
 writes a missing header itself and, for the rest, refuses with the exact lines to add. It builds in

@@ -1501,9 +1501,14 @@ const UITEST_HEADER = `#pragma once
 //                                   does not click it (another view covers it)
 //   expect <automation-id> <text>   the view's text equals <text>
 //   wait   <ms>                     let an animation or a load finish
+//   capture <filename>              save the window as <filename> (.png added
+//                                   when missing) in the folder of
+//                                   DALI_UITEST_SHOTS; the step waits for the
+//                                   file and fails when it is not written
 // Each step prints a "UITEST ok|FAIL step N: ..." line and the run ends with
-// "UITEST RESULT PASS|FAIL"; then the app quits. With DALI_UITEST_SHOTS set, a
-// failed step saves the window as <DALI_UITEST_SHOTS>-step<N>.png and prints
+// "UITEST RESULT PASS|FAIL"; then the app quits. A capture step also prints
+// "UITEST CAPTURE step N: <path>". With DALI_UITEST_SHOTS set, a failed step
+// saves the window as <DALI_UITEST_SHOTS>-step<N>.png and prints
 // "UITEST SHOT step N: <path>".
 
 #ifdef DALI_UITEST
@@ -1516,6 +1521,7 @@ const UITEST_HEADER = `#pragma once
 #include <dali/public-api/adaptor-framework/capture.h>
 
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -1533,6 +1539,8 @@ namespace DaliUiTest
 // One step every TICK_MS. A worker thread wakes the event thread through
 // EventThreadCallback; Dali::Timer is not used because it never fires on macOS.
 constexpr int TICK_MS = 200;
+// How long a capture step waits for its PNG.
+constexpr int CAPTURE_WAIT_MS = 5000;
 
 class Runner : public Dali::ConnectionTracker
 {
@@ -1618,6 +1626,15 @@ private:
     {
       return;
     }
+    if(mCapturing)
+    {
+      if(++mCaptureWait > CAPTURE_WAIT_MS / TICK_MS)
+      {
+        mCapturing = false;
+        Report(mCaptureStep, false, "capture " + mCaptureName + ": no PNG within " + std::to_string(CAPTURE_WAIT_MS / 1000) + "s");
+      }
+      return;
+    }
     if(mPendingUp)
     {
       Feed(Dali::PointState::UP, mTouchAt);
@@ -1669,6 +1686,10 @@ private:
     {
       mSkip = std::atoi(id.c_str()) / TICK_MS;
       Report(index, true, "wait " + id);
+    }
+    else if(verb == "capture")
+    {
+      Capture(index, id);
     }
     else
     {
@@ -1769,6 +1790,88 @@ private:
     }
   }
 
+  // The window size to capture: the root layer's, or the size the window was
+  // opened with when the layer reports none.
+  Dali::Vector2 WindowSize()
+  {
+    const Dali::Vector3 size = mApplication.GetWindow().GetRootLayer().GetCurrentSize();
+    if(size.x > 0.0f && size.y > 0.0f)
+    {
+      return Dali::Vector2(size.x, size.y);
+    }
+    const char* width  = std::getenv("DALI_WINDOW_WIDTH");
+    const char* height = std::getenv("DALI_WINDOW_HEIGHT");
+    const int   w      = width ? std::atoi(width) : 0;
+    const int   h      = height ? std::atoi(height) : 0;
+    return w > 0 && h > 0 ? Dali::Vector2(w, h) : Dali::Vector2(1280.0f, 720.0f);
+  }
+
+  // A file name only: letters, digits, '.', '_' and '-', not starting with '.'.
+  static bool IsFileName(const std::string& name)
+  {
+    if(name.empty() || name[0] == '.')
+    {
+      return false;
+    }
+    for(char c : name)
+    {
+      if(!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '_' && c != '-')
+      {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // capture <filename>: saves the window beside the failure screenshots and
+  // holds the next step until the PNG is written.
+  void Capture(size_t index, const std::string& name)
+  {
+    if(!IsFileName(name))
+    {
+      Report(index, false, "capture " + name + ": give a file name (letters, digits, '.', '_', '-')");
+      return;
+    }
+    if(mShotPrefix.empty())
+    {
+      Report(index, false, "capture " + name + ": DALI_UITEST_SHOTS is not set");
+      return;
+    }
+    const size_t      slash = mShotPrefix.find_last_of("/\\\\");
+    const std::string dir   = slash == std::string::npos ? "" : mShotPrefix.substr(0, slash + 1);
+    const bool        png   = name.size() > 4 && name.compare(name.size() - 4, 4, ".png") == 0;
+    mCaptureName            = png ? name : name + ".png";
+    mCapturePath            = dir + mCaptureName;
+    // A file left by an earlier run must not pass for this one.
+    std::remove(mCapturePath.c_str());
+    mCaptureStep = index;
+    mCaptureWait = 0;
+    mCapturing   = true;
+    mCapture     = Dali::Capture::New();
+    mCapture.FinishedSignal().Connect(this, &Runner::OnCapture);
+    mCapture.Start(mApplication.GetWindow().GetRootLayer(), WindowSize(), mCapturePath.c_str());
+  }
+
+  void OnCapture(Dali::Capture capture, Dali::Capture::FinishState state)
+  {
+    if(!mCapturing || capture != mCapture)
+    {
+      return;
+    }
+    mCapturing = false;
+    std::ifstream   file(mCapturePath, std::ios::binary | std::ios::ate);
+    const long long bytes = file ? static_cast<long long>(file.tellg()) : 0;
+    const bool      saved = state == Dali::Capture::FinishState::SUCCEEDED;
+    if(saved && bytes > 0)
+    {
+      std::printf("UITEST CAPTURE step %zu: %s\\n", mCaptureStep + 1, mCapturePath.c_str());
+      std::fflush(stdout);
+      Report(mCaptureStep, true, "capture " + mCaptureName);
+      return;
+    }
+    Report(mCaptureStep, false, "capture " + mCaptureName + (saved ? ": the PNG is empty" : ": DALi could not capture the window"));
+  }
+
   // Saves the window as it looks when a step fails.
   void Shot(size_t index)
   {
@@ -1776,14 +1879,12 @@ private:
     {
       return;
     }
-    Dali::Layer         root    = mApplication.GetWindow().GetRootLayer();
-    const Dali::Vector3 size    = root.GetCurrentSize();
-    const std::string   path    = mShotPrefix + "-step" + std::to_string(index + 1) + ".png";
-    Dali::Capture       capture = Dali::Capture::New();
+    const std::string path    = mShotPrefix + "-step" + std::to_string(index + 1) + ".png";
+    Dali::Capture     capture = Dali::Capture::New();
     capture.FinishedSignal().Connect(this, &Runner::OnShot);
     mShots.emplace_back(capture, std::make_pair(index + 1, path));
     ++mShotsPending;
-    capture.Start(root, Dali::Vector2(size.x, size.y), path.c_str());
+    capture.Start(mApplication.GetWindow().GetRootLayer(), WindowSize(), path.c_str());
   }
 
   void OnShot(Dali::Capture capture, Dali::Capture::FinishState state)
@@ -1829,6 +1930,13 @@ private:
   std::vector<std::pair<Dali::Capture, std::pair<size_t, std::string>>> mShots;
   int                                                                    mShotsPending = 0;
   int                                                                    mFinishWait   = 0;
+  // capture steps
+  Dali::Capture mCapture;
+  bool          mCapturing   = false;
+  size_t        mCaptureStep = 0;
+  int           mCaptureWait = 0;
+  std::string   mCaptureName;
+  std::string   mCapturePath;
 };
 } // namespace DaliUiTest
 
@@ -2331,7 +2439,13 @@ function parseUitestLog(text) {
       m[2],
     ]),
   );
-  return { steps, result, errors, shots };
+  const captures = Object.fromEntries(
+    [...text.matchAll(/UITEST CAPTURE step (\d+): (.*?)\r?$/gm)].map((m) => [
+      Number(m[1]),
+      m[2],
+    ]),
+  );
+  return { steps, result, errors, shots, captures };
 }
 
 /**
@@ -2508,7 +2622,7 @@ async function uitest({
       "invalid_parameters",
       unreadable
         ? `${unreadable} does not exist.`
-        : `${projectDir} has no UI test scripts: add uitests/<name>.txt with click/expect/wait steps (see src/dali-uitest.h).`,
+        : `${projectDir} has no UI test scripts: add uitests/<name>.txt with click/expect/wait/capture steps (see src/dali-uitest.h).`,
       null,
       env.startTime,
     );
@@ -2564,6 +2678,10 @@ async function uitest({
       failed_steps: parsed.steps
         .filter((s) => !s.ok)
         .map((s) => ({ ...s, screenshot: parsed.shots[s.step] || null })),
+      captures: Object.entries(parsed.captures).map(([step, file]) => ({
+        step: Number(step),
+        path: file,
+      })),
       reason,
     });
   }
@@ -2576,6 +2694,10 @@ async function uitest({
         ...r.failed_steps.map(
           (s) =>
             `${path.basename(r.script)}: step ${s.step}: ${s.text}${s.screenshot ? ` (screenshot: ${s.screenshot})` : ""}`,
+        ),
+        ...r.captures.map(
+          (c) =>
+            `${path.basename(r.script)}: step ${c.step}: captured ${c.path}`,
         ),
         ...(r.reason
           ? [`${path.basename(r.script)}: ${r.reason}`, ...uitestLogTail(r.log)]
@@ -2601,6 +2723,7 @@ async function uitest({
         script: r.script,
         steps: r.steps,
         log: r.log,
+        captures: r.captures,
       })),
       status: "passed",
     },

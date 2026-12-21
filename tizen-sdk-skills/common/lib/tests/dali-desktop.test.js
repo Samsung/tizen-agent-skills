@@ -320,6 +320,35 @@ test("parseUitestLog reads steps, the result and errors through DALi log noise",
   );
 });
 
+test("parseUitestLog reads capture lines; the hook runs capture steps", () => {
+  const parsed = dali.parseUitestLog(
+    [
+      "UITEST CAPTURE step 1: /b/initial.png",
+      "UITEST ok step 1: capture initial.png",
+      "UITEST ok step 2: click a",
+      "UITEST CAPTURE step 3: /b/after.png\r",
+      "UITEST ok step 3: capture after.png",
+      "UITEST RESULT PASS (3 steps, 0 failed)",
+    ].join("\n"),
+  );
+  assert.deepStrictEqual(parsed.captures, {
+    1: "/b/initial.png",
+    3: "/b/after.png",
+  });
+  assert.deepStrictEqual(parsed.shots, {});
+  assert.deepStrictEqual(
+    dali.parseUitestLog("UITEST RESULT PASS").captures,
+    {},
+  );
+  const h = dali.UITEST_HEADER;
+  assert.ok(h.includes('verb == "capture"'));
+  // The C++ the template literal produces: escapes survive as written.
+  assert.ok(h.includes('std::printf("UITEST CAPTURE step %zu: %s\\n"'));
+  assert.ok(h.includes('find_last_of("/\\\\")'));
+  // An earlier run's file must not pass for this one.
+  assert.ok(h.includes("std::remove(mCapturePath.c_str());"));
+});
+
 test("uitestLogTail drops DALi INFO lines", () => {
   const log = path.join(tmpDir(), "uitest.log");
   fs.writeFileSync(

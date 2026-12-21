@@ -114,6 +114,7 @@ expect counter-value Count: 0
 | `click <automation-id>`         | Touches (presses and releases) the centre of the view and checks that it was clicked |
 | `expect <automation-id> <text>` | Checks that the `Label` shows exactly `<text>`                                       |
 | `wait <ms>`                     | Waits, for an animation, an image load or a screen change                            |
+| `capture <filename>`            | Saves the window as `build-uitest/<filename>` (`.png` added) and waits for the file  |
 
 Tips:
 
@@ -204,7 +205,7 @@ On failure, `errors[0].details` has one line per problem: script name, step numb
 | `click …: the view is hidden`                   | The view or a parent is hidden                | Did the screen change before that step?                                 |
 | `click …: the view is disabled`                 | A disabled button (`SetClickable(false)` …)   | Is the app in another state than expected (for example `-` at 0)?       |
 | `click …: the touch did not click it`           | Touched, but no click followed                | Check the screenshot for a view covering it                             |
-| `unknown step: …`                               | A typo in the script                          | Only `click`, `expect` and `wait` exist                                 |
+| `unknown step: …`                               | A typo in the script                          | Only `click`, `expect`, `wait` and `capture` exist                      |
 | `no result within 60s; it stopped after step N` | The app hung or crashed                       | See 5.3                                                                 |
 | `the app ended after step N without a result`   | The app quit midway                           | Read the log tail; find the cause with the `debug` action               |
 | `the app exited with … after its result`        | Every step ran, then it failed while quitting | Check shutdown code (destructors, clean-up)                             |
@@ -217,6 +218,12 @@ A failed step does not stop the script, so one run shows every wrong step.
 - **Screenshots**: each failed step saves the window as
   `build-uitest/uitest-<script>-step<N>.png` and ends its line in `details` with
   `(screenshot: …)`. The pictures of the previous run are removed first.
+- **Captures**: `capture <filename>` saves the window at that point of the script, pass or fail, as
+  `build-uitest/<filename>` (`.png` is added when missing). The name may hold only letters, digits,
+  `.`, `_` and `-`. The step waits up to 5 seconds for the file and fails when DALi writes none or
+  an empty one; a file left by an earlier run is removed first. The result lists every capture in
+  each script's `captures` (`step`, `path`), and on failure adds a `captured …` line per capture to
+  `details`. Two scripts that capture the same name overwrite each other's file.
 - **Logs**: each script's full output is in `build-uitest/uitest-<script>.log`. When the app ends
   without a result, `details` adds the end of the log, without the DALi `INFO` lines printed every
   frame.
