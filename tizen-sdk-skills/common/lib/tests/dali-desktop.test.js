@@ -1984,7 +1984,11 @@ test("Ubuntu setup: curl conflict, no sudo, apt install and apt failure", () => 
     "shift",
     'exec "$@"',
   ]);
-  script("apt-get", ['echo "$*" >> "$APT_ARGS"', 'exit "${FAKE_APT:-0}"']);
+  script("apt-get", [
+    'echo "$*" >> "$APT_ARGS"',
+    'case "$*" in *" update") exit "${FAKE_APT_UPDATE:-0}" ;; esac',
+    'exit "${FAKE_APT:-0}"',
+  ]);
   script("git", ["exit 1"]);
   const ws = tmpDir();
   const paths = dali.workspacePaths(ws);
@@ -2000,6 +2004,7 @@ test("Ubuntu setup: curl conflict, no sudo, apt install and apt failure", () => 
     return dali.setupLinux(env, paths, host, { skipDeps: false });
   };
   let conflict, noSudo, installed, aptFailed, installArgs;
+  let updateFailedOnly, bothFailed;
   try {
     process.env.PATH = bin + path.delimiter + saved.PATH;
     process.env.APT_ARGS = aptArgs;
@@ -2017,6 +2022,18 @@ test("Ubuntu setup: curl conflict, no sudo, apt install and apt failure", () => 
       FAKE_SUDO: "0",
       FAKE_APT: "100",
     });
+    updateFailedOnly = setup({
+      FAKE_INSTALLED: allButLldb,
+      FAKE_SUDO: "0",
+      FAKE_APT: "0",
+      FAKE_APT_UPDATE: "100",
+    });
+    bothFailed = setup({
+      FAKE_INSTALLED: allButLldb,
+      FAKE_SUDO: "0",
+      FAKE_APT: "100",
+      FAKE_APT_UPDATE: "100",
+    });
   } finally {
     for (const k of [
       "PATH",
@@ -2024,6 +2041,7 @@ test("Ubuntu setup: curl conflict, no sudo, apt install and apt failure", () => 
       "FAKE_INSTALLED",
       "FAKE_SUDO",
       "FAKE_APT",
+      "FAKE_APT_UPDATE",
     ]) {
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
@@ -2057,6 +2075,14 @@ test("Ubuntu setup: curl conflict, no sudo, apt install and apt failure", () => 
     /Step 'apt-get install' failed \(exit 100\)/,
   );
   assert.match(JSON.stringify(aptFailed), /dpkg lock/);
+  assert.doesNotMatch(JSON.stringify(aptFailed), /update failed/);
+  // A failed update alone does not stop the install; setup goes on to clone.
+  assert.match(updateFailedOnly.errors[0].message, /clone/);
+  assert.match(bothFailed.errors[0].message, /'apt-get install' failed/);
+  assert.match(
+    JSON.stringify(bothFailed),
+    /apt-get update failed too \(exit 100\)/,
+  );
 });
 
 (async () => {

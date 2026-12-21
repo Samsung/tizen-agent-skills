@@ -864,33 +864,36 @@ function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
         "-o",
         "DPkg::Lock::Timeout=300",
       ];
-      let res = runStep("apt", apt[0], [...apt.slice(1), "update"], opts);
-      if (res.ok) {
-        // --no-remove: fail rather than drop a conflicting installed package;
-        // confdef/confold: keep edited config files without prompting.
-        res = runStep(
-          "apt",
-          apt[0],
-          [
-            ...apt.slice(1),
-            "-o",
-            "Dpkg::Options::=--force-confdef",
-            "-o",
-            "Dpkg::Options::=--force-confold",
-            "install",
-            "-y",
-            "--no-remove",
-            ...missing,
-          ],
-          opts,
-        );
-      }
+      // A broken third-party source fails update, but the cached lists may
+      // still hold every package: try the install anyway.
+      const update = runStep("apt", apt[0], [...apt.slice(1), "update"], opts);
+      // --no-remove: fail rather than drop a conflicting installed package;
+      // confdef/confold: keep edited config files without prompting.
+      const res = runStep(
+        "apt",
+        apt[0],
+        [
+          ...apt.slice(1),
+          "-o",
+          "Dpkg::Options::=--force-confdef",
+          "-o",
+          "Dpkg::Options::=--force-confold",
+          "install",
+          "-y",
+          "--no-remove",
+          ...missing,
+        ],
+        opts,
+      );
       if (!res.ok) {
+        const updateNote = update.ok
+          ? ""
+          : ` apt-get update failed too (exit ${update.status}): check the apt sources it names in the log.`;
         return stepFailure(
           env,
           "apt-get install",
           res,
-          "Usual causes: another apt holds the dpkg lock, or apt would have to remove an installed package (--no-remove). Fix what the log shows, then re-run setup.",
+          `Usual causes: another apt holds the dpkg lock, or apt would have to remove an installed package (--no-remove).${updateNote} Fix what the log shows, then re-run setup.`,
         );
       }
     } else if (missing.length) {
