@@ -17,7 +17,8 @@
 
 - **Ubuntu에서 DALi desktop `setup`이 apt 패키지를 설치합니다.** root이거나 비밀번호 없는 sudo가
   있으면 macOS의 Homebrew처럼 `apt-get update`와 `apt-get install -y --no-remove`를 직접 실행합니다
-  (dpkg 잠금을 최대 5분 기다리고, 수정된 설정 파일은 유지). 그렇지 않으면 지금처럼 명령을 담은
+  (dpkg 잠금을 최대 5분 기다리고, 수정된 설정 파일은 유지). 외부 저장소 문제 등으로 `apt-get update`가
+  실패해도 install은 계속 진행합니다. 그렇지 않으면 지금처럼 명령을 담은
   `needs_action`을 돌려줍니다. apt가 git과 cmake를 설치하므로 Ubuntu에서는 setup 전에 둘이 없어도
   됩니다.
 

@@ -1961,7 +1961,7 @@ test("setup prechecks git/cmake on macOS, and on Linux only with --skip-deps", (
   assert.strictEqual(dali.setupToolsMissing("win32", true, none), false);
 });
 
-test("Ubuntu setup: curl conflict, no sudo, apt install and apt failure", () => {
+test("Ubuntu setup: curl conflict, no sudo, apt install, apt and update failures", () => {
   if (process.platform === "win32") return;
   // Stand-ins: dpkg-query reports FAKE_INSTALLED, `sudo -n true` exits
   // FAKE_SUDO, apt-get records its arguments, git fails so setup stops
