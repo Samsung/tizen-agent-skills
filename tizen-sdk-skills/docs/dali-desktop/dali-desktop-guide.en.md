@@ -621,6 +621,7 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 
 - [DALi desktop app UI test guide](dali-desktop-uitest-guide.en.md)
 - [DALi3 API lookup guide](dali-desktop-api-guide.en.md)
+- [DALi layers and the Tizen API](dali-desktop-architecture.en.md)
 - [GBS on macOS guide](../platform-gbs-macos-guide.en.md)
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - Skill reference: [SKILLS_REFERENCE.en.md](../SKILLS_REFERENCE.en.md) — 34. tizen-dali-desktop
