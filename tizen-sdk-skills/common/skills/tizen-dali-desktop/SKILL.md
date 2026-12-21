@@ -157,7 +157,9 @@ too. A script in `uitests/<name>.txt` has one step per line: `click <automation-
 the window as `build-uitest/<filename>`, `.png` added; letters, digits, `.`, `_`, `-` only); `#`
 starts a comment. For "화면 캡처해줘" or "show me the screen after …", add `capture` steps where the
 screen should be seen, run `uitest`, and open each PNG in `captures` (success) or the `captured …`
-lines of `errors[0].details` (failure) with the file-reading tool. The app
+lines of `errors[0].details` (failure) with the file-reading tool. When `uitest` refuses because
+`src/dali-uitest.h` "predates the capture step", show that message to the user and delete the
+header only after they agree: it may carry their own changes. The app
 must include `src/dali-uitest.h` and call `DALI_UITEST_ENABLE(application);` in `main()` after
 creating its controller, and its `CMakeLists.txt` carries the `DALI_UITEST` option (off). `uitest`
 writes a missing header itself and, for the rest, refuses with the exact lines to add. It builds in

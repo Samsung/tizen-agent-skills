@@ -1689,7 +1689,7 @@ private:
     }
     else if(verb == "capture")
     {
-      // A second word would otherwise be dropped without a word.
+      // Fail on a second word instead of ignoring it.
       std::string extra;
       std::getline(step >> std::ws, extra);
       if(extra.empty())
