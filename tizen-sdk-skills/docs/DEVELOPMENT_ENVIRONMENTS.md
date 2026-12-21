@@ -119,8 +119,8 @@ DALi3 C++ 앱을 에뮬레이터 없이 내 PC에서 개발합니다(`tizen-dali
   오류가 납니다.
 - C# NUI 앱은 다루지 않습니다.
 - 처음 `setup`에 약 35–45분, 디스크 약 6 GB가 필요합니다(macOS 측정값).
-- Ubuntu에서는 runner가 `sudo`를 실행하지 않습니다. 안내하는 `sudo apt-get install` 명령은 사용자가
-  직접 실행합니다.
+- Ubuntu에서는 root이거나 비밀번호 없이 sudo를 쓸 수 있으면 runner가 apt 패키지를 직접 설치합니다.
+  그렇지 않으면 안내하는 `sudo apt-get install` 명령을 사용자가 직접 실행합니다.
 
 ## 어떤 환경을 쓸까
 

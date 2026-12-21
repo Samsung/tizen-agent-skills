@@ -14,6 +14,22 @@ below use those release tags.
 
 ## [Unreleased]
 
+### Changed
+
+- **DALi desktop `setup` installs apt packages on Ubuntu.** As root or with passwordless sudo
+  it runs `apt-get update` and `apt-get install -y --no-remove` itself (waiting up to 5 minutes
+  for the dpkg lock and keeping edited config files), like Homebrew on macOS; otherwise it
+  still returns `needs_action` with the command. git and cmake are no longer required before
+  setup on Ubuntu, because apt installs them.
+
+### Fixed
+
+- **DALi desktop `setup` on Ubuntu.** The apt list asked for `libcurl4-gnutls-dev`, which
+  conflicts with the `libcurl4-openssl-dev` that `libefl-all-dev` needs, so the install never
+  succeeded; it now asks for `libcurl4-openssl-dev`. `libfreetype6-dev`, a virtual package that
+  was always reported missing, is now `libfreetype-dev`, and `lldb` is added for `debug`. An
+  installed `libcurl4-gnutls-dev` returns `needs_action` with the `apt-get remove` line.
+
 ## [1.14.0] — 2026-12-20
 
 ### Added

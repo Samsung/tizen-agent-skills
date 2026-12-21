@@ -64,8 +64,13 @@ Homebrew packages on macOS go outside it.
 ### Ubuntu
 
 `setup` checks the apt package list of [dalihub/dali-ci-env](https://github.com/dalihub/dali-ci-env).
-When packages are missing, the runner **does not run `sudo`**; it returns a `needs_action` result
-holding the `sudo apt-get install -y …` line for you to run. Run `setup` again afterwards.
+When packages are missing and setup runs as root or `sudo -n` works (passwordless sudo, or a
+password sudo still has cached), the runner runs `apt-get update` and
+`apt-get install -y --no-remove …` itself; the output goes to `logs/apt.log`. Otherwise it
+returns a `needs_action` result holding the `sudo apt-get install -y --no-remove …` line for you
+to run. `libefl-all-dev` needs `libcurl4-openssl-dev`, which conflicts with
+`libcurl4-gnutls-dev`: when the latter is installed, `setup` returns `needs_action` with
+`sudo apt-get remove -y libcurl4-gnutls-dev` first. Run `setup` again afterwards.
 
 ### Windows
 

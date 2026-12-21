@@ -112,7 +112,7 @@ flowchart LR
 | 호스트 | `setup`이 설치하는 빌드 도구 | 상태 |
 |--------|------------------------------|------|
 | macOS (Apple Silicon) | Homebrew + vcpkg | 검증됨 |
-| Ubuntu | apt 패키지 (안내하는 `sudo apt-get install` 명령은 직접 실행) | 검증됨 |
+| Ubuntu | apt 패키지 (root 또는 비밀번호 없는 sudo면 자동 설치, 아니면 안내하는 `sudo apt-get install` 명령을 직접 실행) | 검증됨 |
 | Windows | `winget`: Visual Studio 2022 Build Tools(C++), CMake, Ninja, Git | 검증됨 (lldb, VS Code 디버깅) |
 
 가장 오래 걸리는 "DALi 개발 환경 만들어줘"를 먼저 요청하고, 다음에 "HelloDali라는 DALi 앱 만들어서

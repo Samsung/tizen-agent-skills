@@ -63,9 +63,13 @@ RPM을 DALi3가 있는 기기나 에뮬레이터에 설치하세요(Tizen 10.0 �
 ### Ubuntu
 
 [dalihub/dali-ci-env](https://github.com/dalihub/dali-ci-env)의 apt 패키지 목록을 확인합니다. 빠진
-패키지가 있으면 runner는 **`sudo`를 실행하지 않고**, 사용자가 실행할
-`sudo apt-get install -y …` 명령을 담은 `needs_action` 결과를 돌려줍니다. 설치한 뒤 `setup`을 다시
-실행하면 됩니다.
+패키지가 있을 때 setup이 root로 실행되거나 `sudo -n`이 통하면(비밀번호 없는 sudo, 또는 sudo가 아직
+비밀번호를 기억하는 경우) runner가 `apt-get update`와 `apt-get install -y --no-remove …`를 직접
+실행하고, 출력은 `logs/apt.log`에 남깁니다. 그렇지 않으면 사용자가 실행할
+`sudo apt-get install -y --no-remove …` 명령을 담은 `needs_action` 결과를 돌려줍니다.
+`libefl-all-dev`는 `libcurl4-gnutls-dev`와 충돌하는 `libcurl4-openssl-dev`가 필요하므로, 앞의 것이
+설치되어 있으면 `setup`이 먼저 `sudo apt-get remove -y libcurl4-gnutls-dev`를 담은 `needs_action`을
+돌려줍니다. 설치한 뒤 `setup`을 다시 실행하면 됩니다.
 
 ### Windows
 

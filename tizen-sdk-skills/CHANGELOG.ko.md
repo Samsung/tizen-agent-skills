@@ -13,6 +13,22 @@
 
 ## [Unreleased]
 
+### 변경
+
+- **Ubuntu에서 DALi desktop `setup`이 apt 패키지를 설치합니다.** root이거나 비밀번호 없는 sudo가
+  있으면 macOS의 Homebrew처럼 `apt-get update`와 `apt-get install -y --no-remove`를 직접 실행합니다
+  (dpkg 잠금을 최대 5분 기다리고, 수정된 설정 파일은 유지). 그렇지 않으면 지금처럼 명령을 담은
+  `needs_action`을 돌려줍니다. apt가 git과 cmake를 설치하므로 Ubuntu에서는 setup 전에 둘이 없어도
+  됩니다.
+
+### 수정
+
+- **Ubuntu에서 DALi desktop `setup`.** apt 목록의 `libcurl4-gnutls-dev`가 `libefl-all-dev`에 필요한
+  `libcurl4-openssl-dev`와 충돌해 설치가 늘 실패했습니다. 이제 `libcurl4-openssl-dev`를 요청합니다.
+  항상 누락으로 나오던 가상 패키지 `libfreetype6-dev`는 `libfreetype-dev`로 바꾸고, `debug`용 `lldb`를
+  추가했습니다. `libcurl4-gnutls-dev`가 설치되어 있으면 `apt-get remove` 명령을 담은 `needs_action`을
+  돌려줍니다.
+
 ## [1.14.0] — 2026-12-20
 
 ### 추가

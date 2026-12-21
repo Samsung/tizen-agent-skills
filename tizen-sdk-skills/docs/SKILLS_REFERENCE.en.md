@@ -1626,7 +1626,7 @@ node <plugin>/lib/cli/dali-desktop-cli.js api    --query <Class|member|Class::me
 
 **Automated Steps:**
 
-1. `setup` — macOS: Homebrew packages (incl. `efl`) + vcpkg `arm64-osx`/`x64-osx`; Ubuntu: apt check (missing packages → `needs_action` with the `sudo apt-get` line, never run by the runner); Windows: `windows-dependencies/install.ps1`
+1. `setup` — macOS: Homebrew packages (incl. `efl`) + vcpkg `arm64-osx`/`x64-osx`; Ubuntu: apt packages (installed as root or with passwordless sudo; otherwise `needs_action` with the `sudo apt-get` line); Windows: `windows-dependencies/install.ps1`
 2. Clone the three repositories into `~/dali-workspace` and build them with CMake/Ninja (Debug) into `dali-env` (adaptor with `ENABLE_PROFILE=MACOS` on macOS); every step logs to `<workspace>/logs/<step>.log`
 3. `create` — `CMakeLists.txt` (pkg-config `dali3-ui-foundation`, `dali3-adaptor`) + `src/main.cpp` from the dali-ui sample + `.vscode/launch.json`/`tasks.json` for CodeLLDB; `--template counter` instead writes a counter app with its logic in `src/counter_model.h` (no DALi) and a CTest unit test in `tests/counter_model_test.cpp`, plus the UI test hook `src/dali-uitest.h` and `uitests/counter.txt`
 4. `run` — build, start the app detached with the dali-env runtime environment, wait for DALi start-up plus a 2 s grace period, return `pid`, `log` and `stop_command`

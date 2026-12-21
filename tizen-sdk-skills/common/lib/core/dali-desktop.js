@@ -827,6 +827,16 @@ function aptPrefix() {
   return spawnSync("sudo", ["-n", "true"]).status === 0 ? ["sudo", "-n"] : null;
 }
 
+/**
+ * Whether git/cmake must already be on PATH before setup. Windows setup
+ * installs both itself; Linux too, through apt, unless --skip-deps.
+ */
+function setupToolsMissing(platform, skipDeps, has) {
+  if (platform === "darwin") return !has("git");
+  if (platform === "linux") return skipDeps && (!has("git") || !has("cmake"));
+  return false;
+}
+
 function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
   const opts = { cwd: paths.workspace, logs: paths.logs, jobs };
   if (!skipDeps) {
@@ -875,7 +885,14 @@ function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
           opts,
         );
       }
-      if (!res.ok) return stepFailure(env, "apt-get install", res);
+      if (!res.ok) {
+        return stepFailure(
+          env,
+          "apt-get install",
+          res,
+          "Usual causes: another apt holds the dpkg lock, or apt would have to remove an installed package (--no-remove). Fix what the log shows, then re-run setup.",
+        );
+      }
     } else if (missing.length) {
       // sudo would prompt for a password, which this runner cannot answer.
       return env.needsAction({
@@ -989,12 +1006,7 @@ async function setup({
       env.startTime,
     );
   }
-  // Windows setup installs git and cmake itself; Linux too, through apt.
-  const needsTools =
-    host.platform === "darwin" ? !which("git")
-    : host.platform === "linux" ? skipDeps && (!which("git") || !which("cmake"))
-    : false;
-  if (needsTools) {
+  if (setupToolsMissing(host.platform, skipDeps, which)) {
     return formatError(
       COMMAND,
       "install_required",
@@ -4046,6 +4058,8 @@ module.exports = {
   package: packageApp,
   api,
   // exported for tests
+  setupLinux,
+  setupToolsMissing,
   scanHeader,
   docAbove,
   briefOf,
