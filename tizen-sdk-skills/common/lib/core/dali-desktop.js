@@ -828,13 +828,33 @@ function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
     const missing = missingAptPackages();
     const sudo = aptPrefix();
     if (missing.length && sudo) {
-      const apt = [...sudo, "env", "DEBIAN_FRONTEND=noninteractive", "apt-get"];
+      // Wait for a dpkg lock held by unattended-upgrades.
+      const apt = [
+        ...sudo,
+        "env",
+        "DEBIAN_FRONTEND=noninteractive",
+        "apt-get",
+        "-o",
+        "DPkg::Lock::Timeout=300",
+      ];
       let res = runStep("apt", apt[0], [...apt.slice(1), "update"], opts);
       if (res.ok) {
+        // --no-remove: fail rather than drop a conflicting installed package;
+        // confdef/confold: keep edited config files without prompting.
         res = runStep(
           "apt",
           apt[0],
-          [...apt.slice(1), "install", "-y", ...missing],
+          [
+            ...apt.slice(1),
+            "-o",
+            "Dpkg::Options::=--force-confdef",
+            "-o",
+            "Dpkg::Options::=--force-confold",
+            "install",
+            "-y",
+            "--no-remove",
+            ...missing,
+          ],
           opts,
         );
       }
