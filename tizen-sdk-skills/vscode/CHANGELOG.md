@@ -6,6 +6,8 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 
 ## [Unreleased]
 
+## [1.15.0] — 2026-12-21
+
 ## [1.14.0] — 2026-12-20
 
 ### Added

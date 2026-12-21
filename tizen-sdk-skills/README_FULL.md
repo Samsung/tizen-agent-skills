@@ -487,7 +487,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC s
 
 ### Project at a Glance
 
-Measured on 2026-12-20 against v1.14.0. Every row can be re-measured with the
+Measured on 2026-12-21 against v1.15.0. Every row can be re-measured with the
 command in the last column; update this table whenever a skill, agent, command
 or test suite is added.
 
@@ -503,7 +503,7 @@ or test suite is added.
 | VS Code extension tests | 145 cases in 3 files | `cd vscode && npm test` |
 | Hook tests | 261 cases | `bash common/hooks/hooks.test.sh` |
 | Integration TCs (`tests/tc/`) | 301 TCs in 294 YAML files — safe 76 / mutating 79 / device 146; approved 291 | `cd tests && node scripts/verify-doc-stats.mjs` |
-| Documentation | 246 Markdown files (`docs/` 107 in en/ko pairs), 69 SKILL.md | `git ls-files \| grep -c '\.md$'` |
+| Documentation | 248 Markdown files (`docs/` 109 in en/ko pairs), 69 SKILL.md | `git ls-files \| grep -c '\.md$'` |
 
 ### Releases
 
