@@ -16,7 +16,7 @@ nothing about the layers above.
 ┌──────────────────────────────┐
 │  App (e.g. CounterApp)        │
 ├──────────────────────────────┤
-│  dali-ui      UI controls      │  View, Label, Button, layouts
+│  dali-ui      UI controls      │  View, Label, TextButton, layouts
 ├──────────────────────────────┤
 │  dali-adaptor platform layer   │  Application, Window, Timer, input, GL/EGL
 ├──────────────────────────────┤
@@ -52,7 +52,7 @@ nothing about the layers above.
 Taking an app made with `create --template counter` as the example:
 
 - `Application` and the main loop come from the adaptor.
-- The `Label` that shows the number and the button `View`s come from ui.
+- The `Label` that shows the number and the `InteractiveView`s used as buttons come from ui.
 - `Vector4` color values, the Actor tree and drawing the screen are handled by core.
 
 The build follows the same order: core → adaptor → ui. `setup` builds them in this order when it
@@ -74,19 +74,20 @@ dali-core ───────────── no Tizen API
 
 In the adaptor sources (`dali/internal/<feature>/<platform>/`), each feature has a separate
 implementation per platform. The build picks one of them depending on the target platform. The
-Tizen implementations in dali-adaptor are listed below (as of `master`, December 2026).
+Tizen implementations in dali-adaptor are listed below (as of `master`, December 2026). Only `plugins/feedback` lives outside `dali/internal/`.
 
-| Feature folder | What it does | Tizen libraries it uses (from the `build/tizen` build files) |
-|---|---|---|
-| `adaptor/tizen`, `app-entity/tizen` | App lifecycle (create/pause/resume/terminate), main loop | `app-core-ui-cpp`, `app-core-tcore-cpp`, `appcore-common` |
-| `window-system/tizen` | Window management (Wayland) | `ecore-wl2`, `tizen-core-wl`, `tizen-extension-client` |
-| `input/tizen-wayland` | Touch, key and IME input | Wayland family |
-| `clipboard/tizen-wayland`, `drag-and-drop/tizen-wayland` | Clipboard, drag and drop | Wayland family |
-| `graphics/tizen` | GPU output and native buffers | EGL, Tizen buffers |
-| `accessibility/tizen` | Screen reader (AT-SPI) | — |
-| `sensor/tizen`, `system/tizen` | Sensors, system settings such as language and font | `feedback`, `mm-sound` and others |
-| `imaging/tizen`, `vector-animation/tizen`, `canvas-renderer/tizen` | Image decoding, Lottie animation, vector drawing | — |
-| `trace/tizen` | Performance tracing | — |
+| Feature folder                                                     | What it does                                                | Tizen libraries it uses (from the `build/tizen` build files) |
+| ------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| `adaptor/tizen`, `app-entity/tizen`                                | App lifecycle (create/pause/resume/terminate), main loop    | `app-core-ui-cpp`, `app-core-tcore-cpp`, `appcore-common`    |
+| `window-system/tizen`                                              | Window management (Wayland)                                 | `ecore-wl2`, `tizen-core-wl`, `tizen-extension-client`       |
+| `input/tizen-wayland`                                              | Touch, key and IME input                                    | Wayland family                                               |
+| `clipboard/tizen-wayland`, `drag-and-drop/tizen-wayland`           | Clipboard, drag and drop                                    | Wayland family                                               |
+| `graphics/tizen`                                                   | GPU output and native buffers                               | EGL, Tizen buffers                                           |
+| `accessibility/tizen`                                              | Screen reader (AT-SPI)                                      | —                                                            |
+| `sensor/tizen`, `system/tizen`                                     | Sensors, system settings such as language and font, logging | `capi-system-sensor`, `capi-system-system-settings`, `dlog`  |
+| `plugins/feedback`                                                 | Haptics and sound effects                                   | `feedback`, `mm-sound`                                       |
+| `imaging/tizen`, `vector-animation/tizen`, `canvas-renderer/tizen` | Image decoding, Lottie animation, vector drawing            | —                                                            |
+| `trace/tizen`                                                      | Performance tracing                                         | —                                                            |
 
 Because of this structure, the same app code (`Application`, `Window`, `View` and so on) works
 unchanged on macOS and on Tizen. Only the implementation under the adaptor changes.

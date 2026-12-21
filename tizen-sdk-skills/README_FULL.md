@@ -527,6 +527,7 @@ before the plugin moved to this repository are not republished here.
 - [DALi Desktop Development Guide](docs/dali-desktop/dali-desktop-guide.en.md) — DALi3 C++ apps in a desktop window on macOS, Ubuntu or Windows
 - [DALi Desktop App UI Test Guide](docs/dali-desktop/dali-desktop-uitest-guide.en.md) — UI test scripts for DALi desktop apps, step by step, and what each failure means
 - [DALi3 API Lookup Guide](docs/dali-desktop/dali-desktop-api-guide.en.md) — check a DALi3 API in the installed headers before writing code (`api --query`), and read deleted or missing APIs
+- [DALi Layers and the Tizen API](docs/dali-desktop/dali-desktop-architecture.en.md) — how dali-core, dali-adaptor and dali-ui are layered, where the Tizen API is used, and when an app needs it
 - [TV SDK Setup](docs/tv-setup/TV_SDK_SETUP.en.md)
 - [WSL Emulator Guide](docs/wsl/WSL_EMULATOR_GUIDE.en.md)
 - [RDS / Fast Deploy Plan](docs/rds/RDS_FAST_DEPLOY_PLAN.en.md)

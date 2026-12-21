@@ -15,6 +15,10 @@
 
 ### 추가
 
+- **DALi 계층 구조와 Tizen API 문서**(`docs/dali-desktop/dali-desktop-architecture.md`, 영문판 포함):
+  dali-core, dali-adaptor, dali-ui의 계층 관계, Tizen API는 dali-adaptor에서만 쓴다는 점, `package`가
+  데스크톱 바이너리를 변환하지 않고 같은 소스를 Tizen snapshot 저장소의 DALi3에 맞춰 다시 컴파일한다는 점,
+  앱에 Tizen API가 필요한 경우를 설명합니다.
 - **DALi desktop UI 테스트 `capture <filename>` 단계.** 성공·실패와 관계없이 그 시점의 창을
   `build-uitest/<filename>`로 저장하는 `uitests/*.txt` 단계입니다(`.png`가 없으면 붙이고, 이름에는
   영문자, 숫자, `.`, `_`, `-`만 사용). 실패 스크린샷과 같은 `Dali::Capture`를 씁니다. 파일이 써질

@@ -505,6 +505,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC �
 - [DALi 데스크톱 개발 가이드](docs/dali-desktop/dali-desktop-guide.md) — macOS, Ubuntu, Windows에서 DALi3 C++ 앱을 데스크톱 창으로 개발
 - [DALi 데스크톱 앱 UI 테스트 가이드](docs/dali-desktop/dali-desktop-uitest-guide.md) — DALi 데스크톱 앱 UI 테스트 스크립트 따라하기와 실패 메시지별 대처
 - [DALi3 API 찾기 가이드](docs/dali-desktop/dali-desktop-api-guide.md) — 코드를 쓰기 전에 설치된 헤더에서 DALi3 API 확인(`api --query`), 삭제되거나 없는 API 읽는 법
+- [DALi 계층 구조와 Tizen API](docs/dali-desktop/dali-desktop-architecture.md) — dali-core, dali-adaptor, dali-ui의 계층 관계, Tizen API가 쓰이는 곳, 앱에 Tizen API가 필요한 경우
 - [TV SDK 설정](docs/tv-setup/TV_SDK_SETUP.md)
 - [WSL 에뮬레이터 가이드](docs/wsl/WSL_EMULATOR_GUIDE.md)
 

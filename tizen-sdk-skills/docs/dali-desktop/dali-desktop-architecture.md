@@ -14,7 +14,7 @@ DALi는 세 개의 층으로 쌓여 있습니다. 위층은 아래층만 쓰고,
 ┌──────────────────────────────┐
 │  앱 (예: CounterApp)          │
 ├──────────────────────────────┤
-│  dali-ui      UI 부품          │  View, Label, Button, 레이아웃
+│  dali-ui      UI 부품          │  View, Label, TextButton, 레이아웃
 ├──────────────────────────────┤
 │  dali-adaptor 플랫폼 연결       │  Application, Window, Timer, 입력, GL/EGL
 ├──────────────────────────────┤
@@ -48,7 +48,7 @@ DALi는 세 개의 층으로 쌓여 있습니다. 위층은 아래층만 쓰고,
 `create --template counter`로 만든 앱을 예로 들면 다음과 같습니다.
 
 - `Application`과 메인 루프는 adaptor에서 옵니다.
-- 숫자를 보여 주는 `Label`과 버튼 `View`는 ui에서 옵니다.
+- 숫자를 보여 주는 `Label`과 버튼으로 쓰는 `InteractiveView`는 ui에서 옵니다.
 - `Vector4` 색상 값과 Actor 트리, 화면 그리기는 core가 맡습니다.
 
 빌드도 이 순서대로 core → adaptor → ui로 진행됩니다. `setup`이 `dali-env`를 만들 때 이 순서로
@@ -70,19 +70,20 @@ dali-core ───────────── Tizen API 없음
 
 adaptor 소스(`dali/internal/<기능>/<플랫폼>/`)를 보면, 같은 기능을 플랫폼마다 따로 구현해 두었습니다.
 빌드할 때 어느 플랫폼으로 빌드하느냐에 따라 그중 하나가 들어갑니다. dali-adaptor의 Tizen 구현은
-다음과 같습니다(2026년 12월 `master` 기준).
+다음과 같습니다(2026년 12월 `master` 기준). `plugins/feedback`만 `dali/internal/` 밖에 있습니다.
 
-| 기능 폴더 | 하는 일 | 쓰는 Tizen 라이브러리 (`build/tizen` 빌드 설정 기준) |
-|---|---|---|
-| `adaptor/tizen`, `app-entity/tizen` | 앱 생명주기(create/pause/resume/terminate), 메인 루프 | `app-core-ui-cpp`, `app-core-tcore-cpp`, `appcore-common` |
-| `window-system/tizen` | 창 관리 (Wayland) | `ecore-wl2`, `tizen-core-wl`, `tizen-extension-client` |
-| `input/tizen-wayland` | 터치, 키, IME 입력 | Wayland 계열 |
-| `clipboard/tizen-wayland`, `drag-and-drop/tizen-wayland` | 클립보드, 드래그 앤 드롭 | Wayland 계열 |
-| `graphics/tizen` | GPU 출력과 네이티브 버퍼 | EGL, Tizen 버퍼 |
-| `accessibility/tizen` | 스크린리더(AT-SPI) | — |
-| `sensor/tizen`, `system/tizen` | 센서, 언어·폰트 같은 시스템 설정 | `feedback`, `mm-sound` 등 |
-| `imaging/tizen`, `vector-animation/tizen`, `canvas-renderer/tizen` | 이미지 디코딩, Lottie 애니메이션, 벡터 그리기 | — |
-| `trace/tizen` | 성능 추적 | — |
+| 기능 폴더                                                          | 하는 일                                               | 쓰는 Tizen 라이브러리 (`build/tizen` 빌드 설정 기준)        |
+| ------------------------------------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------- |
+| `adaptor/tizen`, `app-entity/tizen`                                | 앱 생명주기(create/pause/resume/terminate), 메인 루프 | `app-core-ui-cpp`, `app-core-tcore-cpp`, `appcore-common`   |
+| `window-system/tizen`                                              | 창 관리 (Wayland)                                     | `ecore-wl2`, `tizen-core-wl`, `tizen-extension-client`      |
+| `input/tizen-wayland`                                              | 터치, 키, IME 입력                                    | Wayland 계열                                                |
+| `clipboard/tizen-wayland`, `drag-and-drop/tizen-wayland`           | 클립보드, 드래그 앤 드롭                              | Wayland 계열                                                |
+| `graphics/tizen`                                                   | GPU 출력과 네이티브 버퍼                              | EGL, Tizen 버퍼                                             |
+| `accessibility/tizen`                                              | 스크린리더(AT-SPI)                                    | —                                                           |
+| `sensor/tizen`, `system/tizen`                                     | 센서, 언어·폰트 같은 시스템 설정, 로그                | `capi-system-sensor`, `capi-system-system-settings`, `dlog` |
+| `plugins/feedback`                                                 | 진동, 효과음                                          | `feedback`, `mm-sound`                                      |
+| `imaging/tizen`, `vector-animation/tizen`, `canvas-renderer/tizen` | 이미지 디코딩, Lottie 애니메이션, 벡터 그리기         | —                                                           |
+| `trace/tizen`                                                      | 성능 추적                                             | —                                                           |
 
 이 구조 덕분에 같은 앱 코드(`Application`, `Window`, `View` 등)를 맥에서도 Tizen에서도 그대로 쓸 수
 있습니다. 바뀌는 것은 adaptor 아래쪽 구현뿐입니다.
