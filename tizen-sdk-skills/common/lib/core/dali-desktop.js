@@ -130,6 +130,8 @@ const APT_PACKAGES = [
   "lldb",
 ];
 
+const CURL_CONFLICT = "libcurl4-gnutls-dev";
+
 const APP_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 const READY_MARKER = "Adaptor::Start: Started";
 const GRACE_MS = 2000;
@@ -807,13 +809,16 @@ function setupMacos(env, paths, host, { skipDeps, jobs, latest }) {
   return null;
 }
 
-function missingAptPackages() {
-  return APT_PACKAGES.filter(
-    (p) =>
-      spawnSync("dpkg-query", ["-W", "-f=${Status}", p], {
-        encoding: "utf8",
-      }).stdout?.includes("install ok installed") !== true,
+function aptInstalled(pkg) {
+  return (
+    spawnSync("dpkg-query", ["-W", "-f=${Status}", pkg], {
+      encoding: "utf8",
+    }).stdout?.includes("install ok installed") === true
   );
+}
+
+function missingAptPackages() {
+  return APT_PACKAGES.filter((p) => !aptInstalled(p));
 }
 
 /** [] as root, ["sudo", "-n"] with passwordless sudo, otherwise null. */
@@ -826,6 +831,18 @@ function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
   const opts = { cwd: paths.workspace, logs: paths.logs, jobs };
   if (!skipDeps) {
     const missing = missingAptPackages();
+    // libefl-all-dev needs libcurl4-openssl-dev, which conflicts with this.
+    if (missing.length && aptInstalled(CURL_CONFLICT)) {
+      return env.needsAction({
+        ...ERROR_CODES.INSTALL_REQUIRED,
+        message: `${CURL_CONFLICT} conflicts with libcurl4-openssl-dev, which libefl-all-dev needs. Remove it, then re-run setup.`,
+        details: [CURL_CONFLICT],
+        suggested_fix: {
+          command: `sudo apt-get remove -y ${CURL_CONFLICT}`,
+          auto_fixable: false,
+        },
+      });
+    }
     const sudo = aptPrefix();
     if (missing.length && sudo) {
       // Wait for a dpkg lock held by unattended-upgrades.
@@ -866,7 +883,7 @@ function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
         message: `${missing.length} Ubuntu package(s) are missing. Install them, then re-run setup.`,
         details: missing,
         suggested_fix: {
-          command: `sudo apt-get install -y ${missing.join(" ")}`,
+          command: `sudo apt-get install -y --no-remove ${missing.join(" ")}`,
           auto_fixable: false,
         },
       });
