@@ -8,6 +8,13 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 
 ## [1.15.0] — 2026-12-21
 
+The extension version tracks the updated skill and agent asset tree; the extension's own commands
+are unchanged. **(skills)** DALi desktop UI tests gain a `capture <filename>` step that saves the
+window at any point of a script as `build-uitest/<filename>`, and `uitest` returns the paths of
+the saved PNGs. DALi desktop `setup` on Ubuntu installs the apt packages itself when it runs as
+root or with passwordless sudo, and its package list now installs on Ubuntu 24.04. A new document
+explains the DALi layers and where the Tizen API is used.
+
 ## [1.14.0] — 2026-12-20
 
 ### Added
