@@ -111,14 +111,14 @@ const APT_PACKAGES = [
   "libfribidi-dev",
   "libharfbuzz-dev",
   "libhyphen-dev",
-  "libcurl4-gnutls-dev",
+  "libcurl4-openssl-dev",
   "libssl-dev",
   "libcairo2-dev",
   "libwebp-dev",
   "libuv1-dev",
   "libefl-all-dev",
   "libfontconfig1-dev",
-  "libfreetype6-dev",
+  "libfreetype-dev",
   "libpng-dev",
   "libx11-dev",
   "libx11-xcb-dev",
@@ -127,6 +127,7 @@ const APT_PACKAGES = [
   "libxfixes-dev",
   "libxi-dev",
   "libxrender-dev",
+  "lldb",
 ];
 
 const APP_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
@@ -815,12 +816,31 @@ function missingAptPackages() {
   );
 }
 
+/** [] as root, ["sudo", "-n"] with passwordless sudo, otherwise null. */
+function aptPrefix() {
+  if (process.getuid?.() === 0) return [];
+  return spawnSync("sudo", ["-n", "true"]).status === 0 ? ["sudo", "-n"] : null;
+}
+
 function setupLinux(env, paths, host, { skipDeps, jobs, latest }) {
   const opts = { cwd: paths.workspace, logs: paths.logs, jobs };
   if (!skipDeps) {
     const missing = missingAptPackages();
-    if (missing.length) {
-      // Installing system packages needs sudo, which this runner never runs.
+    const sudo = aptPrefix();
+    if (missing.length && sudo) {
+      const apt = [...sudo, "env", "DEBIAN_FRONTEND=noninteractive", "apt-get"];
+      let res = runStep("apt", apt[0], [...apt.slice(1), "update"], opts);
+      if (res.ok) {
+        res = runStep(
+          "apt",
+          apt[0],
+          [...apt.slice(1), "install", "-y", ...missing],
+          opts,
+        );
+      }
+      if (!res.ok) return stepFailure(env, "apt-get install", res);
+    } else if (missing.length) {
+      // sudo would prompt for a password, which this runner cannot answer.
       return env.needsAction({
         ...ERROR_CODES.INSTALL_REQUIRED,
         message: `${missing.length} Ubuntu package(s) are missing. Install them, then re-run setup.`,
@@ -932,11 +952,12 @@ async function setup({
       env.startTime,
     );
   }
-  // Windows setup installs git and cmake itself.
-  if (
-    host.platform !== "win32" &&
-    (!which("git") || (host.platform !== "darwin" && !which("cmake")))
-  ) {
+  // Windows setup installs git and cmake itself; Linux too, through apt.
+  const needsTools =
+    host.platform === "darwin" ? !which("git")
+    : host.platform === "linux" ? skipDeps && (!which("git") || !which("cmake"))
+    : false;
+  if (needsTools) {
     return formatError(
       COMMAND,
       "install_required",
