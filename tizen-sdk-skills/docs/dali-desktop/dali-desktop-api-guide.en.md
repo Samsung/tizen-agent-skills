@@ -228,6 +228,28 @@ namespace or enum a line belongs to. It records:
 Lines inside an inline function body are not members, and neither are C++ keywords or type names
 in template arguments (`Signal<void(View)>`).
 
+```mermaid
+flowchart LR
+  H[Read headers] --> I[In-memory index] --> S[Match the name] --> R[Result]
+  S -. none .-> G[Similar names]
+```
+
+What it reads stays in memory:
+
+- `scopes`: class, enum and namespace definitions by name;
+- `members`: each member's name, owning class, file and line;
+- `files`: the lines of each file, used to attach the declaration and comment to a match.
+
+To find `View::SetRequestedWidth`, it:
+
+1. splits the query at `::` into a class (`View`) and a name (`SetRequestedWidth`);
+2. follows `View`'s base classes into an inheritance chain (`View` → `Actor` → …, at most 12);
+3. keeps the members of those classes whose name is **exactly** the same;
+4. orders them nearest class first, then `public-api`, `devel-api` and the rest.
+
+With no match, it collects class and member names that contain the query, ignoring case, and returns
+the shortest first. It does no typo correction or semantic (embedding) search.
+
 Measured on the pinned headers:
 
 - Every `X::Y` name used in `dali-ui/samples` that belongs to a DALi class or namespace is found.
