@@ -18,10 +18,10 @@ below use those release tags.
 
 - **DALi desktop `setup` installs apt packages on Ubuntu.** As root or with passwordless sudo
   it runs `apt-get update` and `apt-get install -y --no-remove` itself (waiting up to 5 minutes
-  for the dpkg lock and keeping edited config files), like Homebrew on macOS; a failed
+  for the dpkg lock and keeping edited config files), like Homebrew on macOS. A failed
   `apt-get update`, such as from a broken third-party source, does not stop the install.
-  Otherwise it still returns `needs_action` with the command. git and cmake are no longer required before
-  setup on Ubuntu, because apt installs them.
+  Without root or passwordless sudo it still returns `needs_action` with the command. git and
+  cmake are no longer required before setup on Ubuntu, because apt installs them.
 
 ### Fixed
 
