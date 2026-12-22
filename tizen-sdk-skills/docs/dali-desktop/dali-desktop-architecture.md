@@ -8,20 +8,46 @@
 
 ## 1. 세 계층
 
-DALi는 세 개의 층으로 쌓여 있습니다. 위층은 아래층만 쓰고, 아래층은 위층을 모릅니다.
+DALi3는 dali-core, dali-adaptor, dali-ui 세 저장소로 이뤄집니다. 세 저장소의 관계는 두 가지로 볼 수
+있습니다. 하나는 코드 의존 관계(누가 누구를 가져다 쓰는가)이고, 다른 하나는 실행 흐름(화면을 그릴 때
+호출이 어떤 순서로 지나가는가)입니다. 두 그림의 순서가 다르므로 나눠서 봅니다.
+
+### 코드 의존 관계
+
+화살표 `A → B`는 "A가 B를 가져다 쓴다(include하고 링크한다)"는 뜻입니다.
 
 ```
-┌──────────────────────────────┐
-│  앱 (예: CounterApp)          │
-├──────────────────────────────┤
-│  dali-ui      UI 부품          │  View, Label, TextButton, 레이아웃
-├──────────────────────────────┤
-│  dali-adaptor 플랫폼 연결       │  Application, Window, Timer, 입력, GL/EGL
-├──────────────────────────────┤
-│  dali-core    엔진             │  Actor, 장면 그래프, Animation, 렌더링
-└──────────────────────────────┘
-        ↓ OS: macOS / Linux / Windows / Tizen
+dali-ui ─────────→ dali-adaptor ───→ OS (창, 입력, GL/EGL)
+   │                    │
+   └───→ dali-core ←────┘
 ```
+
+- dali-core는 adaptor도 ui도 모르고, OS도 직접 부르지 않습니다.
+- dali-adaptor는 core를 씁니다. OS를 직접 부르는 것은 adaptor뿐입니다.
+- dali-ui는 core와 adaptor를 모두 씁니다. 앱도 세 저장소를 모두 씁니다(1.4 참고).
+- 그래서 빌드 순서는 core → adaptor → ui입니다.
+
+core가 맨 아래에 있지만 OS 바로 위에 있는 것은 아닙니다. OS에 닿는 층은 adaptor입니다.
+
+### 실행 흐름 (한 프레임)
+
+```
+[이벤트 스레드]
+  OS 입력 → dali-adaptor → dali-core (터치 판정) → dali-ui → 앱 콜백
+  앱·ui가 Actor 속성을 바꿈 → dali-core 장면 트리에 기록
+
+[Update/Render 스레드, dali-adaptor가 돌림]
+  dali-adaptor ── Update()·Render() 호출 ──→ dali-core
+  dali-core ── Graphics API 호출 ──→ dali-adaptor의 구현 (GLES/EGL) ──→ OS·GPU
+```
+
+- 그리기만 보면 ui → core → adaptor → OS 순서입니다. core는 무엇을 그릴지 계산하고, 실제 GPU
+  호출은 adaptor의 구현이 합니다. 입력은 반대로 OS → adaptor → core → ui로 올라옵니다.
+- 프레임을 시작하는 쪽은 adaptor입니다. adaptor의 Update/Render 스레드
+  (`CombinedUpdateRenderController`)가 core의 `Update()`와 `Render()`를 부릅니다.
+- core는 그래픽 인터페이스(`dali/graphics-api/`)만 정해 둡니다. 그 구현은 adaptor의
+  `dali/internal/graphics/gles-impl/`에 있습니다. 그래서 core는 adaptor를 몰라도 adaptor 코드를
+  거쳐 그릴 수 있습니다.
 
 ### 1.1 dali-core (엔진)
 
@@ -61,11 +87,11 @@ Tizen API는 **dali-adaptor에서만** 씁니다. core와 ui는 Tizen API를 직
 ```
 앱 ──────────────── (원하면 앱이 Tizen C API를 직접 써도 됨)
 dali-ui ─────────── Tizen API 없음
+dali-core ───────── Tizen API 없음
 dali-adaptor
  ├ common/            공통 코드
  ├ macos/ ubuntu/ windows/ android/   ← 데스크톱 빌드는 이쪽
  └ tizen/ tizen-wayland/              ← Tizen 빌드에서 이쪽이 Tizen API를 부름
-dali-core ───────────── Tizen API 없음
 ```
 
 adaptor 소스(`dali/internal/<기능>/<플랫폼>/`)를 보면, 같은 기능을 플랫폼마다 따로 구현해 두었습니다.

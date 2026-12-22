@@ -9,21 +9,48 @@ know when you write a DALi app. For installing and running, see the
 
 ## 1. The three layers
 
-DALi is built in three layers. Each layer uses only the layers below it; a lower layer knows
-nothing about the layers above.
+DALi3 is made of three repositories: dali-core, dali-adaptor and dali-ui. There are two ways to
+look at how they relate. One is code dependency (which repository uses which). The other is runtime
+flow (the order calls pass through when the screen is drawn). The two give different orders, so
+they are shown separately.
+
+### Code dependency
+
+An arrow `A → B` means "A uses B (includes and links it)".
 
 ```
-┌──────────────────────────────┐
-│  App (e.g. CounterApp)        │
-├──────────────────────────────┤
-│  dali-ui      UI controls      │  View, Label, TextButton, layouts
-├──────────────────────────────┤
-│  dali-adaptor platform layer   │  Application, Window, Timer, input, GL/EGL
-├──────────────────────────────┤
-│  dali-core    engine           │  Actor, scene graph, Animation, rendering
-└──────────────────────────────┘
-        ↓ OS: macOS / Linux / Windows / Tizen
+dali-ui ─────────→ dali-adaptor ───→ OS (windows, input, GL/EGL)
+   │                    │
+   └───→ dali-core ←────┘
 ```
+
+- dali-core knows neither the adaptor nor ui, and never calls the OS directly.
+- dali-adaptor uses core. The adaptor is the only layer that calls the OS directly.
+- dali-ui uses both core and the adaptor. Apps also use all three (see 1.4).
+- That is why the build order is core → adaptor → ui.
+
+Core is at the bottom, but it does not sit on the OS. The layer that reaches the OS is the adaptor.
+
+### Runtime flow (one frame)
+
+```
+[Event thread]
+  OS input → dali-adaptor → dali-core (hit-test) → dali-ui → app callback
+  app/ui change Actor properties → recorded in the dali-core scene tree
+
+[Update/Render thread, run by dali-adaptor]
+  dali-adaptor ── calls Update()/Render() ──→ dali-core
+  dali-core ── calls the Graphics API ──→ dali-adaptor's implementation (GLES/EGL) ──→ OS/GPU
+```
+
+- For drawing alone, the order is ui → core → adaptor → OS. Core works out what to draw; the
+  adaptor's implementation makes the actual GPU calls. Input goes the other way: OS → adaptor →
+  core → ui.
+- The adaptor starts each frame. Its Update/Render thread (`CombinedUpdateRenderController`) calls
+  core's `Update()` and `Render()`.
+- Core only defines the graphics interface (`dali/graphics-api/`). Its implementation is in the
+  adaptor's `dali/internal/graphics/gles-impl/`. That is how core draws through adaptor code
+  without knowing the adaptor.
 
 ### 1.1 dali-core (engine)
 
@@ -65,11 +92,11 @@ The Tizen API is used **only in dali-adaptor**. Core and ui never call the Tizen
 ```
 App ──────────────── (an app may call the Tizen C API directly if it wants)
 dali-ui ─────────── no Tizen API
+dali-core ───────── no Tizen API
 dali-adaptor
  ├ common/            shared code
  ├ macos/ ubuntu/ windows/ android/   ← desktop builds use these
  └ tizen/ tizen-wayland/              ← Tizen builds use these, which call the Tizen API
-dali-core ───────────── no Tizen API
 ```
 
 In the adaptor sources (`dali/internal/<feature>/<platform>/`), each feature has a separate

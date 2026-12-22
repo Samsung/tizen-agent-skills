@@ -13,6 +13,13 @@
 
 ## [Unreleased]
 
+### 변경
+
+- **DALi 계층 구조 문서**: 1장이 계층을 두 가지로 보여 줍니다. 코드 의존 관계에서는 ui가 adaptor와
+  core를 쓰고, adaptor가 core를 쓰며, OS를 직접 부르는 것은 adaptor뿐입니다. 실행 흐름에서는 그리기가
+  ui → core → adaptor → OS 순서로 지나가고, 프레임은 adaptor의 Update/Render 스레드가 core를 불러
+  시작합니다. 예전 그림은 한 줄로 쌓아 core가 OS 바로 위에 있는 것처럼 보였습니다.
+
 ## [1.15.0] — 2026-12-21
 
 ### 추가
