@@ -159,7 +159,8 @@ adaptor 소스(`dali/internal/<기능>/<플랫폼>/`)를 보면, 같은 기능�
 
 Tizen C API는 DALi가 아니라 Tizen OS에 들어 있습니다. 기기와 에뮬레이터에는 실제 라이브러리(`.so`)가
 설치되어 있고, 앱은 실행될 때 그것을 불러 씁니다. 개발 PC에서는 Tizen SDK의 rootstrap(SDK로
-네이티브 앱을 빌드할 때 쓰는 헤더와 라이브러리 모음)에 있습니다. Tizen 10.0 64비트 에뮬레이터용은 다음 폴더입니다.
+네이티브 앱을 빌드할 때 쓰는 헤더와 라이브러리 모음)에 있습니다. Tizen 10.0 64비트 에뮬레이터용은
+다음 폴더입니다.
 
 ```
 <Tizen SDK>/platforms/tizen-10.0/tizen/rootstraps/tizen-10.0-emulator64.core/usr/
@@ -176,9 +177,8 @@ rootstrap의 `.so`는 **앱을 링크할 때만 쓰는 파일**입니다. 실행
 불러오는 단계에서 프로그램이 종료됩니다. 파일 안에서 외부 함수의 이름이 지워져 있기 때문입니다. 그래서
 rootstrap이 있어도 Tizen C API를 쓰는 앱을 데스크톱에서 실행할 수는 없습니다.
 
-rootstrap에는 DALi3가 없습니다. DALi 앱에서는 헤더를 찾아볼 때
-참고하면 됩니다. DALi 앱의 RPM은 rootstrap이 아니라 GBS의 빌드 환경(buildroot)에 설치된 DALi3와 Tizen C
-API로 빌드합니다(2.3 참고).
+rootstrap에는 DALi3가 없습니다. DALi 앱에서는 헤더를 찾아볼 때 참고하면 됩니다. DALi 앱의 RPM은
+rootstrap이 아니라 GBS의 빌드 환경(buildroot)에 설치된 DALi3와 Tizen C API로 빌드합니다(2.3 참고).
 
 ### 2.2 adaptor가 부르는 것과 앱이 부르는 것의 차이
 

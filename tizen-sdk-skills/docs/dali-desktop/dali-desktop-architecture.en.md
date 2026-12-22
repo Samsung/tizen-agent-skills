@@ -173,8 +173,8 @@ But such an app builds only for Tizen, so it cannot run on the desktop.
 
 The Tizen C API is part of the Tizen OS, not of DALi. Devices and emulators have the actual libraries
 (`.so`) installed, and an app loads them at run time. On a development PC they are in the Tizen SDK
-rootstrap, the set of headers and libraries for building native apps with the SDK. For the Tizen 10.0 64-bit emulator the
-folder is:
+rootstrap, the set of headers and libraries for building native apps with the SDK. For the Tizen 10.0
+64-bit emulator the folder is:
 
 ```
 <Tizen SDK>/platforms/tizen-10.0/tizen/rootstraps/tizen-10.0-emulator64.core/usr/
@@ -191,8 +191,9 @@ device or emulator. If you use `libdlog.so` from the Tizen 10.0 rootstrap on Ubu
 but it stops while loading the library, because the names of the external functions are erased in the
 file. So even with the rootstrap, an app that uses the Tizen C API cannot run on the desktop.
 
-The rootstrap does not contain DALi3. For a DALi app, use it to look up headers. The RPM of a DALi app is built not with the rootstrap but with the DALi3 and
-the Tizen C API installed in the GBS build environment (buildroot); see 2.3.
+The rootstrap does not contain DALi3. For a DALi app, use it to look up headers. The RPM of a DALi app
+is built not with the rootstrap but with the DALi3 and the Tizen C API installed in the GBS build
+environment (buildroot); see 2.3.
 
 ### 2.2 Calls from the adaptor and calls from an app
 
