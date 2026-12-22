@@ -186,6 +186,11 @@ folder is:
 | Launching another app | `appfw/app_control.h`  | `libcapi-appfw-app-control.so` |
 | Device information    | `system/system_info.h` | `libcapi-system-info.so`       |
 
+The `.so` files in the rootstrap are **for linking an app only**. The libraries that run are on the
+device or emulator. If you use `libdlog.so` from the Tizen 10.0 rootstrap on Ubuntu, the app links,
+but it stops while loading the library, because the names of the external functions are erased in the
+file. So even with the rootstrap, an app that uses the Tizen C API cannot run on the desktop.
+
 ### 2.2 Calls from the adaptor and calls from an app
 
 Both call libraries of the same Tizen OS. They differ in purpose and in what they can use.
@@ -216,8 +221,8 @@ Use the DALi API for features DALi has, and call the Tizen C API directly only f
 
 ### 2.3 Using the DALi API and the Tizen C API in one app
 
-One source file may include both, and one app may link both. The Tizen C API has no headers or
-libraries for the macOS desktop, though, so that code must be compiled only in the Tizen build. The
+One source file may include both, and one app may link both. The Tizen C API has no desktop
+version (macOS, Ubuntu or Windows), though, so that code must be compiled only in the Tizen build. The
 example below logs with `dlog` on Tizen and with `printf` on the desktop. `USE_TIZEN_API` is a name
 chosen for this example, not a macro that Tizen provides, and `MyApp` is the app target name.
 
@@ -265,6 +270,21 @@ cmake -S . -B build-rpm -DUSE_TIZEN_API=ON -DCMAKE_BUILD_TYPE=Release -DDALI_UIT
 `package` creates this spec file only when it is missing and never overwrites it, so your changes
 stay. For another API, replace `dlog` in the CMake and spec files with that API's pkg-config name
 (for example `capi-appfw-app-control`), or add the name next to it.
+
+The build compiles only the app sources. DALi and the Tizen C API are prebuilt libraries: the app
+checks the function signatures in their headers and then links to them. If you turn `USE_TIZEN_API` on
+for the desktop, the build stops at these steps:
+
+| Step                                     | macOS                                       | Ubuntu                                    |
+| ---------------------------------------- | ------------------------------------------- | ----------------------------------------- |
+| CMake configure                          | Fails: no pkg-config file for `dlog`        | Fails: no pkg-config file for `dlog`      |
+| Compile (SDK header paths given by hand) | Fails: Linux-only error numbers are missing | Works                                     |
+| Link (rootstrap `.so` given by hand)     | Not possible: the file is for Linux         | Works, with linker warnings               |
+| Run                                      | Not possible                                | Fails while loading the library (see 2.1) |
+
+GBS does not use Ubuntu's libraries even when it runs on Ubuntu. It installs the Tizen packages listed
+in `BuildRequires` into a separate Tizen build environment (buildroot) and builds there. So turn
+`USE_TIZEN_API` on only for the GBS build.
 
 Points to watch:
 

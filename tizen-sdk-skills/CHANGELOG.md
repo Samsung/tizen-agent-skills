@@ -26,7 +26,8 @@ below use those release tags.
 - **DALi layers document**: section 2 now shows the Tizen OS layer below dali-adaptor and explains
   where the Tizen C API lives (device and SDK rootstrap), how calls from the adaptor differ from calls
   an app makes itself, and how one app can use the DALi API and the Tizen C API together while still
-  building on the desktop.
+  building on the desktop. It also notes that the rootstrap libraries are for linking only, and at
+  which step a desktop build with the Tizen C API fails on macOS and Ubuntu.
 
 ## [1.15.0] — 2026-12-21
 

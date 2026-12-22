@@ -171,6 +171,11 @@ Tizen C API는 DALi가 아니라 Tizen OS에 들어 있습니다. 기기와 에�
 | 다른 앱 실행 | `appfw/app_control.h`  | `libcapi-appfw-app-control.so` |
 | 기기 정보    | `system/system_info.h` | `libcapi-system-info.so`       |
 
+rootstrap의 `.so`는 **앱을 링크할 때만 쓰는 파일**입니다. 실행용 라이브러리는 기기와 에뮬레이터에 따로
+있습니다. Tizen 10.0 rootstrap의 `libdlog.so`를 Ubuntu에서 써 보면 링크는 되지만, 실행하면 라이브러리를
+불러오는 단계에서 프로그램이 종료됩니다. 파일 안에서 외부 함수의 이름이 지워져 있기 때문입니다. 그래서
+rootstrap이 있어도 Tizen C API를 쓰는 앱을 데스크톱에서 실행할 수는 없습니다.
+
 ### 2.2 adaptor가 부르는 것과 앱이 부르는 것의 차이
 
 둘 다 같은 Tizen OS의 라이브러리를 부릅니다. 다른 점은 부르는 목적과 쓸 수 있는 범위입니다.
@@ -201,8 +206,8 @@ DALi에 있는 기능은 DALi API로 쓰고, DALi에 없는 기능만 Tizen C AP
 
 ### 2.3 한 앱에서 DALi API와 Tizen C API를 함께 쓰기
 
-한 파일에서 둘 다 include하고 링크해도 됩니다. 다만 Tizen C API의 헤더와 라이브러리는 맥 데스크톱용이
-없으므로, 그 코드는 Tizen 빌드에서만 컴파일되게 감싸야 합니다. 아래는 로그를 Tizen에서는 `dlog`로,
+한 파일에서 둘 다 include하고 링크해도 됩니다. 다만 Tizen C API는 데스크톱(macOS, Ubuntu,
+Windows)용이 없으므로, 그 코드는 Tizen 빌드에서만 컴파일되게 감싸야 합니다. 아래는 로그를 Tizen에서는 `dlog`로,
 데스크톱에서는 `printf`로 남기는 예입니다. `USE_TIZEN_API`는 Tizen이 제공하는 매크로가 아니라 이
 예에서 정한 이름이고, `MyApp`은 앱 타깃 이름입니다.
 
@@ -250,6 +255,21 @@ cmake -S . -B build-rpm -DUSE_TIZEN_API=ON -DCMAKE_BUILD_TYPE=Release -DDALI_UIT
 `package`는 이 spec 파일이 없을 때만 만들고 덮어쓰지 않으므로, 고친 내용은 그대로 남습니다. 다른 API를
 쓸 때는 CMake와 spec의 `dlog`를 그 API의 pkg-config 이름(예: `capi-appfw-app-control`)으로 바꾸거나
 추가합니다.
+
+빌드할 때 새로 컴파일되는 것은 앱 소스뿐입니다. DALi와 Tizen C API는 미리 빌드된 라이브러리이고, 앱은
+헤더로 함수 형식을 확인한 뒤 그 라이브러리에 링크됩니다. 데스크톱에서 `USE_TIZEN_API`를 켜면 다음
+단계에서 막힙니다.
+
+| 단계                                | macOS                                | Ubuntu                                        |
+| ----------------------------------- | ------------------------------------ | --------------------------------------------- |
+| CMake 설정                          | `dlog`의 pkg-config 파일이 없어 실패 | `dlog`의 pkg-config 파일이 없어 실패          |
+| 컴파일(SDK 헤더 경로를 직접 지정)   | Linux 전용 오류 번호가 없어 실패     | 성공                                          |
+| 링크(rootstrap의 `.so`를 직접 지정) | Linux용 파일이라 불가                | 성공(링커 경고가 나옴)                        |
+| 실행                                | 불가                                 | 라이브러리를 불러오는 단계에서 실패(2.1 참고) |
+
+GBS는 Ubuntu에서 돌더라도 Ubuntu의 라이브러리를 쓰지 않습니다. 별도의 Tizen 빌드 환경(buildroot)에
+`BuildRequires`로 적은 Tizen용 패키지를 설치하고 그 안에서 빌드합니다. 그래서 `USE_TIZEN_API`는 GBS
+빌드에서만 켭니다.
 
 주의할 점은 다음과 같습니다.
 

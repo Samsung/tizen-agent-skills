@@ -24,7 +24,8 @@
   (foundation, components, scene3d)를 다룹니다.
 - **DALi 계층 문서**: 2장 그림에 dali-adaptor 아래의 Tizen OS 층을 추가하고, Tizen C API가 있는 곳(기기와
   SDK rootstrap), adaptor가 부르는 것과 앱이 직접 부르는 것의 차이, 데스크톱 빌드를 유지하면서 한 앱에서
-  DALi API와 Tizen C API를 함께 쓰는 방법을 설명합니다.
+  DALi API와 Tizen C API를 함께 쓰는 방법을 설명합니다. rootstrap의 라이브러리가 링크 전용이라는 점과,
+  Tizen C API를 켠 데스크톱 빌드가 macOS와 Ubuntu에서 어느 단계에 실패하는지도 적었습니다.
 
 ## [1.15.0] — 2026-12-21
 
