@@ -159,7 +159,7 @@ Tizen implementations in dali-adaptor are listed below (as of `master`, December
 | `trace/tizen`                                                      | Performance tracing                                         | —                                                            |
 
 Because of this structure, the same app code (`Application`, `Window`, `View` and so on) works
-unchanged on macOS and on Tizen. Only the implementation under the adaptor changes.
+unchanged on the desktop and on Tizen. Only the implementation under the adaptor changes.
 
 `package` does not convert the desktop binary. It recompiles the same sources with GBS against the
 DALi3 in the Tizen snapshot repositories and builds an RPM. So in principle the RPM runs on a Tizen
@@ -173,7 +173,7 @@ But such an app builds only for Tizen, so it cannot run on the desktop.
 
 The Tizen C API is part of the Tizen OS, not of DALi. Devices and emulators have the actual libraries
 (`.so`) installed, and an app loads them at run time. On a development PC they are in the Tizen SDK
-rootstrap, the set of headers and libraries used for building. For the Tizen 10.0 64-bit emulator the
+rootstrap, the set of headers and libraries for building native apps with the SDK. For the Tizen 10.0 64-bit emulator the
 folder is:
 
 ```
@@ -191,8 +191,7 @@ device or emulator. If you use `libdlog.so` from the Tizen 10.0 rootstrap on Ubu
 but it stops while loading the library, because the names of the external functions are erased in the
 file. So even with the rootstrap, an app that uses the Tizen C API cannot run on the desktop.
 
-The rootstrap is for building native apps with the SDK, and it does not contain DALi3. For a DALi app,
-use it to look up headers. The RPM of a DALi app is built not with the rootstrap but with the DALi3 and
+The rootstrap does not contain DALi3. For a DALi app, use it to look up headers. The RPM of a DALi app is built not with the rootstrap but with the DALi3 and
 the Tizen C API installed in the GBS build environment (buildroot); see 2.3.
 
 ### 2.2 Calls from the adaptor and calls from an app
@@ -321,8 +320,8 @@ Mostly no. It depends on the features you build.
 - Logging (`dlog`), launching other apps (`app_control`), device information (`system_info`),
   network state, notifications, storage paths and privileges must be called through the Tizen C API
   directly.
-- Putting such code straight into the app breaks the macOS build. Keep Tizen-only code behind a
-  small interface: use a fake implementation on macOS and put the real one in the Tizen build only.
+- Putting such code straight into the app breaks the desktop build. Keep Tizen-only code behind a
+  small interface: use a fake implementation on the desktop and put the real one in the Tizen build only.
   This is the same approach the counter template uses when it moves the logic into
   `counter_model.h`.
 

@@ -145,7 +145,7 @@ adaptor 소스(`dali/internal/<기능>/<플랫폼>/`)를 보면, 같은 기능�
 | `imaging/tizen`, `vector-animation/tizen`, `canvas-renderer/tizen` | 이미지 디코딩, Lottie 애니메이션, 벡터 그리기         | —                                                           |
 | `trace/tizen`                                                      | 성능 추적                                             | —                                                           |
 
-이 구조 덕분에 같은 앱 코드(`Application`, `Window`, `View` 등)를 맥에서도 Tizen에서도 그대로 쓸 수
+이 구조 덕분에 같은 앱 코드(`Application`, `Window`, `View` 등)를 데스크톱에서도 Tizen에서도 그대로 쓸 수
 있습니다. 바뀌는 것은 adaptor 아래쪽 구현뿐입니다.
 
 `package`는 데스크톱 바이너리를 변환하지 않습니다. 같은 소스를 GBS로 Tizen snapshot 저장소의 DALi3에
@@ -158,8 +158,8 @@ adaptor 소스(`dali/internal/<기능>/<플랫폼>/`)를 보면, 같은 기능�
 ### 2.1 Tizen C API가 있는 곳
 
 Tizen C API는 DALi가 아니라 Tizen OS에 들어 있습니다. 기기와 에뮬레이터에는 실제 라이브러리(`.so`)가
-설치되어 있고, 앱은 실행될 때 그것을 불러 씁니다. 개발 PC에서는 Tizen SDK의 rootstrap(빌드용 헤더와
-라이브러리 모음)에 있습니다. Tizen 10.0 64비트 에뮬레이터용은 다음 폴더입니다.
+설치되어 있고, 앱은 실행될 때 그것을 불러 씁니다. 개발 PC에서는 Tizen SDK의 rootstrap(SDK로
+네이티브 앱을 빌드할 때 쓰는 헤더와 라이브러리 모음)에 있습니다. Tizen 10.0 64비트 에뮬레이터용은 다음 폴더입니다.
 
 ```
 <Tizen SDK>/platforms/tizen-10.0/tizen/rootstraps/tizen-10.0-emulator64.core/usr/
@@ -176,7 +176,7 @@ rootstrap의 `.so`는 **앱을 링크할 때만 쓰는 파일**입니다. 실행
 불러오는 단계에서 프로그램이 종료됩니다. 파일 안에서 외부 함수의 이름이 지워져 있기 때문입니다. 그래서
 rootstrap이 있어도 Tizen C API를 쓰는 앱을 데스크톱에서 실행할 수는 없습니다.
 
-rootstrap은 SDK로 네이티브 앱을 빌드할 때 쓰며, 그 안에 DALi3는 없습니다. DALi 앱에서는 헤더를 찾아볼 때
+rootstrap에는 DALi3가 없습니다. DALi 앱에서는 헤더를 찾아볼 때
 참고하면 됩니다. DALi 앱의 RPM은 rootstrap이 아니라 GBS의 빌드 환경(buildroot)에 설치된 DALi3와 Tizen C
 API로 빌드합니다(2.3 참고).
 
@@ -303,8 +303,8 @@ GBS는 Ubuntu에서 돌더라도 Ubuntu의 라이브러리를 쓰지 않습니�
 
 - 로그(`dlog`), 다른 앱 실행(`app_control`), 기기 정보(`system_info`), 네트워크 상태, 알림, 저장소
   경로, 권한 같은 기능은 Tizen C API로 직접 불러야 합니다.
-- 이런 코드를 앱에 그대로 넣으면 맥에서는 빌드가 안 됩니다. 그래서 Tizen 전용 코드는 작은 인터페이스
-  뒤로 분리해 두는 것이 좋습니다. 맥에서는 가짜 구현을 쓰고, Tizen 빌드에서만 실제 구현을 넣는
+- 이런 코드를 앱에 그대로 넣으면 데스크톱에서는 빌드가 안 됩니다. 그래서 Tizen 전용 코드는 작은 인터페이스
+  뒤로 분리해 두는 것이 좋습니다. 데스크톱에서는 가짜 구현을 쓰고, Tizen 빌드에서만 실제 구현을 넣는
   방식입니다. counter 템플릿이 로직을 `counter_model.h`로 분리해 둔 것과 같은 방식입니다.
 
 ### 3.3 알아 두면 좋은 경우
