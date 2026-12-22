@@ -9,45 +9,110 @@ know when you write a DALi app. For installing and running, see the
 
 ## 1. The three layers
 
-DALi is built in three layers. Each layer uses only the layers below it; a lower layer knows
-nothing about the layers above.
+DALi3 is made of three repositories: dali-core, dali-adaptor and dali-ui. There are two ways to
+look at how they relate. One is code dependency (which repository uses which). The other is runtime
+flow (the order calls pass through when the screen is drawn). The two give different orders, so
+they are shown separately.
+
+### 1.1 Code dependency
+
+An arrow `A → B` means "A uses B (includes and links it)".
 
 ```
-┌──────────────────────────────┐
-│  App (e.g. CounterApp)        │
-├──────────────────────────────┤
-│  dali-ui      UI controls      │  View, Label, TextButton, layouts
-├──────────────────────────────┤
-│  dali-adaptor platform layer   │  Application, Window, Timer, input, GL/EGL
-├──────────────────────────────┤
-│  dali-core    engine           │  Actor, scene graph, Animation, rendering
-└──────────────────────────────┘
-        ↓ OS: macOS / Linux / Windows / Tizen
+dali-ui ─────────→ dali-adaptor ───→ OS (windows, input, GL/EGL or Vulkan)
+   │                    │
+   └───→ dali-core ←────┘
 ```
 
-### 1.1 dali-core (engine)
+- dali-core knows neither the adaptor nor ui, and never calls the OS directly.
+- dali-adaptor uses core. The adaptor is the only layer that calls the OS directly.
+- dali-ui uses both core and the adaptor. Apps also use all three (see 1.6).
+- That is why the build order is core → adaptor → ui.
 
-- Handles the scene graph (the Actor tree), properties, Animation, Constraint, Renderer and touch
-  hit-testing.
-- Does not touch windows, the OS or GPU APIs directly. It only defines the interfaces it needs
-  (the Integration API); the adaptor supplies their implementations.
-- Runs on an event thread and an Update/Render thread.
+Core is at the bottom, but it does not sit on the OS. The layer that reaches the OS is the adaptor.
 
-### 1.2 dali-adaptor (platform layer)
+### 1.2 Runtime flow (one frame)
 
-- Implements the interfaces core defines, once per platform: windows, the graphics context
-  (GL/EGL or Vulkan), the main loop, input events, Timer, image decoding, and font/text shaping.
-- `Application` and `Window`, which apps use, live here.
+```
+[Event thread]
+  OS input → dali-adaptor → dali-core (hit-test; keys go to the Scene) → dali-ui → app callback
+  app/ui change Actor properties → recorded in the dali-core scene tree
+
+[Update/Render thread, run by dali-adaptor]
+  dali-adaptor ── calls Update()/Render() ──→ dali-core
+  dali-core ── calls the Graphics API ──→ dali-adaptor's implementation (GLES or Vulkan) ──→ OS/GPU
+```
+
+- For drawing alone, the order is ui → core → adaptor → OS. Core works out what to draw; the
+  adaptor's implementation makes the actual GPU calls. Input goes the other way: OS → adaptor →
+  core → ui.
+- The adaptor starts each frame. Its Update/Render thread (`CombinedUpdateRenderController`) calls
+  core's `Update()` and `Render()`.
+- Core only defines the graphics interface (`dali/graphics-api/`). Its implementation is in the
+  adaptor's `dali/internal/graphics/gles-impl/` (`vulkan-impl/` for Vulkan). That is how core draws
+  through adaptor code without knowing the adaptor.
+
+### 1.3 dali-core (engine)
+
+The engine that works out what to draw and how. It never touches windows, the OS or GPU APIs, so
+the same code runs on every platform.
+
+- **Scene graph**: manages the `Actor` tree and each Actor's properties, such as position, size,
+  color and opacity.
+- **Animation**: `Animation` and `Constraint` change property values over time or to follow other
+  values.
+- **Event handling**: hit-tests the touch and wheel input passed in by the adaptor to find the Actor
+  it lands on, and delivers it there. Key input is not hit-tested: it goes to the `Scene` key
+  signals, and ui's focus management decides which view gets it. Core also recognizes gestures
+  such as tap, pan and pinch and reports them as signals.
+- **Render preparation**: `Renderer`, `Shader`, `Texture` and `RenderTask` decide what to draw, and
+  core builds the draw commands for each frame. It never calls the GPU itself.
+- **Two threads**: app code runs on the event thread. Values changed there are sent as messages to
+  the Update/Render thread. The Update step computes animations and property values; the Render
+  step builds the draw commands.
+- **Contract with the adaptor**: core only defines the platform features it needs as interfaces
+  (graphics in `dali/graphics-api/`, the rest in `dali/integration-api/`). The adaptor passes the
+  implementations (`Graphics::Controller`, `PlatformAbstraction`, `RenderController`) when it
+  creates `Integration::Core`.
+
+### 1.4 dali-adaptor (platform layer)
+
+The layer that connects core to the real OS. Each feature has a separate implementation per
+platform (`dali/internal/<feature>/<platform>/`), and the build picks one of them.
+
+- **App lifecycle and main loop**: `Application` handles app start, pause, resume and terminate,
+  and runs the event loop. `Timer` also runs on this main loop.
+- **Windows**: `Window` creates the OS window and handles its size, orientation and focus. Each
+  window is tied to one core `Scene`.
+- **Input delivery**: turns OS mouse, touch, key and IME events into DALi events and passes them to
+  core.
+- **Graphics**: implements core's graphics interface with GLES (`gles-impl`) or Vulkan
+  (`vulkan-impl`), and owns the graphics context, such as EGL, and the output to the screen.
+- **Frame driving**: runs the Update/Render thread (`CombinedUpdateRenderController`), which calls
+  core's `Update()` and `Render()` every frame.
+- **Resources and system features**: image decoding, fonts and text shaping (`FontClient`,
+  `Shaping`), clipboard, drag and drop, screen capture (`Capture`), accessibility, sensors, and
+  system settings such as language and font.
 - The problem that `Dali::Timer` never fires on macOS comes from this layer's Mac implementation
   (`TimerMac`).
 
-### 1.3 dali-ui (UI controls)
+### 1.5 dali-ui (UI controls)
 
-- A UI control library built on core and the adaptor. It corresponds to DALi2's dali-toolkit.
-- Provides `View`, `Label`, buttons and layouts (`SetRequestedWidth`, `LayoutMode`).
+The UI library apps use directly to build the screen. It corresponds to DALi2's dali-toolkit. It
+is split into three libraries.
+
+- **dali-ui-foundation**: the base of the UI. It provides `View`, the base class of every UI
+  element; basic views (`Label`, `ImageView`, `InteractiveView`, `ScrollView`); layouts
+  (`FlexLayout`, `GridLayout`, `StackLayout`, `AbsoluteLayout`); focus management; styles; and
+  visual effects.
+- **dali-ui-components**: ready-made controls built on foundation: `TextButton`, `IconButton`,
+  `CheckBox`, `Switch`, `ProgressBar`, `Dialog`, `Toast`, `Navigator`, charts and a Markdown view.
+- **dali-ui-scene3d**: 3D views for models and cameras: `SceneView`, `Model3D` and `Camera3D`.
+- `View` derives from core's `CustomActor`. So a screen built with ui ends up as core's Actor tree,
+  and core does the drawing and hit-testing.
 - The layout decides position and size, so `View::SetPosition`/`SetSize` are deleted.
 
-### 1.4 Where each layer shows up in the counter app
+### 1.6 Where each layer shows up in the counter app
 
 Taking an app made with `create --template counter` as the example:
 
@@ -55,7 +120,7 @@ Taking an app made with `create --template counter` as the example:
 - The `Label` that shows the number and the `InteractiveView`s used as buttons come from ui.
 - `Vector4` color values, the Actor tree and drawing the screen are handled by core.
 
-The build follows the same order: core → adaptor → ui. `setup` builds them in this order when it
+`setup` builds the three repositories in the build order from 1.1 (core → adaptor → ui) when it
 creates `dali-env`.
 
 ## 2. Where the Tizen API is used
@@ -65,11 +130,11 @@ The Tizen API is used **only in dali-adaptor**. Core and ui never call the Tizen
 ```
 App ──────────────── (an app may call the Tizen C API directly if it wants)
 dali-ui ─────────── no Tizen API
+dali-core ───────── no Tizen API
 dali-adaptor
  ├ common/            shared code
  ├ macos/ ubuntu/ windows/ android/   ← desktop builds use these
  └ tizen/ tizen-wayland/              ← Tizen builds use these, which call the Tizen API
-dali-core ───────────── no Tizen API
 ```
 
 In the adaptor sources (`dali/internal/<feature>/<platform>/`), each feature has a separate

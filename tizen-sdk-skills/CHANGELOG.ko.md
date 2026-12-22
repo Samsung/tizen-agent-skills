@@ -13,6 +13,16 @@
 
 ## [Unreleased]
 
+### 변경
+
+- **DALi 계층 구조 문서**: 1장이 계층을 두 가지로 보여 줍니다. 코드 의존 관계에서는 ui가 adaptor와
+  core를 쓰고, adaptor가 core를 쓰며, OS를 직접 부르는 것은 adaptor뿐입니다. 실행 흐름에서는 그리기가
+  ui → core → adaptor → OS 순서로 지나가고, 프레임은 adaptor의 Update/Render 스레드가 core를 불러
+  시작합니다. 예전 그림은 한 줄로 쌓아 core가 OS 바로 위에 있는 것처럼 보였습니다. 1.3~1.5절은
+  각 계층의 역할을 더 자세히 설명합니다. core는 장면 그래프, 이벤트 판정, 렌더링 준비, 스레드,
+  인터페이스를, adaptor는 생명주기, 창, 입력, 그래픽, 프레임 구동, 시스템 기능을, ui는 세 라이브러리
+  (foundation, components, scene3d)를 다룹니다.
+
 ## [1.15.0] — 2026-12-21
 
 ### 추가
