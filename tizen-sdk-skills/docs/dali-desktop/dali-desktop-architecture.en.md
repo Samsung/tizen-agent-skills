@@ -125,7 +125,7 @@ creates `dali-env`.
 
 ## 2. Where the Tizen API is used
 
-The Tizen API is used **only in dali-adaptor**. Core and ui never call the Tizen API directly.
+Within DALi, **only dali-adaptor** uses the Tizen API. Core and ui never call the Tizen API directly.
 
 ```
 App ──────────────── (an app may call the Tizen C API directly if it wants)
@@ -159,7 +159,7 @@ Tizen implementations in dali-adaptor are listed below (as of `master`, December
 | `trace/tizen`                                                      | Performance tracing                                         | —                                                            |
 
 Because of this structure, the same app code (`Application`, `Window`, `View` and so on) works
-unchanged on macOS and on Tizen. Only the implementation under the adaptor changes.
+unchanged on the desktop and on Tizen. Only the implementation under the adaptor changes.
 
 `package` does not convert the desktop binary. It recompiles the same sources with GBS against the
 DALi3 in the Tizen snapshot repositories and builds an RPM. So in principle the RPM runs on a Tizen
@@ -167,14 +167,14 @@ device that has DALi3. The desktop binary itself does not run on Tizen. The Tize
 only DALi2, so the RPM does not run there.
 
 An app may also call the Tizen C API directly (for example `dlog`, `app_control`, `system_info`).
-But such an app builds only for Tizen, so it cannot run on the macOS desktop.
+But such an app builds only for Tizen, so it cannot run on the desktop.
 
 ### 2.1 Where the Tizen C API lives
 
 The Tizen C API is part of the Tizen OS, not of DALi. Devices and emulators have the actual libraries
 (`.so`) installed, and an app loads them at run time. On a development PC they are in the Tizen SDK
-rootstrap, the set of headers and libraries used for building. For the Tizen 10.0 64-bit emulator the
-folder is:
+rootstrap, the set of headers and libraries for building native apps with the SDK. For the Tizen 10.0
+64-bit emulator the folder is:
 
 ```
 <Tizen SDK>/platforms/tizen-10.0/tizen/rootstraps/tizen-10.0-emulator64.core/usr/
@@ -191,16 +191,20 @@ device or emulator. If you use `libdlog.so` from the Tizen 10.0 rootstrap on Ubu
 but it stops while loading the library, because the names of the external functions are erased in the
 file. So even with the rootstrap, an app that uses the Tizen C API cannot run on the desktop.
 
+The rootstrap does not contain DALi3. For a DALi app, use it to look up headers. The RPM of a DALi app
+is built not with the rootstrap but with the DALi3 and the Tizen C API installed in the GBS build
+environment (buildroot); see 2.3.
+
 ### 2.2 Calls from the adaptor and calls from an app
 
 Both call libraries of the same Tizen OS. They differ in purpose and in what they can use.
 
-|               | Called by dali-adaptor                                         | Called directly by an app                                                             |
-| ------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Purpose       | To run DALi on Tizen (windows, input, app lifecycle, sensors)  | To use features DALi lacks (launching another app, device information, notifications) |
-| Range         | Public C API and platform-internal libraries                   | Usually the public C API only                                                         |
-| In app code   | Hidden behind `Window` and `Application`                       | You write calls such as `app_control_*()` yourself                                    |
-| macOS desktop | Replaced by the `macos/` implementation, so it works unchanged | Does not build                                                                        |
+|             | Called by dali-adaptor                                                                   | Called directly by an app                                                             |
+| ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Purpose     | To run DALi on Tizen (windows, input, app lifecycle, sensors)                            | To use features DALi lacks (launching another app, device information, notifications) |
+| Range       | Public C API and platform-internal libraries                                             | Usually the public C API only                                                         |
+| In app code | Hidden behind `Window` and `Application`                                                 | You write calls such as `app_control_*()` yourself                                    |
+| Desktop     | Replaced by that platform's implementation (for example `macos/`), so it works unchanged | Does not build                                                                        |
 
 The Tizen 10.0 SDK rootstrap shows the difference in range:
 
@@ -290,10 +294,14 @@ Points to watch:
 
 - **Do not mix APIs that do the same job.** DALi's `Application` and `Window` manage the app
   lifecycle, the main loop and the window. Do not also call Tizen functions such as `ui_app_main()`.
-- **Change the UI only on the main thread.** If a Tizen callback runs on another thread, hand over to
-  the main thread with `Dali::EventThreadCallback` before you change a view such as `Label`.
+- **Change the UI only on the main thread.** If a Tizen callback runs on another thread, use
+  `Dali::EventThreadCallback`. Create the object on the main thread in advance, and call only
+  `Trigger()` from the Tizen callback. Change views such as `Label` in the function it calls on the
+  main thread.
 - **Some APIs need a privilege.** For example, launching another app with
   `app_control_send_launch_request()` needs `http://tizen.org/privilege/appmanager.launch`.
+  The RPM that `package` creates contains only the app binary and declares no privileges. Using such
+  an API needs extra packaging work, which this document does not cover.
 - **Split the files when the Tizen code grows.** Moving it behind an interface, as in 3.2, reads
   better than `#ifdef` in many places.
 
@@ -313,8 +321,8 @@ Mostly no. It depends on the features you build.
 - Logging (`dlog`), launching other apps (`app_control`), device information (`system_info`),
   network state, notifications, storage paths and privileges must be called through the Tizen C API
   directly.
-- Putting such code straight into the app breaks the macOS build. Keep Tizen-only code behind a
-  small interface: use a fake implementation on macOS and put the real one in the Tizen build only.
+- Putting such code straight into the app breaks the desktop build. Keep Tizen-only code behind a
+  small interface: use a fake implementation on the desktop and put the real one in the Tizen build only.
   This is the same approach the counter template uses when it moves the logic into
   `counter_model.h`.
 
