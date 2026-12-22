@@ -23,6 +23,10 @@ below use those release tags.
   each layer's role in more detail: core's scene graph, hit-testing, render preparation, threads and
   interfaces; the adaptor's lifecycle, windows, input, graphics, frame driving and system features;
   and ui's three libraries (foundation, components, scene3d).
+- **DALi layers document**: section 2 now shows the Tizen OS layer below dali-adaptor and explains
+  where the Tizen C API lives (device and SDK rootstrap), how calls from the adaptor differ from calls
+  an app makes itself, and how one app can use the DALi API and the Tizen C API together while still
+  building on the desktop.
 
 ## [1.15.0] — 2026-12-21
 

@@ -135,6 +135,10 @@ dali-adaptor
  ├ common/            shared code
  ├ macos/ ubuntu/ windows/ android/   ← desktop builds use these
  └ tizen/ tizen-wayland/              ← Tizen builds use these, which call the Tizen API
+─────────────────── below this line is the Tizen OS, not DALi
+Tizen platform libraries
+ ├ public Tizen C API   libdlog.so, libcapi-*.so, ...    ← called by apps and the adaptor
+ └ platform-internal    app-core-ui-cpp, mm-sound, ...   ← called by platform code such as the adaptor
 ```
 
 In the adaptor sources (`dali/internal/<feature>/<platform>/`), each feature has a separate
@@ -164,6 +168,114 @@ only DALi2, so the RPM does not run there.
 
 An app may also call the Tizen C API directly (for example `dlog`, `app_control`, `system_info`).
 But such an app builds only for Tizen, so it cannot run on the macOS desktop.
+
+### 2.1 Where the Tizen C API lives
+
+The Tizen C API is part of the Tizen OS, not of DALi. Devices and emulators have the actual libraries
+(`.so`) installed, and an app loads them at run time. On a development PC they are in the Tizen SDK
+rootstrap, the set of headers and libraries used for building. For the Tizen 10.0 64-bit emulator the
+folder is:
+
+```
+<Tizen SDK>/platforms/tizen-10.0/tizen/rootstraps/tizen-10.0-emulator64.core/usr/
+```
+
+| Feature               | Header (`include/`)    | Library (`lib64/`)             |
+| --------------------- | ---------------------- | ------------------------------ |
+| Logging               | `dlog/dlog.h`          | `libdlog.so`                   |
+| Launching another app | `appfw/app_control.h`  | `libcapi-appfw-app-control.so` |
+| Device information    | `system/system_info.h` | `libcapi-system-info.so`       |
+
+### 2.2 Calls from the adaptor and calls from an app
+
+Both call libraries of the same Tizen OS. They differ in purpose and in what they can use.
+
+|               | Called by dali-adaptor                                         | Called directly by an app                                                             |
+| ------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Purpose       | To run DALi on Tizen (windows, input, app lifecycle, sensors)  | To use features DALi lacks (launching another app, device information, notifications) |
+| Range         | Public C API and platform-internal libraries                   | Usually the public C API only                                                         |
+| In app code   | Hidden behind `Window` and `Application`                       | You write calls such as `app_control_*()` yourself                                    |
+| macOS desktop | Replaced by the `macos/` implementation, so it works unchanged | Does not build                                                                        |
+
+The Tizen 10.0 SDK rootstrap shows the difference in range:
+
+- **Included (apps can use them too)**: `dlog`, `capi-system-sensor`, `capi-system-system-settings`,
+  `feedback`, `ecore-wl2`
+- **Not included (for platform code)**: `app-core-ui-cpp`, `app-core-tcore-cpp`,
+  `tizen-extension-client`, `mm-sound`
+
+Example call paths:
+
+```
+Show a window       app → DALi Window → dali-adaptor → ecore-wl2, ... → Tizen
+Launch another app  app → app_control → Tizen            (does not go through DALi)
+Logging             app → dlog, adaptor → dlog           (each calls the same API)
+```
+
+Use the DALi API for features DALi has, and call the Tizen C API directly only for those it lacks.
+
+### 2.3 Using the DALi API and the Tizen C API in one app
+
+One source file may include both, and one app may link both. The Tizen C API has no headers or
+libraries for the macOS desktop, though, so that code must be compiled only in the Tizen build. The
+example below logs with `dlog` on Tizen and with `printf` on the desktop. `USE_TIZEN_API` is a name
+chosen for this example, not a macro that Tizen provides, and `MyApp` is the app target name.
+
+App code:
+
+```cpp
+#include <dali-ui-foundation/dali-ui-foundation.h>
+#include <cstdio>
+
+#ifdef USE_TIZEN_API
+#include <dlog.h>
+#endif
+
+void LogClick()
+{
+#ifdef USE_TIZEN_API
+  dlog_print(DLOG_INFO, "MYAPP", "clicked"); // Tizen
+#else
+  std::printf("clicked\n"); // desktop
+#endif
+}
+```
+
+`CMakeLists.txt` (add after `add_executable`):
+
+```cmake
+option(USE_TIZEN_API "Use the Tizen C API" OFF)
+if(USE_TIZEN_API)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(TIZEN REQUIRED IMPORTED_TARGET dlog)
+  target_link_libraries(MyApp PRIVATE PkgConfig::TIZEN)
+  target_compile_definitions(MyApp PRIVATE USE_TIZEN_API)
+endif()
+```
+
+`packaging/MyApp.spec` (add the `BuildRequires` line, and add `-DUSE_TIZEN_API=ON` to the existing
+`cmake -S` line):
+
+```spec
+BuildRequires: pkgconfig(dlog)
+
+cmake -S . -B build-rpm -DUSE_TIZEN_API=ON -DCMAKE_BUILD_TYPE=Release -DDALI_UITEST=OFF -DCMAKE_SKIP_BUILD_RPATH=ON
+```
+
+`package` creates this spec file only when it is missing and never overwrites it, so your changes
+stay. For another API, replace `dlog` in the CMake and spec files with that API's pkg-config name
+(for example `capi-appfw-app-control`), or add the name next to it.
+
+Points to watch:
+
+- **Do not mix APIs that do the same job.** DALi's `Application` and `Window` manage the app
+  lifecycle, the main loop and the window. Do not also call Tizen functions such as `ui_app_main()`.
+- **Change the UI only on the main thread.** If a Tizen callback runs on another thread, hand over to
+  the main thread with `Dali::EventThreadCallback` before you change a view such as `Label`.
+- **Some APIs need a privilege.** For example, launching another app with
+  `app_control_send_launch_request()` needs `http://tizen.org/privilege/appmanager.launch`.
+- **Split the files when the Tizen code grows.** Moving it behind an interface, as in 3.2, reads
+  better than `#ifdef` in many places.
 
 ## 3. Do app developers need to read the Tizen API?
 

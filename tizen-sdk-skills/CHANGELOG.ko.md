@@ -22,6 +22,9 @@
   각 계층의 역할을 더 자세히 설명합니다. core는 장면 그래프, 이벤트 판정, 렌더링 준비, 스레드,
   인터페이스를, adaptor는 생명주기, 창, 입력, 그래픽, 프레임 구동, 시스템 기능을, ui는 세 라이브러리
   (foundation, components, scene3d)를 다룹니다.
+- **DALi 계층 문서**: 2장 그림에 dali-adaptor 아래의 Tizen OS 층을 추가하고, Tizen C API가 있는 곳(기기와
+  SDK rootstrap), adaptor가 부르는 것과 앱이 직접 부르는 것의 차이, 데스크톱 빌드를 유지하면서 한 앱에서
+  DALi API와 Tizen C API를 함께 쓰는 방법을 설명합니다.
 
 ## [1.15.0] — 2026-12-21
 
