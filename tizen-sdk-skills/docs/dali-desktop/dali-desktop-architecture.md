@@ -17,7 +17,7 @@ DALi3는 dali-core, dali-adaptor, dali-ui 세 저장소로 이뤄집니다. 세 
 화살표 `A → B`는 "A가 B를 가져다 쓴다(include하고 링크한다)"는 뜻입니다.
 
 ```
-dali-ui ─────────→ dali-adaptor ───→ OS (창, 입력, GL/EGL)
+dali-ui ─────────→ dali-adaptor ───→ OS (창, 입력, GL/EGL 또는 Vulkan)
    │                    │
    └───→ dali-core ←────┘
 ```
@@ -46,8 +46,8 @@ core가 맨 아래에 있지만 OS 바로 위에 있는 것은 아닙니다. OS�
 - 프레임을 시작하는 쪽은 adaptor입니다. adaptor의 Update/Render 스레드
   (`CombinedUpdateRenderController`)가 core의 `Update()`와 `Render()`를 부릅니다.
 - core는 그래픽 인터페이스(`dali/graphics-api/`)만 정해 둡니다. 그 구현은 adaptor의
-  `dali/internal/graphics/gles-impl/`에 있습니다. 그래서 core는 adaptor를 몰라도 adaptor 코드를
-  거쳐 그릴 수 있습니다.
+  `dali/internal/graphics/gles-impl/`(Vulkan은 `vulkan-impl/`)에 있습니다. 그래서 core는 adaptor를
+  몰라도 adaptor 코드를 거쳐 그릴 수 있습니다.
 
 ### 1.3 dali-core (엔진)
 

@@ -19,7 +19,7 @@ they are shown separately.
 An arrow `A → B` means "A uses B (includes and links it)".
 
 ```
-dali-ui ─────────→ dali-adaptor ───→ OS (windows, input, GL/EGL)
+dali-ui ─────────→ dali-adaptor ───→ OS (windows, input, GL/EGL or Vulkan)
    │                    │
    └───→ dali-core ←────┘
 ```
@@ -49,8 +49,8 @@ Core is at the bottom, but it does not sit on the OS. The layer that reaches the
 - The adaptor starts each frame. Its Update/Render thread (`CombinedUpdateRenderController`) calls
   core's `Update()` and `Render()`.
 - Core only defines the graphics interface (`dali/graphics-api/`). Its implementation is in the
-  adaptor's `dali/internal/graphics/gles-impl/`. That is how core draws through adaptor code
-  without knowing the adaptor.
+  adaptor's `dali/internal/graphics/gles-impl/` (`vulkan-impl/` for Vulkan). That is how core draws
+  through adaptor code without knowing the adaptor.
 
 ### 1.3 dali-core (engine)
 
