@@ -122,6 +122,10 @@ dali-adaptor
  ├ common/            공통 코드
  ├ macos/ ubuntu/ windows/ android/   ← 데스크톱 빌드는 이쪽
  └ tizen/ tizen-wayland/              ← Tizen 빌드에서 이쪽이 Tizen API를 부름
+─────────────────── 여기부터 아래는 DALi가 아니라 Tizen OS
+Tizen 플랫폼 라이브러리
+ ├ 공개 Tizen C API   libdlog.so, libcapi-*.so 등      ← 앱과 adaptor가 부름
+ └ 플랫폼 내부용      app-core-ui-cpp, mm-sound 등     ← adaptor 같은 플랫폼 코드가 부름
 ```
 
 adaptor 소스(`dali/internal/<기능>/<플랫폼>/`)를 보면, 같은 기능을 플랫폼마다 따로 구현해 두었습니다.
@@ -150,6 +154,133 @@ adaptor 소스(`dali/internal/<기능>/<플랫폼>/`)를 보면, 같은 기능�
 
 앱 코드에서 Tizen C API(예: `dlog`, `app_control`, `system_info`)를 직접 부를 수도 있습니다. 하지만
 그렇게 하면 그 앱은 Tizen에서만 빌드되므로 맥 데스크톱에서는 실행할 수 없습니다.
+
+### 2.1 Tizen C API가 있는 곳
+
+Tizen C API는 DALi가 아니라 Tizen OS에 들어 있습니다. 기기와 에뮬레이터에는 실제 라이브러리(`.so`)가
+설치되어 있고, 앱은 실행될 때 그것을 불러 씁니다. 개발 PC에서는 Tizen SDK의 rootstrap(빌드용 헤더와
+라이브러리 모음)에 있습니다. Tizen 10.0 64비트 에뮬레이터용은 다음 폴더입니다.
+
+```
+<Tizen SDK>/platforms/tizen-10.0/tizen/rootstraps/tizen-10.0-emulator64.core/usr/
+```
+
+| 기능         | 헤더 (`include/`)      | 라이브러리 (`lib64/`)          |
+| ------------ | ---------------------- | ------------------------------ |
+| 로그         | `dlog/dlog.h`          | `libdlog.so`                   |
+| 다른 앱 실행 | `appfw/app_control.h`  | `libcapi-appfw-app-control.so` |
+| 기기 정보    | `system/system_info.h` | `libcapi-system-info.so`       |
+
+rootstrap의 `.so`는 **앱을 링크할 때만 쓰는 파일**입니다. 실행용 라이브러리는 기기와 에뮬레이터에 따로
+있습니다. Tizen 10.0 rootstrap의 `libdlog.so`를 Ubuntu에서 써 보면 링크는 되지만, 실행하면 라이브러리를
+불러오는 단계에서 프로그램이 종료됩니다. 파일 안에서 외부 함수의 이름이 지워져 있기 때문입니다. 그래서
+rootstrap이 있어도 Tizen C API를 쓰는 앱을 데스크톱에서 실행할 수는 없습니다.
+
+### 2.2 adaptor가 부르는 것과 앱이 부르는 것의 차이
+
+둘 다 같은 Tizen OS의 라이브러리를 부릅니다. 다른 점은 부르는 목적과 쓸 수 있는 범위입니다.
+
+|             | dali-adaptor가 부를 때                                     | 앱이 직접 부를 때                                            |
+| ----------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| 목적        | DALi를 Tizen에서 돌리기 위해 (창, 입력, 앱 생명주기, 센서) | DALi에 없는 기능을 쓰기 위해 (다른 앱 실행, 기기 정보, 알림) |
+| 범위        | 공개 C API와 플랫폼 내부 라이브러리                        | 보통 공개 C API만                                            |
+| 앱 코드에서 | `Window`, `Application` 뒤에 숨어 보이지 않음              | `app_control_*()` 같은 함수를 직접 작성                      |
+| 맥 데스크톱 | `macos/` 구현으로 바뀌어 그대로 동작                       | 빌드되지 않음                                                |
+
+Tizen 10.0 SDK의 rootstrap을 보면 범위 차이를 확인할 수 있습니다.
+
+- **들어 있음(앱도 쓸 수 있음)**: `dlog`, `capi-system-sensor`, `capi-system-system-settings`,
+  `feedback`, `ecore-wl2`
+- **들어 있지 않음(플랫폼 코드용)**: `app-core-ui-cpp`, `app-core-tcore-cpp`,
+  `tizen-extension-client`, `mm-sound`
+
+호출 경로를 예로 들면 다음과 같습니다.
+
+```
+창 띄우기     앱 → DALi Window → dali-adaptor → ecore-wl2 등 → Tizen
+다른 앱 실행  앱 → app_control → Tizen                 (DALi를 거치지 않음)
+로그          앱 → dlog, adaptor → dlog                (같은 API를 각자 부름)
+```
+
+DALi에 있는 기능은 DALi API로 쓰고, DALi에 없는 기능만 Tizen C API로 직접 부르면 됩니다.
+
+### 2.3 한 앱에서 DALi API와 Tizen C API를 함께 쓰기
+
+한 파일에서 둘 다 include하고 링크해도 됩니다. 다만 Tizen C API는 데스크톱(macOS, Ubuntu,
+Windows)용이 없으므로, 그 코드는 Tizen 빌드에서만 컴파일되게 감싸야 합니다. 아래는 로그를 Tizen에서는 `dlog`로,
+데스크톱에서는 `printf`로 남기는 예입니다. `USE_TIZEN_API`는 Tizen이 제공하는 매크로가 아니라 이
+예에서 정한 이름이고, `MyApp`은 앱 타깃 이름입니다.
+
+앱 코드:
+
+```cpp
+#include <dali-ui-foundation/dali-ui-foundation.h>
+#include <cstdio>
+
+#ifdef USE_TIZEN_API
+#include <dlog.h>
+#endif
+
+void LogClick()
+{
+#ifdef USE_TIZEN_API
+  dlog_print(DLOG_INFO, "MYAPP", "clicked"); // Tizen
+#else
+  std::printf("clicked\n"); // 데스크톱
+#endif
+}
+```
+
+`CMakeLists.txt`(`add_executable` 뒤에 추가):
+
+```cmake
+option(USE_TIZEN_API "Use the Tizen C API" OFF)
+if(USE_TIZEN_API)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(TIZEN REQUIRED IMPORTED_TARGET dlog)
+  target_link_libraries(MyApp PRIVATE PkgConfig::TIZEN)
+  target_compile_definitions(MyApp PRIVATE USE_TIZEN_API)
+endif()
+```
+
+`packaging/MyApp.spec`(`BuildRequires` 줄을 추가하고, 이미 있는 `cmake -S` 줄에
+`-DUSE_TIZEN_API=ON`을 추가):
+
+```spec
+BuildRequires: pkgconfig(dlog)
+
+cmake -S . -B build-rpm -DUSE_TIZEN_API=ON -DCMAKE_BUILD_TYPE=Release -DDALI_UITEST=OFF -DCMAKE_SKIP_BUILD_RPATH=ON
+```
+
+`package`는 이 spec 파일이 없을 때만 만들고 덮어쓰지 않으므로, 고친 내용은 그대로 남습니다. 다른 API를
+쓸 때는 CMake와 spec의 `dlog`를 그 API의 pkg-config 이름(예: `capi-appfw-app-control`)으로 바꾸거나
+추가합니다.
+
+빌드할 때 새로 컴파일되는 것은 앱 소스뿐입니다. DALi와 Tizen C API는 미리 빌드된 라이브러리이고, 앱은
+헤더로 함수 형식을 확인한 뒤 그 라이브러리에 링크됩니다. 데스크톱에서 `USE_TIZEN_API`를 켜면 다음
+단계에서 막힙니다.
+
+| 단계                                | macOS                                | Ubuntu                                        |
+| ----------------------------------- | ------------------------------------ | --------------------------------------------- |
+| CMake 설정                          | `dlog`의 pkg-config 파일이 없어 실패 | `dlog`의 pkg-config 파일이 없어 실패          |
+| 컴파일(SDK 헤더 경로를 직접 지정)   | Linux 전용 오류 번호가 없어 실패     | 성공                                          |
+| 링크(rootstrap의 `.so`를 직접 지정) | Linux용 파일이라 불가                | 성공(링커 경고가 나옴)                        |
+| 실행                                | 불가                                 | 라이브러리를 불러오는 단계에서 실패(2.1 참고) |
+
+GBS는 Ubuntu에서 돌더라도 Ubuntu의 라이브러리를 쓰지 않습니다. 별도의 Tizen 빌드 환경(buildroot)에
+`BuildRequires`로 적은 Tizen용 패키지를 설치하고 그 안에서 빌드합니다. 그래서 `USE_TIZEN_API`는 GBS
+빌드에서만 켭니다.
+
+주의할 점은 다음과 같습니다.
+
+- **역할이 겹치는 API는 섞지 않습니다.** 앱 생명주기, 메인 루프, 창은 DALi의 `Application`과
+  `Window`가 관리합니다. `ui_app_main()` 같은 Tizen 함수를 또 부르지 않습니다.
+- **UI는 메인 스레드에서만 바꿉니다.** Tizen 콜백이 다른 스레드에서 불린다면
+  `Dali::EventThreadCallback`으로 메인 스레드에 넘긴 뒤 `Label` 같은 뷰를 바꿉니다.
+- **권한이 필요한 API가 있습니다.** 예를 들어 `app_control_send_launch_request()`로 다른 앱을
+  실행하려면 `http://tizen.org/privilege/appmanager.launch` 권한이 필요합니다.
+- **Tizen 코드가 많아지면 파일을 나눕니다.** `#ifdef`를 여러 곳에 두기보다 3.2의 방식대로 인터페이스
+  뒤로 분리하는 편이 읽기 쉽습니다.
 
 ## 3. 앱 개발자가 Tizen API를 봐야 할까
 
