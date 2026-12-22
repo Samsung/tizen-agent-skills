@@ -19,7 +19,7 @@ below use those release tags.
 - **DALi layers document**: section 1 now shows the layers two ways. Code dependency: ui uses the
   adaptor and core, the adaptor uses core and is the only layer that calls the OS. Runtime flow:
   drawing goes ui → core → adaptor → OS, while the adaptor's Update/Render thread starts each frame
-  by calling core. The old single stack placed core directly on the OS. Sections 1.1–1.3 describe
+  by calling core. The old single stack placed core directly on the OS. Sections 1.3–1.5 describe
   each layer's role in more detail: core's scene graph, hit-testing, render preparation, threads and
   interfaces; the adaptor's lifecycle, windows, input, graphics, frame driving and system features;
   and ui's three libraries (foundation, components, scene3d).

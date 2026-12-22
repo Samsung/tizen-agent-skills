@@ -12,7 +12,7 @@ DALi3는 dali-core, dali-adaptor, dali-ui 세 저장소로 이뤄집니다. 세 
 있습니다. 하나는 코드 의존 관계(누가 누구를 가져다 쓰는가)이고, 다른 하나는 실행 흐름(화면을 그릴 때
 호출이 어떤 순서로 지나가는가)입니다. 두 그림의 순서가 다르므로 나눠서 봅니다.
 
-### 코드 의존 관계
+### 1.1 코드 의존 관계
 
 화살표 `A → B`는 "A가 B를 가져다 쓴다(include하고 링크한다)"는 뜻입니다.
 
@@ -24,21 +24,21 @@ dali-ui ─────────→ dali-adaptor ───→ OS (창, 입력
 
 - dali-core는 adaptor도 ui도 모르고, OS도 직접 부르지 않습니다.
 - dali-adaptor는 core를 씁니다. OS를 직접 부르는 것은 adaptor뿐입니다.
-- dali-ui는 core와 adaptor를 모두 씁니다. 앱도 세 저장소를 모두 씁니다(1.4 참고).
+- dali-ui는 core와 adaptor를 모두 씁니다. 앱도 세 저장소를 모두 씁니다(1.6 참고).
 - 그래서 빌드 순서는 core → adaptor → ui입니다.
 
 core가 맨 아래에 있지만 OS 바로 위에 있는 것은 아닙니다. OS에 닿는 층은 adaptor입니다.
 
-### 실행 흐름 (한 프레임)
+### 1.2 실행 흐름 (한 프레임)
 
 ```
 [이벤트 스레드]
-  OS 입력 → dali-adaptor → dali-core (터치 판정) → dali-ui → 앱 콜백
+  OS 입력 → dali-adaptor → dali-core (터치 판정, 키는 Scene으로) → dali-ui → 앱 콜백
   앱·ui가 Actor 속성을 바꿈 → dali-core 장면 트리에 기록
 
 [Update/Render 스레드, dali-adaptor가 돌림]
   dali-adaptor ── Update()·Render() 호출 ──→ dali-core
-  dali-core ── Graphics API 호출 ──→ dali-adaptor의 구현 (GLES/EGL) ──→ OS·GPU
+  dali-core ── Graphics API 호출 ──→ dali-adaptor의 구현 (GLES 또는 Vulkan) ──→ OS·GPU
 ```
 
 - 그리기만 보면 ui → core → adaptor → OS 순서입니다. core는 무엇을 그릴지 계산하고, 실제 GPU
@@ -49,15 +49,16 @@ core가 맨 아래에 있지만 OS 바로 위에 있는 것은 아닙니다. OS�
   `dali/internal/graphics/gles-impl/`에 있습니다. 그래서 core는 adaptor를 몰라도 adaptor 코드를
   거쳐 그릴 수 있습니다.
 
-### 1.1 dali-core (엔진)
+### 1.3 dali-core (엔진)
 
 무엇을 어떻게 그릴지 계산하는 엔진입니다. 창, OS, GPU를 직접 다루지 않으므로 모든 플랫폼에서 같은
 코드가 돕니다.
 
 - **장면 그래프**: `Actor` 트리와 각 Actor의 위치, 크기, 색, 투명도 같은 속성을 관리합니다.
 - **애니메이션**: `Animation`과 `Constraint`로 속성 값을 시간에 따라, 또는 다른 값에 맞춰 바꿉니다.
-- **이벤트 판정**: adaptor가 넘겨준 터치·키·휠 입력이 어느 Actor에 닿았는지 판정합니다(hit-test).
-  탭, 팬, 핀치 같은 제스처도 인식해 신호로 알립니다.
+- **이벤트 처리**: adaptor가 넘겨준 터치와 휠 입력은 어느 Actor에 닿았는지 판정해(hit-test) 그 Actor에
+  보냅니다. 키 입력은 판정하지 않고 `Scene`의 키 시그널로 보내며, 어느 뷰가 받을지는 ui의 포커스 관리가
+  정합니다. 탭, 팬, 핀치 같은 제스처도 인식해 신호로 알립니다.
 - **렌더링 준비**: `Renderer`, `Shader`, `Texture`, `RenderTask`로 무엇을 그릴지 정하고, 프레임마다
   그리기 명령을 만듭니다. GPU를 직접 부르지는 않습니다.
 - **두 스레드**: 앱 코드는 이벤트 스레드에서 돕니다. 여기서 바뀐 값은 메시지로 Update/Render 스레드에
@@ -66,7 +67,7 @@ core가 맨 아래에 있지만 OS 바로 위에 있는 것은 아닙니다. OS�
   나머지는 `dali/integration-api/`). adaptor가 `Integration::Core`를 만들 때 그 구현
   (`Graphics::Controller`, `PlatformAbstraction`, `RenderController`)을 넘겨 줍니다.
 
-### 1.2 dali-adaptor (플랫폼 연결)
+### 1.4 dali-adaptor (플랫폼 연결)
 
 core를 실제 OS에 연결하는 층입니다. 기능마다 플랫폼별 구현이 따로 있고(`dali/internal/<기능>/<플랫폼>/`),
 빌드할 때 그중 하나가 들어갑니다.
@@ -84,7 +85,7 @@ core를 실제 OS에 연결하는 층입니다. 기능마다 플랫폼별 구현
   드래그 앤 드롭, 화면 캡처(`Capture`), 접근성, 센서, 언어·폰트 같은 시스템 설정을 제공합니다.
 - 맥에서 `Dali::Timer`가 동작하지 않는 문제도 이 층의 Mac 구현(`TimerMac`)에서 생깁니다.
 
-### 1.3 dali-ui (UI 부품)
+### 1.5 dali-ui (UI 부품)
 
 앱이 화면을 만들 때 직접 쓰는 UI 라이브러리입니다. DALi2의 dali-toolkit에 해당합니다. 세 라이브러리로
 나뉩니다.
@@ -99,7 +100,7 @@ core를 실제 OS에 연결하는 층입니다. 기능마다 플랫폼별 구현
   그리기와 이벤트 판정은 core가 합니다.
 - 위치와 크기는 레이아웃이 정하기 때문에 `View::SetPosition`/`SetSize`는 막혀 있습니다.
 
-### 1.4 카운터 앱에서 각 층이 쓰이는 곳
+### 1.6 카운터 앱에서 각 층이 쓰이는 곳
 
 `create --template counter`로 만든 앱을 예로 들면 다음과 같습니다.
 
@@ -107,8 +108,7 @@ core를 실제 OS에 연결하는 층입니다. 기능마다 플랫폼별 구현
 - 숫자를 보여 주는 `Label`과 버튼으로 쓰는 `InteractiveView`는 ui에서 옵니다.
 - `Vector4` 색상 값과 Actor 트리, 화면 그리기는 core가 맡습니다.
 
-빌드도 이 순서대로 core → adaptor → ui로 진행됩니다. `setup`이 `dali-env`를 만들 때 이 순서로
-빌드합니다.
+`setup`은 `dali-env`를 만들 때 1.1의 빌드 순서(core → adaptor → ui)대로 세 저장소를 빌드합니다.
 
 ## 2. Tizen API가 쓰이는 곳
 

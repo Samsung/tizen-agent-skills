@@ -14,7 +14,7 @@ look at how they relate. One is code dependency (which repository uses which). T
 flow (the order calls pass through when the screen is drawn). The two give different orders, so
 they are shown separately.
 
-### Code dependency
+### 1.1 Code dependency
 
 An arrow `A → B` means "A uses B (includes and links it)".
 
@@ -26,21 +26,21 @@ dali-ui ─────────→ dali-adaptor ───→ OS (windows, in
 
 - dali-core knows neither the adaptor nor ui, and never calls the OS directly.
 - dali-adaptor uses core. The adaptor is the only layer that calls the OS directly.
-- dali-ui uses both core and the adaptor. Apps also use all three (see 1.4).
+- dali-ui uses both core and the adaptor. Apps also use all three (see 1.6).
 - That is why the build order is core → adaptor → ui.
 
 Core is at the bottom, but it does not sit on the OS. The layer that reaches the OS is the adaptor.
 
-### Runtime flow (one frame)
+### 1.2 Runtime flow (one frame)
 
 ```
 [Event thread]
-  OS input → dali-adaptor → dali-core (hit-test) → dali-ui → app callback
+  OS input → dali-adaptor → dali-core (hit-test; keys go to the Scene) → dali-ui → app callback
   app/ui change Actor properties → recorded in the dali-core scene tree
 
 [Update/Render thread, run by dali-adaptor]
   dali-adaptor ── calls Update()/Render() ──→ dali-core
-  dali-core ── calls the Graphics API ──→ dali-adaptor's implementation (GLES/EGL) ──→ OS/GPU
+  dali-core ── calls the Graphics API ──→ dali-adaptor's implementation (GLES or Vulkan) ──→ OS/GPU
 ```
 
 - For drawing alone, the order is ui → core → adaptor → OS. Core works out what to draw; the
@@ -52,7 +52,7 @@ Core is at the bottom, but it does not sit on the OS. The layer that reaches the
   adaptor's `dali/internal/graphics/gles-impl/`. That is how core draws through adaptor code
   without knowing the adaptor.
 
-### 1.1 dali-core (engine)
+### 1.3 dali-core (engine)
 
 The engine that works out what to draw and how. It never touches windows, the OS or GPU APIs, so
 the same code runs on every platform.
@@ -61,8 +61,10 @@ the same code runs on every platform.
   color and opacity.
 - **Animation**: `Animation` and `Constraint` change property values over time or to follow other
   values.
-- **Event hit-testing**: decides which Actor the touch, key and wheel input passed in by the adaptor
-  lands on. It also recognizes gestures such as tap, pan and pinch and reports them as signals.
+- **Event handling**: hit-tests the touch and wheel input passed in by the adaptor to find the Actor
+  it lands on, and delivers it there. Key input is not hit-tested: it goes to the `Scene` key
+  signals, and ui's focus management decides which view gets it. Core also recognizes gestures
+  such as tap, pan and pinch and reports them as signals.
 - **Render preparation**: `Renderer`, `Shader`, `Texture` and `RenderTask` decide what to draw, and
   core builds the draw commands for each frame. It never calls the GPU itself.
 - **Two threads**: app code runs on the event thread. Values changed there are sent as messages to
@@ -73,7 +75,7 @@ the same code runs on every platform.
   implementations (`Graphics::Controller`, `PlatformAbstraction`, `RenderController`) when it
   creates `Integration::Core`.
 
-### 1.2 dali-adaptor (platform layer)
+### 1.4 dali-adaptor (platform layer)
 
 The layer that connects core to the real OS. Each feature has a separate implementation per
 platform (`dali/internal/<feature>/<platform>/`), and the build picks one of them.
@@ -94,7 +96,7 @@ platform (`dali/internal/<feature>/<platform>/`), and the build picks one of the
 - The problem that `Dali::Timer` never fires on macOS comes from this layer's Mac implementation
   (`TimerMac`).
 
-### 1.3 dali-ui (UI controls)
+### 1.5 dali-ui (UI controls)
 
 The UI library apps use directly to build the screen. It corresponds to DALi2's dali-toolkit. It
 is split into three libraries.
@@ -110,7 +112,7 @@ is split into three libraries.
   and core does the drawing and hit-testing.
 - The layout decides position and size, so `View::SetPosition`/`SetSize` are deleted.
 
-### 1.4 Where each layer shows up in the counter app
+### 1.6 Where each layer shows up in the counter app
 
 Taking an app made with `create --template counter` as the example:
 
@@ -118,7 +120,7 @@ Taking an app made with `create --template counter` as the example:
 - The `Label` that shows the number and the `InteractiveView`s used as buttons come from ui.
 - `Vector4` color values, the Actor tree and drawing the screen are handled by core.
 
-The build follows the same order: core → adaptor → ui. `setup` builds them in this order when it
+`setup` builds the three repositories in the build order from 1.1 (core → adaptor → ui) when it
 creates `dali-env`.
 
 ## 2. Where the Tizen API is used
