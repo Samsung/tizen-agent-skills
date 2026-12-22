@@ -112,7 +112,7 @@ core를 실제 OS에 연결하는 층입니다. 기능마다 플랫폼별 구현
 
 ## 2. Tizen API가 쓰이는 곳
 
-Tizen API는 **dali-adaptor에서만** 씁니다. core와 ui는 Tizen API를 직접 부르지 않습니다.
+DALi 안에서는 **dali-adaptor만** Tizen API를 씁니다. core와 ui는 Tizen API를 직접 부르지 않습니다.
 
 ```
 앱 ──────────────── (원하면 앱이 Tizen C API를 직접 써도 됨)
@@ -153,7 +153,7 @@ adaptor 소스(`dali/internal/<기능>/<플랫폼>/`)를 보면, 같은 기능�
 자체는 Tizen에서 실행되지 않습니다. Tizen 10.0 에뮬레이터에는 DALi2만 있으므로 이 RPM이 돌지 않습니다.
 
 앱 코드에서 Tizen C API(예: `dlog`, `app_control`, `system_info`)를 직접 부를 수도 있습니다. 하지만
-그렇게 하면 그 앱은 Tizen에서만 빌드되므로 맥 데스크톱에서는 실행할 수 없습니다.
+그렇게 하면 그 앱은 Tizen에서만 빌드되므로 데스크톱에서는 실행할 수 없습니다.
 
 ### 2.1 Tizen C API가 있는 곳
 
@@ -176,6 +176,10 @@ rootstrap의 `.so`는 **앱을 링크할 때만 쓰는 파일**입니다. 실행
 불러오는 단계에서 프로그램이 종료됩니다. 파일 안에서 외부 함수의 이름이 지워져 있기 때문입니다. 그래서
 rootstrap이 있어도 Tizen C API를 쓰는 앱을 데스크톱에서 실행할 수는 없습니다.
 
+rootstrap은 SDK로 네이티브 앱을 빌드할 때 쓰며, 그 안에 DALi3는 없습니다. DALi 앱에서는 헤더를 찾아볼 때
+참고하면 됩니다. DALi 앱의 RPM은 rootstrap이 아니라 GBS의 빌드 환경(buildroot)에 설치된 DALi3와 Tizen C
+API로 빌드합니다(2.3 참고).
+
 ### 2.2 adaptor가 부르는 것과 앱이 부르는 것의 차이
 
 둘 다 같은 Tizen OS의 라이브러리를 부릅니다. 다른 점은 부르는 목적과 쓸 수 있는 범위입니다.
@@ -185,7 +189,7 @@ rootstrap이 있어도 Tizen C API를 쓰는 앱을 데스크톱에서 실행할
 | 목적        | DALi를 Tizen에서 돌리기 위해 (창, 입력, 앱 생명주기, 센서) | DALi에 없는 기능을 쓰기 위해 (다른 앱 실행, 기기 정보, 알림) |
 | 범위        | 공개 C API와 플랫폼 내부 라이브러리                        | 보통 공개 C API만                                            |
 | 앱 코드에서 | `Window`, `Application` 뒤에 숨어 보이지 않음              | `app_control_*()` 같은 함수를 직접 작성                      |
-| 맥 데스크톱 | `macos/` 구현으로 바뀌어 그대로 동작                       | 빌드되지 않음                                                |
+| 데스크톱    | 그 플랫폼의 구현(예: `macos/`)으로 바뀌어 그대로 동작      | 빌드되지 않음                                                |
 
 Tizen 10.0 SDK의 rootstrap을 보면 범위 차이를 확인할 수 있습니다.
 
@@ -276,9 +280,12 @@ GBS는 Ubuntu에서 돌더라도 Ubuntu의 라이브러리를 쓰지 않습니�
 - **역할이 겹치는 API는 섞지 않습니다.** 앱 생명주기, 메인 루프, 창은 DALi의 `Application`과
   `Window`가 관리합니다. `ui_app_main()` 같은 Tizen 함수를 또 부르지 않습니다.
 - **UI는 메인 스레드에서만 바꿉니다.** Tizen 콜백이 다른 스레드에서 불린다면
-  `Dali::EventThreadCallback`으로 메인 스레드에 넘긴 뒤 `Label` 같은 뷰를 바꿉니다.
+  `Dali::EventThreadCallback`을 씁니다. 이 객체는 메인 스레드에서 미리 만들어 두고, Tizen 콜백에서는
+  `Trigger()`만 부릅니다. `Label` 같은 뷰는 메인 스레드에서 불리는 함수 안에서 바꿉니다.
 - **권한이 필요한 API가 있습니다.** 예를 들어 `app_control_send_launch_request()`로 다른 앱을
-  실행하려면 `http://tizen.org/privilege/appmanager.launch` 권한이 필요합니다.
+  실행하려면 `http://tizen.org/privilege/appmanager.launch` 권한이 필요합니다. `package`가 만드는
+  RPM에는 앱 실행 파일만 들어가고 권한 선언은 없습니다. 이런 API를 쓰려면 패키징을 따로 손봐야 하며, 이
+  문서에서는 다루지 않습니다.
 - **Tizen 코드가 많아지면 파일을 나눕니다.** `#ifdef`를 여러 곳에 두기보다 3.2의 방식대로 인터페이스
   뒤로 분리하는 편이 읽기 쉽습니다.
 
