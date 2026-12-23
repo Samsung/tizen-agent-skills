@@ -94,7 +94,7 @@ line is not a result - the runner is still running.
 **Codex sandbox (guard rule 12).** The default workspace-write sandbox blocks TCP sockets,
 writes outside the workspace (``<sdk>``, ``<sdk>-data``) and, on Linux, kills detached jobs
 when the call ends. Run sdb / em-cli / certificate actions, project ``list-templates`` and
-``create`` (they read and sync templates under ``<sdk>`` - sandboxed, they list nothing),
+``create`` (``tz`` works under ``<sdk>`` - sandboxed, they list nothing),
 dotnet-setup and EVERY ``--background`` job or ``job-cli.js run --script`` **with escalated
 permissions**, keeping the command line unchanged. A ``sandbox_blocked`` / ``sandbox_job_lost``
 envelope is not a tool failure - re-run its ``suggested_fix.command`` (your own command,

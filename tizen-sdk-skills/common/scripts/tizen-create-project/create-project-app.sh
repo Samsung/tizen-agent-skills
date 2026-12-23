@@ -35,7 +35,6 @@ if [ ! -f "$TZ_TOOL" ]; then
         fi
     done
 fi
-TEMPLATES_PATH="${TIZEN_STUDIO_PATH}/tools/tizen-core/templates"
 LOCAL_TEMPLATES_PATH="$SCRIPT_DIR/templates"
 
 # Profile used to list and create projects. Templates and `tz new -p` are both
@@ -57,13 +56,7 @@ STRICT_PROFILE=false
 # type, TV profile, TV list, PROFILES= line; five in the .ps1, which listed all
 # types at once), so list-templates overran the 30 s
 # test-case timeout. main() fills the cache in the main shell, so the $(...)
-# subshells that read it inherit it. main() syncs the custom templates first,
-# for the profile guessed from platforms/, and lists after the sync, so a
-# fresh sync and an up-to-date SDK are both listed once. Only when the listing
-# names a different profile than the guess does it sync for that profile and,
-# if the sync added a template (SYNC_CHANGED_LISTING), list a second time.
-# 1:1 with Get-TzTemplateList in the .ps1.
-SYNC_CHANGED_LISTING=false
+# subshells that read it inherit it. 1:1 with Get-TzTemplateList in the .ps1.
 TZ_LIST_LOADED=false
 TZ_LIST_OUT=""
 TZ_LIST_ERR=""
@@ -124,43 +117,42 @@ print_profile_info() {
     echo "PROFILES=$(_tz_profile_sections | paste -sd, - 2>/dev/null || true)"
 }
 
-# Why the custom-template sync could not write into the SDK ('' when it could).
-# Set by sync_custom_templates, read by report_empty_type: an empty type list
-# from a shell that cannot write under the SDK is a permission problem, not a
-# missing platform package (issue #72: Codex's sandbox — the templates were
-# there all along and the same command succeeded with escalated permissions).
-SYNC_FAILURE_REASON=""
-
-# stderr diagnosis when a requested type has no templates under $TZ_PROFILE.
-report_empty_type() {
-    local t="$1"
-    echo "[WARN] No $t templates under profile $TZ_PROFILE in $TIZEN_STUDIO_PATH." >&2
-    echo "[WARN] Profiles in 'tz list templates': $(_tz_profile_sections | paste -sd, - 2>/dev/null || echo '(none)')" >&2
-    if [ -n "$SYNC_FAILURE_REASON" ]; then
-        # "not writable from this shell" is matched by lib/core/sandbox.js
-        # (SANDBOX_SYMPTOM_PATTERN) — keep the phrase if you reword this.
-        echo "[WARN] The SDK directory is not writable from this shell ($SYNC_FAILURE_REASON), so what 'tz' listed from here may be incomplete." >&2
-        echo "[WARN] Under Codex CLI re-run this SAME command with escalated permissions (outside the sandbox) before installing anything." >&2
+# Why this shell cannot write under the SDK ('' when it can). `tz` works inside
+# the SDK tree, so an empty type list from such a shell is a permission problem,
+# not a missing platform package (issue #72: Codex's sandbox — the templates
+# were there all along and the same command succeeded with escalated
+# permissions). A real write, not `[ -w ]`: it also yields the OS reason, whose
+# tokens ("Read-only file system") lib/core/sandbox.js matches.
+sdk_write_failure() {
+    local probe
+    if probe="$(mktemp "$TIZEN_STUDIO_PATH/.write-test.XXXXXX" 2>&1)"; then
+        rm -f "$probe"
     else
-        echo "[WARN] Set TIZEN_TZ_PROFILE=<profile> to force a profile, or install the platform package for $TZ_PROFILE." >&2
+        printf '%s\n' "${probe:-mktemp failed}" | head -n 1
     fi
 }
 
-# Project types: templateDir maps our type key to the local templates/ subdir
-declare -A PROJECT_TYPE_DIR=(
-    [native]="native"
-    [dotnet]="dotnet"
-    [webapp]="web"
-    [rpk]="rpk"
-)
+# Diagnosis when a requested type has no templates under $TZ_PROFILE. On stdout:
+# list mode exits 0, and the Node runner keeps only stdout of a script that
+# succeeded, so on stderr it would never reach the envelope.
+report_empty_type() {
+    local t="$1" write_failure
+    write_failure="$(sdk_write_failure)"
+    echo "[WARN] No $t templates under profile $TZ_PROFILE in $TIZEN_STUDIO_PATH."
+    echo "[WARN] Profiles in 'tz list templates': $(_tz_profile_sections | paste -sd, - 2>/dev/null || echo '(none)')"
+    if [ -n "$write_failure" ]; then
+        # "not writable from this shell" is matched by lib/core/sandbox.js
+        # (SANDBOX_SYMPTOM_PATTERN) — keep the phrase if you reword this.
+        echo "[WARN] The SDK directory is not writable from this shell ($write_failure), so what 'tz' listed from here may be incomplete."
+        echo "[WARN] Under Codex CLI re-run this SAME command with escalated permissions (outside the sandbox) before installing anything."
+    else
+        echo "[WARN] Set TIZEN_TZ_PROFILE=<profile> to force a profile, or install the platform package for $TZ_PROFILE."
+    fi
+}
 
-# type key -> SDK sample subdir and yaml type token
-declare -A TYPE_SAMPLE_SUBDIR=(
-    [native]="Native"
-)
-declare -A TYPE_YAML_TOKEN=(
-    [native]="native_app"
-)
+# Earlier plugin versions copied this native template into the SDK, where `tz`
+# still lists it. It is no longer supported: neither listed nor created.
+LEFTOVER_TEMPLATE="BasicUI"
 
 # Detect the newest tv-samsung-* profile whose TV SDK extension is actually
 # installed. `tz list templates` lists tv-samsung-* sections from templates.yaml
@@ -285,137 +277,6 @@ validate_project_name() {
     fi
 }
 
-# Rewrite api-version in <dest>/project/tizen-manifest.xml to the numeric part
-# of $TZ_PROFILE (tizen-11.0 -> 11.0).
-#
-# The plugin ships ONE template tree that sync_custom_templates copies under
-# every tizen-X.Y profile, so its manifest carries a single fixed api-version
-# (10.0). `tz new -p tizen-11.0` writes tizen_native_project.yaml / .tproject
-# from the profile but copies tizen-manifest.xml verbatim, so a project created
-# from the unpatched copy had api_version 11.0 next to api-version="10.0" and
-# tz build could not resolve a consistent rootstrap.
-#
-# Only a copy that is still byte-identical to the local template's manifest is
-# touched — an SDK-shipped template or a user-edited manifest is left alone.
-# That also repairs copies made by earlier plugin versions (they still match).
-#   $1 = local template dir, $2 = SDK copy dir, $3 = template name
-align_synced_manifest_api_version() {
-    local local_dir="$1" dest_dir="$2" name="$3"
-    # Profile -> version. Anything but tizen-X[.Y] (tv-samsung-*, wearable-*)
-    # is not ours to rewrite; the check also keeps $ver safe inside the sed
-    # expression below.
-    local ver="${TZ_PROFILE#tizen-}"
-    echo "$ver" | grep -Eq '^[0-9]+(\.[0-9]+)*$' || return 0
-    local src="${local_dir%/}/project/tizen-manifest.xml"
-    local dst="${dest_dir%/}/project/tizen-manifest.xml"
-    { [ -f "$src" ] && [ -f "$dst" ]; } || return 0
-    # Guard: only a byte-identical copy of the plugin's own template.
-    cmp -s "$src" "$dst" || return 0
-    # Scope: the api-version attribute of the <manifest …> root element only
-    # (the .ps1 twin uses the same anchored pattern). Nothing to do when the
-    # element has no such attribute or already carries the profile's version.
-    local attr_re='(<manifest[[:space:]][^>]*api-version=")[0-9.]+(")'
-    grep -Eq "$attr_re" "$dst" || return 0
-    grep -Fq "api-version=\"${ver}\"" "$dst" && return 0
-    # No `sed -i`: its in-place flag differs between GNU and BSD/macOS sed.
-    # No `g`: first match only, matching the .ps1 twin's count-1 replace.
-    local tmp="${dst}.tmp.$$"
-    if ! sed -E "s/${attr_re}/\\1${ver}\\2/" "$dst" > "$tmp" 2>/dev/null; then
-        rm -f "$tmp" 2>/dev/null || true
-        echo "[WARN] Could not set api-version=\"${ver}\" in synced template '${name}' (${dst}) — projects created from it keep the template's api-version." >&2
-        return 0
-    fi
-    if cmp -s "$dst" "$tmp"; then
-        # Pattern matched nothing sed would change: leave the file untouched.
-        rm -f "$tmp" 2>/dev/null || true
-        return 0
-    fi
-    if mv -f "$tmp" "$dst" 2>/dev/null; then
-        echo "[INFO] Set api-version=\"${ver}\" in synced template '${name}' for profile ${TZ_PROFILE}" >&2
-    else
-        rm -f "$tmp" 2>/dev/null || true
-        echo "[WARN] Could not set api-version=\"${ver}\" in synced template '${name}' (${dst}) — projects created from it keep the template's api-version." >&2
-    fi
-}
-
-# Sync custom templates from the plugin's templates/ directory into the SDK
-# so that `tz list templates` discovers them and `tz new` can create them.
-#
-# For each project type (native only for now), we look for template
-# folders under $LOCAL_TEMPLATES_PATH/<templateDir>/ that contain a
-# sample.xml (the marker file that identifies a Tizen template).
-# For each one found:
-#   1. Copy the folder into the SDK's sample template directory.
-#   2. Match the copied manifest's api-version to $TZ_PROFILE.
-#   3. Register it in templates.yaml (if not already present).
-sync_custom_templates() {
-    if [ ! -d "$LOCAL_TEMPLATES_PATH" ]; then return; fi
-
-    # SDK sample template directories (where tz new looks for the actual files)
-    local sdk_sample_base="${TIZEN_STUDIO_PATH}/platforms/${TZ_PROFILE}/tizen/samples/Template"
-    local sdk_template_yaml_dir="${TEMPLATES_PATH}/native"
-    local sdk_template_yaml="${sdk_template_yaml_dir}/templates.yaml"
-
-    # Only native type is supported for custom template sync (matching PowerShell version)
-    local type_key="native"
-    local template_dir="${PROJECT_TYPE_DIR[$type_key]}"
-    local local_type_path="${LOCAL_TEMPLATES_PATH}/${template_dir}"
-    if [ ! -d "$local_type_path" ]; then return; fi
-
-    local sample_subdir="${TYPE_SAMPLE_SUBDIR[$type_key]}"
-    local yaml_type="${TYPE_YAML_TOKEN[$type_key]}"
-    local sdk_sample_type_path="${sdk_sample_base}/${sample_subdir}"
-
-    # Find all template folders with a sample.xml
-    for folder in "$local_type_path"/*/; do
-        [ -d "$folder" ] || continue
-        [ -f "${folder}sample.xml" ] || continue
-
-        local template_name
-        template_name="$(basename "$folder")"
-
-        # 1. Copy template folder to SDK sample directory
-        local dest_path="${sdk_sample_type_path}/${template_name}"
-        if [ -d "$dest_path" ]; then
-            : # Already exists — skip copy (don't overwrite SDK originals)
-        else
-            mkdir -p "$sdk_sample_type_path" 2>/dev/null || true
-            # Keep cp's own reason ("Permission denied", "Read-only file system"):
-            # it tells a read-only SDK / sandboxed shell apart from a broken
-            # template, and lib/core/sandbox.js matches those tokens to offer the
-            # escalated re-run (issue #72).
-            local cp_err=""
-            if cp_err=$(cp -r "$folder" "$dest_path" 2>&1); then
-                SYNC_CHANGED_LISTING=true
-                echo "[INFO] Synced custom template '$template_name' to SDK: $dest_path" >&2
-            else
-                cp_err=$(printf '%s' "$cp_err" | head -n 1)
-                SYNC_FAILURE_REASON="${cp_err:-cp exited non-zero}"
-                echo "[WARN] Could not sync custom template '$template_name' into the SDK ($SYNC_FAILURE_REASON) — listing continues." >&2
-                continue
-            fi
-        fi
-
-        # 2. The copy sits under platforms/$TZ_PROFILE — make its manifest say so.
-        align_synced_manifest_api_version "$folder" "$dest_path" "$template_name"
-
-        # 3. Register in templates.yaml (native only)
-        if [ -f "$sdk_template_yaml" ]; then
-            local entry_name="name: $template_name"
-            if ! grep -qF "$entry_name" "$sdk_template_yaml" 2>/dev/null; then
-                local new_entry="    - name: ${template_name}\n      type: ${yaml_type}\n      path: templates/native/${TZ_PROFILE}/${template_name}\n"
-                if grep -q "${TZ_PROFILE}:" "$sdk_template_yaml" 2>/dev/null; then
-                    # Insert after the profile header line
-                    if sed -i "/${TZ_PROFILE}:/a\\${new_entry}" "$sdk_template_yaml" 2>/dev/null; then
-                        SYNC_CHANGED_LISTING=true
-                        echo "[INFO] Registered '$template_name' in templates.yaml" >&2
-                    fi
-                fi
-            fi
-        fi
-    done
-}
-
 # Scan the plugin's templates/platform/ directory for GBS-buildable sample apps.
 # These are NOT tz new templates — they are complete source trees built with GBS.
 discover_platform_samples() {
@@ -498,9 +359,6 @@ get_templates_for_type() {
         return
     fi
 
-    # (Custom templates were synced once by main() — this function runs in a
-    # $(...) subshell, where a sync failure could not be reported back.)
-
     # Ask tz for the real, creatable templates and keep only those under the
     # detected $TZ_PROFILE with a matching type token. Listing anything else would
     # let a user pick a template `tz new -p $TZ_PROFILE` cannot actually create.
@@ -524,9 +382,9 @@ get_templates_for_type() {
         exit 1
     fi
 
-    echo "$tz_output" | awk -v profile="$TZ_PROFILE" -v t="$token" '
+    echo "$tz_output" | awk -v profile="$TZ_PROFILE" -v t="$token" -v leftover="$LEFTOVER_TEMPLATE" '
         /^[^[:space:]].+:[[:space:]]*$/ { p=$0; sub(/:[[:space:]]*$/,"",p); cur=(p==profile); next }
-        cur && /^[[:space:]]+[^[:space:]]/ {
+        cur && /^[[:space:]]+[^[:space:]]/ && !(t=="native_app" && $1==leftover) {
             if (match($0, /\[[a-z_]+\]/) && substr($0, RSTART+1, RLENGTH-2)==t) print $1
         }
     ' | sort -u
@@ -866,30 +724,9 @@ main() {
         exit 1
     fi
 
-    # Sync the plugin's custom templates into the SDK here in the main shell:
-    # get_templates_for_type is always called through $(...), and a subshell
-    # cannot hand SYNC_FAILURE_REASON back to report_empty_type. The sync needs
-    # a profile, and detecting it from `tz list templates` would mean listing
-    # before the sync and again after it. So sync first for the pinned profile
-    # or the highest platforms/tizen-X.Y, then fill the listing cache once.
-    local pinned_profile="$TZ_PROFILE" synced_profile=""
-    [ -n "$TZ_PROFILE" ] || TZ_PROFILE="$(_platform_dir_profile)"
-    if [ -n "$TZ_PROFILE" ]; then
-        sync_custom_templates
-        synced_profile="$TZ_PROFILE"
-    fi
     load_tz_list
-    TZ_PROFILE="$pinned_profile"
     TZ_PROFILE="$(detect_tz_profile)"
     echo "[INFO] Using profile: $TZ_PROFILE" >&2
-    # The listing named another profile than the guess: sync for that one, and
-    # list again only if the sync changed what tz lists.
-    if [ "$TZ_PROFILE" != "$synced_profile" ]; then
-        SYNC_CHANGED_LISTING=false
-        SYNC_FAILURE_REASON=""
-        sync_custom_templates
-        if [ "$SYNC_CHANGED_LISTING" = true ]; then load_tz_list; fi
-    fi
 
     # Validate --name early: the name is later spliced into sed replacements
     # and filesystem paths, so reject unsafe characters up front.
@@ -964,8 +801,11 @@ main() {
 
         case "$OPT_TYPE" in
             native|dotnet|webapp|rpk)
-                if ! get_templates_for_type "$OPT_TYPE" | grep -qx "$OPT_TEMPLATE"; then
-                    echo "Error: template '$OPT_TEMPLATE' not found for type '$OPT_TYPE'. Available: $(get_templates_for_type "$OPT_TYPE" | paste -sd ',' -)" >&2
+                local available
+                available="$(get_templates_for_type "$OPT_TYPE")"
+                if ! grep -qx "$OPT_TEMPLATE" <<< "$available"; then
+                    echo "Error: template '$OPT_TEMPLATE' not found for type '$OPT_TYPE'. Available: $(paste -sd ',' - <<< "$available")" >&2
+                    if [ -z "$available" ]; then report_empty_type "$OPT_TYPE"; fi
                     exit 1
                 fi
                 create_tizen_project "$OPT_TYPE" "$OPT_TEMPLATE" "$OPT_NAME" "$proj_path"

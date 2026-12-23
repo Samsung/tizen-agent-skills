@@ -385,8 +385,6 @@ For a **web app** request ("웹앱 만들어줘", "create a webapp") show `resul
 ("Samsung TV web-app templates (`result.tv.profile`)") so the user can pick either; a TV pick is
 created with `--type tv`. For a **TV** request (`--type tv`) show `result.tv.web` and
 `result.tv.dotnet` as two groups rather than the flat `result.templates.tv`.
-The native `BasicUI` template is left out of `result.templates` on purpose — offer only what
-the envelope lists; create it with `--template BasicUI` only when the user names it.
 
 **⚠️ AskUserQuestion caps options at 4 per question.** When a type has more than 4
 templates (e.g. the Samsung TV web templates),

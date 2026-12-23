@@ -123,7 +123,7 @@ node scripts/run-device-tier.mjs --yes      # run (~20 min)
 
 Aliases: `npm run prepare:device`, `npm run test:device` (plan only).
 
-`prepare-device-fixtures.mjs` creates, builds and signs a native BasicUI, a .NET NUI and a web
+`prepare-device-fixtures.mjs` creates, builds and signs a native ServiceApp, a .NET NUI and a web
 Basic project under `fixtures/apps/` (gitignored) and writes the real app ids and paths to
 `fixtures/apps/fixtures.generated.env`. A bare `runner.mjs` run does not read that file, so the
 `${FIXTURE_*}` placeholders resolve to the documentation defaults in `fixtures/fixtures.env`

@@ -118,7 +118,7 @@ node scripts/run-device-tier.mjs --yes      # 실제 실행 (~20분)
 
 별칭: `npm run prepare:device`, `npm run test:device` (계획만 출력).
 
-`prepare-device-fixtures.mjs`는 네이티브 BasicUI, .NET NUI, 웹 Basic 프로젝트를 `fixtures/apps/`(gitignored)에
+`prepare-device-fixtures.mjs`는 네이티브 ServiceApp, .NET NUI, 웹 Basic 프로젝트를 `fixtures/apps/`(gitignored)에
 생성·빌드·서명하고, 실제 앱 ID와 경로를 `fixtures/apps/fixtures.generated.env`에 기록합니다.
 `runner.mjs` 단독 실행은 이 파일을 읽지 않으므로 `${FIXTURE_*}` 플레이스홀더가 `fixtures/fixtures.env`의
 문서용 기본값(`XXXXXXXXXX.MyWebApp01` 등)으로 풀려 debug TC가 실패합니다. device 티어는 항상 드라이버로 실행하세요.

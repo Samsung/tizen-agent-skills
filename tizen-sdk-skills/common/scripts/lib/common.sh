@@ -713,7 +713,7 @@ installer_running() {
 # sub-directory besides "common" (which the base SDK ships for older API
 # versions too) and besides the TV extension's tv / tv-samsung* (which it lays
 # down for older versions too) — with content besides "samples" (which
-# tizen-create-project syncs templates into), and no tizen-platform-install
+# earlier plugin versions copied a template into), and no tizen-platform-install
 # run of that version may still be marked in progress (.platform-installing-X.Y).
 #
 # The version directory is matched case-insensitively ("Tizen-12.0" counts),
