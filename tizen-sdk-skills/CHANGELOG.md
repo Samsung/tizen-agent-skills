@@ -33,10 +33,11 @@ below use those release tags.
 
 - **Native `BasicUI` template.** The plugin no longer ships it, and `create-project` /
   `list-templates` no longer copy templates into the SDK. Use a native template the SDK ships, such
-  as `ServiceApp`. It is a background service: the native templates in the Tizen 10.0 SDK
-  (`ServiceApp`, `SharedLibrary`, `StaticLibrary`, `gtest`) have no UI. A `BasicUI` that an earlier
-  plugin version copied into the SDK (`platforms/tizen-X.Y/tizen/samples/Template/Native/BasicUI`)
-  is not deleted, but it is neither listed nor created any more; you can delete that folder.
+  as `ServiceApp`. The Tizen 10.0 SDK has no native template for a general UI app: `ServiceApp` is a
+  background service, `SharedLibrary` and `StaticLibrary` are libraries, and `gtest` only shows a
+  window while it runs unit tests. A `BasicUI` that an earlier plugin version copied into the SDK
+  (`platforms/tizen-X.Y/tizen/samples/Template/Native/BasicUI`) is not deleted, but it is neither
+  listed nor created any more; you can delete that folder.
   Running `tz list templates` directly may still show it, because `tz` keeps its own copy under
   `tools/tizen-core/templates/native`.
 

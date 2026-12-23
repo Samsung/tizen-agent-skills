@@ -31,8 +31,9 @@
 
 - **네이티브 `BasicUI` 템플릿.** 플러그인이 더 이상 이 템플릿을 제공하지 않고, `create-project`와
   `list-templates`도 SDK에 템플릿을 복사하지 않습니다. `ServiceApp`처럼 SDK가 제공하는 네이티브 템플릿을
-  쓰세요. 단, `ServiceApp`은 백그라운드 서비스입니다. Tizen 10.0 SDK의 네이티브 템플릿(`ServiceApp`,
-  `SharedLibrary`, `StaticLibrary`, `gtest`)에는 UI가 없습니다. 이전 버전 플러그인이 SDK에 복사해 둔
+  쓰세요. 단, Tizen 10.0 SDK에는 일반 UI 앱용 네이티브 템플릿이 없습니다. `ServiceApp`은 백그라운드
+  서비스이고, `SharedLibrary`와 `StaticLibrary`는 라이브러리이며, `gtest`는 단위 테스트를 실행하는 동안
+  창만 띄웁니다. 이전 버전 플러그인이 SDK에 복사해 둔
   `BasicUI`(`platforms/tizen-X.Y/tizen/samples/Template/Native/BasicUI`)는 지우지 않지만, 더 이상 목록에
   나오지 않고 생성할 수도 없습니다. 그 폴더는 지워도 됩니다. `tz list templates`를 직접 실행하면 계속
   보일 수 있는데, `tz`가 `tools/tizen-core/templates/native` 아래에 따로 복사본을 두기 때문입니다.
