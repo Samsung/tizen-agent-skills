@@ -247,7 +247,7 @@ check(
   ),
   true,
 );
-// Issue #72: the template sync could not write into the SDK.
+// Issue #72: an empty template list from a shell that cannot write into the SDK.
 check(
   "create-project 'SDK directory is not writable from this shell' → blocked",
   looksSandboxBlocked(

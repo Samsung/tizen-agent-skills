@@ -132,21 +132,27 @@ sdk_write_failure() {
     fi
 }
 
-# stderr diagnosis when a requested type has no templates under $TZ_PROFILE.
+# Diagnosis when a requested type has no templates under $TZ_PROFILE. On stdout:
+# list mode exits 0, and the Node runner keeps only stdout of a script that
+# succeeded, so on stderr it would never reach the envelope.
 report_empty_type() {
     local t="$1" write_failure
     write_failure="$(sdk_write_failure)"
-    echo "[WARN] No $t templates under profile $TZ_PROFILE in $TIZEN_STUDIO_PATH." >&2
-    echo "[WARN] Profiles in 'tz list templates': $(_tz_profile_sections | paste -sd, - 2>/dev/null || echo '(none)')" >&2
+    echo "[WARN] No $t templates under profile $TZ_PROFILE in $TIZEN_STUDIO_PATH."
+    echo "[WARN] Profiles in 'tz list templates': $(_tz_profile_sections | paste -sd, - 2>/dev/null || echo '(none)')"
     if [ -n "$write_failure" ]; then
         # "not writable from this shell" is matched by lib/core/sandbox.js
         # (SANDBOX_SYMPTOM_PATTERN) — keep the phrase if you reword this.
-        echo "[WARN] The SDK directory is not writable from this shell ($write_failure), so what 'tz' listed from here may be incomplete." >&2
-        echo "[WARN] Under Codex CLI re-run this SAME command with escalated permissions (outside the sandbox) before installing anything." >&2
+        echo "[WARN] The SDK directory is not writable from this shell ($write_failure), so what 'tz' listed from here may be incomplete."
+        echo "[WARN] Under Codex CLI re-run this SAME command with escalated permissions (outside the sandbox) before installing anything."
     else
-        echo "[WARN] Set TIZEN_TZ_PROFILE=<profile> to force a profile, or install the platform package for $TZ_PROFILE." >&2
+        echo "[WARN] Set TIZEN_TZ_PROFILE=<profile> to force a profile, or install the platform package for $TZ_PROFILE."
     fi
 }
+
+# Earlier plugin versions copied this native template into the SDK, where `tz`
+# still lists it. It is no longer supported: neither listed nor created.
+LEFTOVER_TEMPLATE="BasicUI"
 
 # Detect the newest tv-samsung-* profile whose TV SDK extension is actually
 # installed. `tz list templates` lists tv-samsung-* sections from templates.yaml
@@ -376,9 +382,9 @@ get_templates_for_type() {
         exit 1
     fi
 
-    echo "$tz_output" | awk -v profile="$TZ_PROFILE" -v t="$token" '
+    echo "$tz_output" | awk -v profile="$TZ_PROFILE" -v t="$token" -v leftover="$LEFTOVER_TEMPLATE" '
         /^[^[:space:]].+:[[:space:]]*$/ { p=$0; sub(/:[[:space:]]*$/,"",p); cur=(p==profile); next }
-        cur && /^[[:space:]]+[^[:space:]]/ {
+        cur && /^[[:space:]]+[^[:space:]]/ && !(t=="native_app" && $1==leftover) {
             if (match($0, /\[[a-z_]+\]/) && substr($0, RSTART+1, RLENGTH-2)==t) print $1
         }
     ' | sort -u
@@ -795,8 +801,11 @@ main() {
 
         case "$OPT_TYPE" in
             native|dotnet|webapp|rpk)
-                if ! get_templates_for_type "$OPT_TYPE" | grep -qx "$OPT_TEMPLATE"; then
-                    echo "Error: template '$OPT_TEMPLATE' not found for type '$OPT_TYPE'. Available: $(get_templates_for_type "$OPT_TYPE" | paste -sd ',' -)" >&2
+                local available
+                available="$(get_templates_for_type "$OPT_TYPE")"
+                if ! grep -qx "$OPT_TEMPLATE" <<< "$available"; then
+                    echo "Error: template '$OPT_TEMPLATE' not found for type '$OPT_TYPE'. Available: $(paste -sd ',' - <<< "$available")" >&2
+                    if [ -z "$available" ]; then report_empty_type "$OPT_TYPE"; fi
                     exit 1
                 fi
                 create_tizen_project "$OPT_TYPE" "$OPT_TEMPLATE" "$OPT_NAME" "$proj_path"

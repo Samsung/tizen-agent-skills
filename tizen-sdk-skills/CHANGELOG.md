@@ -33,9 +33,16 @@ below use those release tags.
 
 - **Native `BasicUI` template.** The plugin no longer ships it, and `create-project` /
   `list-templates` no longer copy templates into the SDK. Use a native template the SDK ships, such
-  as `ServiceApp`. A `BasicUI` that an earlier plugin version copied into the SDK is not deleted; it
-  stays out of `list-templates`. An empty template list from a shell that cannot write under the SDK
-  is still reported as a sandbox problem.
+  as `ServiceApp`. A `BasicUI` that an earlier plugin version copied into the SDK
+  (`platforms/tizen-X.Y/tizen/samples/Template/Native/BasicUI`) is not deleted, but it is neither
+  listed nor created any more; you can delete that folder.
+
+### Fixed
+
+- **An empty template list in a sandbox is reported as one.** When `list-templates --type` or
+  `create-project` finds no templates and the shell cannot write under the SDK, the error now says so
+  in its details, so Codex is told to re-run with escalated permissions. On macOS and Linux
+  `list-templates` printed this only to stderr, where it was lost.
 
 ## [1.15.0] — 2026-12-21
 

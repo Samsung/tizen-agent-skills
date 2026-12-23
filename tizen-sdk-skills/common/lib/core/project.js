@@ -976,6 +976,8 @@ async function createProject(
             : ""),
         null,
         startTime,
+        // error.message carries stderr only; the .ps1 reports on stdout.
+        rawOutputTail(error.stdout),
       );
     }
 
@@ -2095,12 +2097,6 @@ async function buildProject(
 }
 
 /**
- * Templates left out of list-templates: earlier plugin versions copied BasicUI
- * into the SDK, where `tz list templates` still reports it.
- */
-const HIDDEN_TEMPLATES = { native: ["BasicUI"] };
-
-/**
  * Query template list: list available project templates from installed SDK
  *
  * Script output format (section header + indented template names), preceded by
@@ -2177,10 +2173,7 @@ async function listTemplates(
         continue;
       }
       if (currentSection && /^\s+\S/.test(line)) {
-        const name = line.trim();
-        if (!(HIDDEN_TEMPLATES[currentSection] || []).includes(name)) {
-          templates[currentSection].push(name);
-        }
+        templates[currentSection].push(line.trim());
       }
     }
 

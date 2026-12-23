@@ -176,8 +176,8 @@ folders or run `tz` yourself. No `result.tv` → TV SDK not installed → do not
 > a project instead (issue #72).
 
 **Codex sandbox (guard rule 12).** Run this runner's `list-templates` and `create` **with escalated
-permissions**: `tz` works inside the SDK tree, and Codex's default `workspace-write` sandbox blocks writes outside the
-workspace. Inside the sandbox the runner has listed **zero** templates for an SDK that had them
+permissions**: `tz` works inside the SDK tree, and Codex's default `workspace-write` sandbox blocks
+writes outside the workspace. Inside the sandbox the runner has listed **zero** templates for an SDK that had them
 (issue #72: `No webapp templates under profile tizen-10.0`) — that answer is a sandbox
 artefact, not a fact about the SDK. An envelope with `error_category: sandbox_blocked`, a
 `template_not_found` whose details say the SDK directory "is not writable from this shell", or a

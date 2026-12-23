@@ -146,23 +146,29 @@ function Get-SdkWriteFailure {
     }
 }
 
-# stderr diagnosis when a requested type has no templates under $TZ_PROFILE.
+# Diagnosis when a requested type has no templates under $TZ_PROFILE. On stdout:
+# list mode exits 0, and the Node runner keeps only stdout of a script that
+# succeeded, so on stderr it would never reach the envelope.
 function Report-EmptyType {
     param([string]$TypeKey)
     $sections = (Get-TzProfileSections) -join ','
     if (-not $sections) { $sections = '(none)' }
-    [Console]::Error.WriteLine("[WARN] No $TypeKey templates under profile $TZ_PROFILE in $TIZEN_STUDIO_PATH.")
-    [Console]::Error.WriteLine("[WARN] Profiles in 'tz list templates': $sections")
+    Write-Host "[WARN] No $TypeKey templates under profile $TZ_PROFILE in $TIZEN_STUDIO_PATH."
+    Write-Host "[WARN] Profiles in 'tz list templates': $sections"
     $writeFailure = Get-SdkWriteFailure
     if ($writeFailure) {
         # "not writable from this shell" is matched by lib/core/sandbox.js
         # (SANDBOX_SYMPTOM_PATTERN) - keep the phrase if you reword this.
-        [Console]::Error.WriteLine("[WARN] The SDK directory is not writable from this shell ($writeFailure), so what 'tz' listed from here may be incomplete.")
-        [Console]::Error.WriteLine("[WARN] Under Codex CLI re-run this SAME command with escalated permissions (outside the sandbox) before installing anything.")
+        Write-Host "[WARN] The SDK directory is not writable from this shell ($writeFailure), so what 'tz' listed from here may be incomplete."
+        Write-Host "[WARN] Under Codex CLI re-run this SAME command with escalated permissions (outside the sandbox) before installing anything."
     } else {
-        [Console]::Error.WriteLine("[WARN] Set TIZEN_TZ_PROFILE=<profile> to force a profile, or install the platform package for $TZ_PROFILE.")
+        Write-Host "[WARN] Set TIZEN_TZ_PROFILE=<profile> to force a profile, or install the platform package for $TZ_PROFILE."
     }
 }
+
+# Earlier plugin versions copied this native template into the SDK, where `tz`
+# still lists it. It is no longer supported: neither listed nor created.
+$LEFTOVER_TEMPLATE = 'BasicUI'
 
 # tz project-type token (as shown in `tz list templates`, e.g. [dotnet_app]) -> our key.
 $TOKEN_TO_KEY = @{
@@ -354,6 +360,7 @@ function Discover-Templates {
         if ($inProfile -and $line -match '^\s+(\S+)\s+\[([a-z_]+)\]') {
             $name = $matches[1]
             $tok = $matches[2]
+            if ($tok -eq 'native_app' -and $name -eq $LEFTOVER_TEMPLATE) { continue }
             if ($TOKEN_TO_KEY.ContainsKey($tok)) {
                 $key = $TOKEN_TO_KEY[$tok]
                 if ($templates[$key] -notcontains $name) { $templates[$key] += $name }
@@ -766,6 +773,9 @@ try {
                 Write-Host "Error: No TV SDK (tv-samsung-*) profile found. Install TV SDK extension first."
             } else {
                 Write-Host "Error: template '$Template' not found for type '$typeKey'. Available: $($templates[$typeKey] -join ', ')"
+                if (@($templates[$typeKey]).Count -eq 0 -and @('native','dotnet','webapp','rpk') -contains $typeKey) {
+                    Report-EmptyType $typeKey
+                }
             }
             exit 1
         }

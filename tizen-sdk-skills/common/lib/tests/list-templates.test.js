@@ -123,6 +123,7 @@ fi
 if [ "$1" = "list" ] && [ "$2" = "templates" ]; then
   echo "tizen-10.0:"
   echo "  Basic [web_app]"
+  if [ -n "\${STUB_TZ_LEFTOVER:-}" ]; then echo "  BasicUI [native_app]"; fi
   echo "  ServiceApp [native_app]"
   echo "  SharedLibrary [native_app]"
   echo "tizen-9.0:"
@@ -340,16 +341,14 @@ exit 0
     sdkVia: "config",
   });
   check(
-    "a type with no templates prints an empty section plus a stderr diagnosis (profile + known profiles)",
+    "a type with no templates prints an empty section plus a diagnosis on stdout (profile + known profiles)",
     emptyType.code === 0 &&
       /^rpk:\s*$/m.test(emptyType.stdout) &&
-      /No rpk templates under profile tizen-10\.0/.test(emptyType.stderr) &&
+      /No rpk templates under profile tizen-10\.0/.test(emptyType.stdout) &&
       /Profiles in 'tz list templates': tizen-10\.0,tizen-9\.0/.test(
-        emptyType.stderr,
+        emptyType.stdout,
       ),
-    `exit ${emptyType.code}\n${emptyType.stdout}\n${emptyType.stderr}`.slice(
-      -600,
-    ),
+    `exit ${emptyType.code}\n${emptyType.stdout}`.slice(-600),
   );
 
   // Issue #72 (Codex sandbox): an empty type list from a shell that cannot
@@ -366,15 +365,56 @@ exit 0
     check(
       "read-only SDK: an empty type is explained as 'not writable from this shell' + escalated re-run",
       readOnly.code === 0 &&
-        /No rpk templates under profile tizen-10\.0/.test(readOnly.stderr) &&
+        /No rpk templates under profile tizen-10\.0/.test(readOnly.stdout) &&
         /SDK directory is not writable from this shell \(.*Permission denied/.test(
-          readOnly.stderr,
+          readOnly.stdout,
         ) &&
         /re-run this SAME command with escalated permissions/.test(
-          readOnly.stderr,
+          readOnly.stdout,
         ) &&
-        !/install the platform package/.test(readOnly.stderr),
-      `exit ${readOnly.code}\n${readOnly.stderr}`.slice(-600),
+        !/install the platform package/.test(readOnly.stdout),
+      `exit ${readOnly.code}\n${readOnly.stdout}`.slice(-600),
+    );
+
+    // The same evidence must reach the envelope: that is what makes the CLI
+    // layer add the "re-run with escalated permissions" fix under Codex.
+    const fx = makeFixture();
+    const tz = path.join(fx.sdk, "tools", "tizen-core", "tz");
+    fs.writeFileSync(tz, "#!/bin/sh\necho 'tizen-10.0:'\n");
+    fs.chmodSync(fx.sdk, 0o555);
+    const env = { ...process.env, HOME: fx.home, TIZEN_SDK_PATH: fx.sdk };
+    delete env.TIZEN_TZ_PROFILE;
+    delete env.TIZEN_SDK_SKILLS_ROOT;
+    const script = `
+      const { listTemplates, createProject } = require(process.argv[1]);
+      const { sandboxBlockToken } = require(process.argv[2]);
+      (async () => {
+        const list = await listTemplates("native");
+        const create = await createProject("native", "ServiceApp", process.argv[3], "MyNativeApp");
+        console.log(JSON.stringify([list, create].map((r) => [
+          r.status,
+          JSON.stringify(r.errors[0].details).includes("not writable from this shell"),
+          sandboxBlockToken(r),
+        ])));
+      })();`;
+    const run = spawnSync(
+      process.execPath,
+      [
+        "-e",
+        script,
+        path.join(__dirname, "../core/project.js"),
+        path.join(__dirname, "../core/sandbox.js"),
+        fx.home,
+      ],
+      { encoding: "utf8", timeout: 60000, env },
+    );
+    fs.chmodSync(fx.sdk, 0o755);
+    fs.rmSync(fx.root, { recursive: true, force: true });
+    const blocked = '["failure",true,"Permission denied"]';
+    check(
+      "read-only SDK: list-templates and create-project envelopes both carry the sandbox evidence",
+      run.stdout.trim() === `[${blocked},${blocked}]`,
+      `${run.stdout}\n${run.stderr}`.slice(-900),
     );
   }
   const writable = runApp(["--list-templates", "--type=rpk"], {
@@ -384,14 +424,53 @@ exit 0
   });
   check(
     "with a writable SDK the empty-type hint still points at the platform package",
-    /install the platform package for tizen-10\.0/.test(writable.stderr) &&
-      !/not writable from this shell/.test(writable.stderr),
-    writable.stderr.slice(-400),
+    /install the platform package for tizen-10\.0/.test(writable.stdout) &&
+      !/not writable from this shell/.test(writable.stdout),
+    writable.stdout.slice(-400),
   );
   check(
     "… and the write test leaves no file behind",
     writable.inspected.length === 0,
     writable.inspected.join(", "),
+  );
+
+  // Earlier plugin versions copied a native BasicUI into the SDK.
+  const leftoverEnv = { sdkVia: "config", stubEnv: { STUB_TZ_LEFTOVER: "1" } };
+  const leftoverList = runApp(
+    ["--list-templates", "--type=native"],
+    leftoverEnv,
+  );
+  check(
+    "a leftover native BasicUI is not listed",
+    leftoverList.code === 0 &&
+      /^native:\n {2}ServiceApp/m.test(leftoverList.stdout) &&
+      !/BasicUI/.test(leftoverList.stdout),
+    leftoverList.stdout,
+  );
+  const leftoverCreate = runApp(
+    ["--type=native", "--template=BasicUI", "--name=MyNativeApp"],
+    leftoverEnv,
+  );
+  check(
+    "… and cannot be created; the error offers only the SDK's templates",
+    leftoverCreate.code === 1 &&
+      /'BasicUI' not found for type 'native'\. Available: ServiceApp,SharedLibrary$/m.test(
+        leftoverCreate.stderr,
+      ),
+    `exit ${leftoverCreate.code}\n${leftoverCreate.stderr}`,
+  );
+  check(
+    "both twins skip the leftover for native only",
+    SH_SRC.includes('!(t=="native_app" && $1==leftover)') &&
+      PS_SRC.includes(
+        "if ($tok -eq 'native_app' -and $name -eq $LEFTOVER_TEMPLATE) { continue }",
+      ),
+  );
+  check(
+    "ps1 reports an empty type on stdout, for list and create",
+    !/\[Console\]::Error/.test(
+      PS_SRC.split("function Report-EmptyType")[1].split("\n}")[0],
+    ) && (PS_SRC.match(/^\s+Report-EmptyType \$typeKey/gm) || []).length === 2,
   );
 
   // TV SDK detection. tz lists tv-samsung-9.0 in every case below; only the
@@ -594,7 +673,7 @@ async function withPluginRoot(lines, code, fn) {
   );
 
   const ok = await withPluginRoot(
-    ["webapp:", "  Basic", "  Basic2", "native:", "  BasicUI", "  ServiceApp"],
+    ["webapp:", "  Basic", "  Basic2", "native:", "  ServiceApp"],
     0,
     () => listTemplates(undefined, "tizen-sdk list-templates"),
   );
@@ -604,25 +683,6 @@ async function withPluginRoot(lines, code, fn) {
       JSON.stringify(ok.result?.templates?.webapp) === '["Basic","Basic2"]',
     JSON.stringify(ok).slice(0, 400),
   );
-  check(
-    "a native BasicUI left in the SDK by an earlier plugin version is not listed",
-    JSON.stringify(ok.result?.templates?.native) === '["ServiceApp"]',
-    JSON.stringify(ok.result?.templates),
-  );
-
-  const onlyLeftover = await withPluginRoot(
-    ["PROFILE=tizen-10.0", "native:", "  BasicUI"],
-    0,
-    () => listTemplates("native", "tizen-sdk list-templates"),
-  );
-  check(
-    "--type native with only that leftover → template_not_found pointing at the platform package",
-    onlyLeftover.status === "failure" &&
-      onlyLeftover.errors?.[0]?.error_category === "template_not_found" &&
-      /platform package/.test(onlyLeftover.errors[0].message),
-    onlyLeftover.errors?.[0]?.message,
-  );
-
   const withProfile = await withPluginRoot(
     [
       "PROFILE=tizen-11.0",
