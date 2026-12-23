@@ -18,7 +18,7 @@
  *
  * What it produces under tests/fixtures/apps/ (gitignored):
  *
- *   MyNativeApp/   native BasicUI project, Debug build   → FIXTURE_NATIVE_TPK, _BIN, _APP_ID, _EXEC
+ *   MyNativeApp/   native ServiceApp project, Debug build→ FIXTURE_NATIVE_TPK, _BIN, _APP_ID, _EXEC
  *   MyDotNetApp/   dotnet TizenNUITemplate, Debug build  → FIXTURE_DOTNET_TPK, _APP_ID
  *   MyWebApp01/    webapp Basic, Debug build             → FIXTURE_WEB_WGT, _APP_ID
  *   tmp/           FIXTURE_TMP_DIR: config.xml (push source), logs/ (pull target),
@@ -105,7 +105,7 @@ const PROJECTS = {
   native: {
     name: "MyNativeApp",
     type: "native",
-    template: "BasicUI",
+    template: "ServiceApp",
     ext: ".tpk",
     buildTimeoutSec: 300,
   },

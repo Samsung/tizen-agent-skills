@@ -291,7 +291,7 @@ npm run test:device                          # = 계획만 출력
 
 **Fixture** (`scripts/prepare-device-fixtures.mjs`, 멱등, `--skip-build` / `--only=…` / `--clean`):
 c2~c5 TC와 `create-image`는 원래 작성 시의 Linux `/tmp/...` 경로와 하드코딩된 앱 id 대신 `${FIXTURE_*}` argv
-플레이스홀더를 사용합니다. 스크립트는 네이티브 BasicUI, .NET TizenNUITemplate, 웹 Basic 프로젝트를
+플레이스홀더를 사용합니다. 스크립트는 네이티브 ServiceApp, .NET TizenNUITemplate, 웹 Basic 프로젝트를
 `fixtures/apps/`(gitignored)에 생성해 Debug 빌드하고 `myProfile`로 서명합니다 — `myProfile`은 없으면
 `fixtures/certs/test-fixture-author.p12`로 만들고, 이미 그 인증서를 쓰면 유지하고, 다른 인증서를 가리키면
 `--replace-profile` 없이는 에러로 그대로 둡니다 —, 앱 id를 `tizen-manifest.xml` / `config.xml`에서 다시

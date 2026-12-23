@@ -40,16 +40,15 @@ if ($IsWindows -or $env:OS -eq 'Windows_NT') {
 } else {
     $TZ_TOOL = Join-Path $_tzCoreDir 'tz'
 }
-$TEMPLATES_PATH = Join-Path $_tzCoreDir 'templates'
 $LOCAL_TEMPLATES_PATH = Join-Path $PSScriptRoot 'templates'
 
 
 # Project types
 $PROJECT_TYPES = @{
-    native = @{ name = 'Native (C)'; templateDir = 'native' }
-    dotnet = @{ name = 'DotNET (C#)'; templateDir = 'dotnet' }
-    webapp = @{ name = 'WebApp'; templateDir = 'web' }
-    rpk = @{ name = 'Resource Package (RPK)'; templateDir = 'rpk' }
+    native = @{ name = 'Native (C)' }
+    dotnet = @{ name = 'DotNET (C#)' }
+    webapp = @{ name = 'WebApp' }
+    rpk = @{ name = 'Resource Package (RPK)' }
 }
 
 $TZ_TYPE = @{
@@ -74,15 +73,9 @@ $TZ_PROFILE = if ($TzProfile) { $TzProfile } elseif ($env:TIZEN_TZ_PROFILE) { $e
 # seconds, and list mode used to start five of them here (profile, discovery,
 # TV profile, TV table, PROFILES= line; up to seven in the .sh, which listed
 # once per type), so list-templates took about 50 s on
-# Windows and overran the 30 s test-case timeout. The main block syncs the
-# custom templates first, for the profile guessed from platforms\, and lists
-# after the sync, so a fresh sync and an up-to-date SDK are both listed once.
-# Only when the listing names a different profile than the guess does it sync
-# for that profile and, if the sync added a template (SYNC_CHANGED_LISTING),
-# list a second time.
+# Windows and overran the 30 s test-case timeout.
 # 1:1 with load_tz_list / tz_list_templates in the .sh.
 $script:TzListCache = $null
-$script:SYNC_CHANGED_LISTING = $false
 
 function Get-TzTemplateList {
     # @{ All = stdout + stderr lines; Out = stdout lines only; ExitCode = tz exit code }
@@ -131,17 +124,6 @@ function Get-PlatformDirProfile {
         Sort-Object { [version]($_ -replace '^tizen-', '') } | Select-Object -Last 1
 }
 
-# Sync custom templates from the plugin. This writes into the SDK dir, which a
-# sandboxed shell (Codex workspace-write) may deny; a failed sync must never
-# turn a read-only "list templates" into an error.
-function Invoke-TemplateSync {
-    try {
-        Sync-CustomTemplates
-    } catch {
-        Write-Host "[WARN] Custom template sync skipped: $_"
-    }
-}
-
 # Machine lines for the Node runner (list mode only): which profile was used and
 # which profile sections tz knows about, so an empty type list can be explained.
 function Write-ProfileInfo {
@@ -149,11 +131,20 @@ function Write-ProfileInfo {
     Write-Host ("PROFILES=" + ((Get-TzProfileSections) -join ','))
 }
 
-# Why the custom-template sync could not write into the SDK ('' when it could).
-# Set by Sync-CustomTemplates, read by Report-EmptyType: an empty type list from
-# a shell that cannot write under the SDK is a permission problem, not a missing
-# platform package (issue #72: Codex's sandbox). 1:1 with the .sh.
-$script:SYNC_FAILURE_REASON = ''
+# Why this shell cannot write under the SDK ('' when it can). `tz` works inside
+# the SDK tree, so an empty type list from such a shell is a permission problem,
+# not a missing platform package (issue #72: Codex's sandbox). 1:1 with
+# sdk_write_failure in the .sh.
+function Get-SdkWriteFailure {
+    $probe = Join-Path $TIZEN_STUDIO_PATH ".write-test.$([guid]::NewGuid().ToString('N'))"
+    try {
+        New-Item -ItemType File -Path $probe -ErrorAction Stop | Out-Null
+        Remove-Item $probe -Force -ErrorAction SilentlyContinue
+        return ''
+    } catch {
+        return "$($_.Exception.Message)".Trim()
+    }
+}
 
 # stderr diagnosis when a requested type has no templates under $TZ_PROFILE.
 function Report-EmptyType {
@@ -162,10 +153,11 @@ function Report-EmptyType {
     if (-not $sections) { $sections = '(none)' }
     [Console]::Error.WriteLine("[WARN] No $TypeKey templates under profile $TZ_PROFILE in $TIZEN_STUDIO_PATH.")
     [Console]::Error.WriteLine("[WARN] Profiles in 'tz list templates': $sections")
-    if ($script:SYNC_FAILURE_REASON) {
+    $writeFailure = Get-SdkWriteFailure
+    if ($writeFailure) {
         # "not writable from this shell" is matched by lib/core/sandbox.js
         # (SANDBOX_SYMPTOM_PATTERN) - keep the phrase if you reword this.
-        [Console]::Error.WriteLine("[WARN] The SDK directory is not writable from this shell ($script:SYNC_FAILURE_REASON), so what 'tz' listed from here may be incomplete.")
+        [Console]::Error.WriteLine("[WARN] The SDK directory is not writable from this shell ($writeFailure), so what 'tz' listed from here may be incomplete.")
         [Console]::Error.WriteLine("[WARN] Under Codex CLI re-run this SAME command with escalated permissions (outside the sandbox) before installing anything.")
     } else {
         [Console]::Error.WriteLine("[WARN] Set TIZEN_TZ_PROFILE=<profile> to force a profile, or install the platform package for $TZ_PROFILE.")
@@ -314,154 +306,6 @@ function Get-TvTemplateTzType {
     return 'web'
 }
 
-function Align-SyncedManifestApiVersion {
-    # Rewrite api-version in <DestDir>/project/tizen-manifest.xml to the numeric
-    # part of $TZ_PROFILE (tizen-11.0 -> 11.0).
-    #
-    # The plugin ships ONE template tree that Sync-CustomTemplates copies under
-    # every tizen-X.Y profile, so its manifest carries a single fixed api-version
-    # (10.0). `tz new -p tizen-11.0` writes tizen_native_project.yaml / .tproject
-    # from the profile but copies tizen-manifest.xml verbatim, so a project
-    # created from the unpatched copy had api_version 11.0 next to
-    # api-version="10.0" and tz build could not resolve a consistent rootstrap.
-    #
-    # Only a copy that is still byte-identical to the local template's manifest
-    # is touched - an SDK-shipped template or a user-edited manifest is left
-    # alone. That also repairs copies made by earlier plugin versions.
-    param([string]$LocalDir, [string]$DestDir, [string]$Name)
-
-    # Profile -> version. Anything but tizen-X[.Y] (tv-samsung-*, wearable-*)
-    # is not ours to rewrite.
-    $ver = $TZ_PROFILE -creplace '^tizen-', ''
-    if ($ver -cnotmatch '^[0-9]+(\.[0-9]+)*$') { return }
-    $src = Join-Path $LocalDir 'project\tizen-manifest.xml'
-    $dst = Join-Path $DestDir 'project\tizen-manifest.xml'
-    if (-not ((Test-Path $src) -and (Test-Path $dst))) { return }
-
-    # Guard: only a byte-identical copy of the plugin's own template (the .sh
-    # twin uses `cmp -s`). Any read/hash failure means "not proven identical":
-    # skip rather than rewrite.
-    try {
-        $srcBytes = [System.IO.File]::ReadAllBytes($src)
-        $dstBytes = [System.IO.File]::ReadAllBytes($dst)
-        if ($srcBytes.Length -ne $dstBytes.Length) { return }
-        if (-not [System.Linq.Enumerable]::SequenceEqual([byte[]]$srcBytes, [byte[]]$dstBytes)) { return }
-        $content = [System.IO.File]::ReadAllText($dst)
-    } catch {
-        return
-    }
-
-    # Scope: the api-version attribute of the <manifest ...> root element only,
-    # first match only - the same anchored pattern and count as the .sh twin's
-    # `sed -E` without `g`. Nothing to do when the element has no such
-    # attribute or already carries the profile's version.
-    $attrRe = [regex]'(<manifest\s[^>]*api-version=")[0-9.]+(")'
-    if (-not $attrRe.IsMatch($content)) { return }
-    if ($content.Contains('api-version="' + $ver + '"')) { return }
-    $updated = $attrRe.Replace($content, ('${1}' + $ver + '${2}'), 1)
-    if ($updated -ceq $content) { return }
-    try {
-        # No BOM: the manifest declares encoding="utf-8" and tz reads it as-is.
-        [System.IO.File]::WriteAllText($dst, $updated, (New-Object System.Text.UTF8Encoding $false))
-        Write-Host "[INFO] Set api-version=""$ver"" in synced template '$Name' for profile $TZ_PROFILE"
-    } catch {
-        Write-Host "[WARN] Could not set api-version=""$ver"" in synced template '$Name' ($dst): $($_.Exception.Message) - projects created from it keep the template's api-version."
-    }
-}
-
-function Sync-CustomTemplates {
-    # Sync custom templates from the plugin's templates/ directory into the SDK
-    # so that `tz list templates` discovers them and `tz new` can create them.
-    #
-    # For each project type (native, dotnet, webapp), we look for template
-    # folders under $LOCAL_TEMPLATES_PATH/<templateDir>/ that contain a
-    # sample.xml (the marker file that identifies a Tizen template).
-    # For each one found:
-    #   1. Copy the folder into the SDK's sample template directory.
-    #   2. Match the copied manifest's api-version to $TZ_PROFILE.
-    #   3. Register it in templates.yaml (if not already present).
-
-    if (-not (Test-Path $LOCAL_TEMPLATES_PATH)) { return }
-
-    # SDK sample template directories (where tz new looks for the actual files)
-    $sdkSampleBase = Join-Path $TIZEN_STUDIO_PATH "platforms/$TZ_PROFILE/tizen/samples/Template"
-    $sdkTemplateYamlDir = Join-Path $TEMPLATES_PATH 'native'
-    $sdkTemplateYaml = Join-Path $sdkTemplateYamlDir 'templates.yaml'
-
-    # type key -> @{ sampleSubdir; yamlType }
-    $typeMap = @{
-        native = @{ sampleSubdir = 'Native'; yamlType = 'native_app' }
-    }
-
-    foreach ($typeKey in $typeMap.Keys) {
-        $templateDir = $PROJECT_TYPES[$typeKey].templateDir
-        $localTypePath = Join-Path $LOCAL_TEMPLATES_PATH $templateDir
-        if (-not (Test-Path $localTypePath)) { continue }
-
-        $sampleSubdir = $typeMap[$typeKey].sampleSubdir
-        $yamlType = $typeMap[$typeKey].yamlType
-        $sdkSampleTypePath = Join-Path $sdkSampleBase $sampleSubdir
-
-        # Find all template folders with a sample.xml
-        $templateFolders = Get-ChildItem $localTypePath -Directory -ErrorAction SilentlyContinue |
-            Where-Object { Test-Path (Join-Path $_.FullName 'sample.xml') }
-
-        foreach ($folder in $templateFolders) {
-            $templateName = $folder.Name
-
-            # 1. Copy template folder to SDK sample directory
-            $destPath = Join-Path $sdkSampleTypePath $templateName
-            if (Test-Path $destPath) {
-                # Already exists - skip copy (don't overwrite SDK originals)
-            } else {
-                try {
-                    # -ErrorAction Stop: a denied write must land in the catch
-                    # below with its reason, not scroll past as a non-terminating
-                    # error while the sync "succeeds".
-                    if (-not (Test-Path $sdkSampleTypePath)) {
-                        New-Item -ItemType Directory -Path $sdkSampleTypePath -Force -ErrorAction Stop | Out-Null
-                    }
-                    Copy-Item -Path $folder.FullName -Destination $destPath -Recurse -Force -ErrorAction Stop
-                    $script:SYNC_CHANGED_LISTING = $true
-                    Write-Host "[INFO] Synced custom template '$templateName' to SDK: $destPath"
-                } catch {
-                    # Keep the reason ("Access is denied"): it tells a read-only
-                    # SDK / sandboxed shell apart from a broken template (issue #72).
-                    $script:SYNC_FAILURE_REASON = "$($_.Exception.Message)".Trim()
-                    if (-not $script:SYNC_FAILURE_REASON) { $script:SYNC_FAILURE_REASON = 'copy failed' }
-                    Write-Host "[WARN] Could not sync custom template '$templateName' into the SDK ($script:SYNC_FAILURE_REASON) - listing continues."
-                    continue
-                }
-            }
-
-            # 2. The copy sits under platforms/$TZ_PROFILE - make its manifest say so.
-            Align-SyncedManifestApiVersion -LocalDir $folder.FullName -DestDir $destPath -Name $templateName
-
-            # 3. Register in templates.yaml (native only for now)
-            if ($typeKey -eq 'native' -and (Test-Path $sdkTemplateYaml)) {
-                $yamlContent = Get-Content $sdkTemplateYaml -Raw -ErrorAction SilentlyContinue
-                $entryName = "name: $templateName"
-                if ($yamlContent -notmatch [regex]::Escape($entryName)) {
-                    $newEntry = "    - name: $templateName`n      type: $yamlType`n      path: templates/native/$TZ_PROFILE/$templateName`n"
-                    # Insert before the last entry or append
-                    if ($yamlContent -match ([regex]::Escape($TZ_PROFILE) + ":")) {
-                        # Insert after the profile header line
-                        $yamlContent = $yamlContent -replace ("(" + [regex]::Escape($TZ_PROFILE) + ":\s*\n)"), "`$1$newEntry"
-                        try {
-                            Set-Content -Path $sdkTemplateYaml -Value $yamlContent -Encoding UTF8 -NoNewline -ErrorAction Stop
-                            $script:SYNC_CHANGED_LISTING = $true
-                            Write-Host "[INFO] Registered '$templateName' in templates.yaml"
-                        } catch {
-                            # Read-only SDK dir / sandboxed shell: listing must still work.
-                            Write-Host "[WARN] Could not register '$templateName' in templates.yaml: $_"
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 function Discover-PlatformSamples {
     # Scan the plugin's templates/platform/ directory for GBS-buildable sample apps.
     # These are NOT tz new templates - they are complete source trees built with GBS.
@@ -481,8 +325,6 @@ function Discover-Templates {
     # detected $TZ_PROFILE. Listing anything else would let a user pick a template
     # `tz new -p $TZ_PROFILE` cannot actually create.
     $templates = @{ native = @(); dotnet = @(); webapp = @(); rpk = @(); platform_samples = @() }
-
-    # The main block has already synced the custom templates (Invoke-TemplateSync).
 
     # Capture both stdout and stderr so we can detect 'tz list templates' failures.
     # The previous version used 2>$null which silently swallowed errors, causing
@@ -866,27 +708,8 @@ try {
         exit 1
     }
 
-    # Sync before the one `tz list templates`: detecting the profile from the
-    # listing would mean listing before the sync and again after it. So sync for
-    # the pinned profile or the highest platforms\tizen-X.Y, then list.
-    $pinnedProfile = $TZ_PROFILE
-    if (-not $TZ_PROFILE) { $TZ_PROFILE = Get-PlatformDirProfile }
-    $syncedProfile = $null
-    if ($TZ_PROFILE) {
-        Invoke-TemplateSync
-        $syncedProfile = $TZ_PROFILE
-    }
-    $TZ_PROFILE = $pinnedProfile
     $TZ_PROFILE = Detect-TzProfile
     [Console]::Error.WriteLine("[INFO] Using profile: $TZ_PROFILE")
-    # The listing named another profile than the guess: sync for that one, and
-    # list again only if the sync changed what tz lists.
-    if ($TZ_PROFILE -ne $syncedProfile) {
-        $script:SYNC_CHANGED_LISTING = $false
-        $script:SYNC_FAILURE_REASON = ''
-        Invoke-TemplateSync
-        if ($script:SYNC_CHANGED_LISTING) { $script:TzListCache = $null }
-    }
 
     $templates = Discover-Templates
 

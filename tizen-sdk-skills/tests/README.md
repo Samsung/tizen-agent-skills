@@ -299,7 +299,7 @@ npm run test:device                          # = plan only
 **Fixtures** (`scripts/prepare-device-fixtures.mjs`, idempotent, `--skip-build` / `--only=…` /
 `--clean`): the c2–c5 TCs and `create-image` use `${FIXTURE_*}` argv placeholders instead of the
 Linux `/tmp/...` paths and hardcoded app ids they were authored with. The script creates and
-Debug-builds a native BasicUI, a .NET TizenNUITemplate and a web Basic project under
+Debug-builds a native ServiceApp, a .NET TizenNUITemplate and a web Basic project under
 `fixtures/apps/` (gitignored), signed with `myProfile` — created from
 `fixtures/certs/test-fixture-author.p12` when missing, kept when it already uses that cert, and
 left alone with an error when it points at another certificate unless `--replace-profile` is

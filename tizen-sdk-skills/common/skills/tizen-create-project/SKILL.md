@@ -175,16 +175,10 @@ folders or run `tz` yourself. No `result.tv` → TV SDK not installed → do not
 > Report that envelope — never conclude "no templates" from the cache, and never hand-write
 > a project instead (issue #72).
 
-> **The native `BasicUI` template is not listed.** `list-templates` leaves it out on purpose; offer only
-> what the envelope lists. It can still be created by name (`--template BasicUI`) when the user asks for
-> it explicitly.
-
 **Codex sandbox (guard rule 12).** Run this runner's `list-templates` and `create` **with escalated
-permissions**: the runner syncs the plugin's templates into `<sdk>/platforms/...` and `tz` works
-inside the SDK tree, and Codex's default `workspace-write` sandbox blocks writes outside the
+permissions**: `tz` works inside the SDK tree, and Codex's default `workspace-write` sandbox blocks writes outside the
 workspace. Inside the sandbox the runner has listed **zero** templates for an SDK that had them
-(issue #72: `[WARN] Could not sync custom template 'BasicUI' into the SDK (... Read-only file
-system)` followed by `No webapp templates under profile tizen-10.0`) — that answer is a sandbox
+(issue #72: `No webapp templates under profile tizen-10.0`) — that answer is a sandbox
 artefact, not a fact about the SDK. An envelope with `error_category: sandbox_blocked`, a
 `template_not_found` whose details say the SDK directory "is not writable from this shell", or a
 warning starting "Running inside Codex's sandbox", means exactly that — re-run

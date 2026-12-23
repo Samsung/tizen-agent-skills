@@ -27,6 +27,13 @@
   DALi API와 Tizen C API를 함께 쓰는 방법을 설명합니다. rootstrap의 라이브러리가 링크 전용이라는 점과,
   Tizen C API를 켠 데스크톱 빌드가 macOS와 Ubuntu에서 어느 단계에 실패하는지도 적었습니다.
 
+### 제거
+
+- **네이티브 `BasicUI` 템플릿.** 플러그인이 더 이상 이 템플릿을 제공하지 않고, `create-project`와
+  `list-templates`도 SDK에 템플릿을 복사하지 않습니다. `ServiceApp`처럼 SDK가 제공하는 네이티브 템플릿을
+  쓰세요. 이전 버전 플러그인이 SDK에 복사해 둔 `BasicUI`는 지우지 않으며, `list-templates`에는 계속 나오지
+  않습니다. SDK에 쓸 수 없는 셸에서 템플릿 목록이 비면 지금처럼 샌드박스 문제로 알려 줍니다.
+
 ## [1.15.0] — 2026-12-21
 
 ### 추가

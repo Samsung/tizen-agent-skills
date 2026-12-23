@@ -90,7 +90,7 @@ async function expect(name, fn) {
       (await page.locator('body').count()) === 1);
     await expect('app title is not empty', async () =>
       (await page.title()) !== '');
-    // TODO: add app-specific assertions, e.g. for the BasicUI template:
+    // TODO: add app-specific assertions, e.g. for the web Basic template:
     // await page.locator('#main').click();
     // await expect('text toggled to Tizen', async () =>
     //   (await page.locator('#content-text').textContent()) === 'Tizen');

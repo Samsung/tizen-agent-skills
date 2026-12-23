@@ -138,8 +138,7 @@ where sdb is.
    screenshot, dlog-analyzer, remote-device, gdb/dotnet/webapp debug, playwright-test);
    em-cli `create` / `launch` / `delete` / `list-vm` / `list-template` (a JVM that cannot
    write hangs on Windows and exits without output on Linux); project `list-templates` and
-   `create` (the runner syncs the plugin's templates into `<sdk>/platforms/...` and `tz`
-   reads the SDK — inside the sandbox it listed no templates at all, issue #72, and a
+   `create` (`tz` works inside the SDK tree — inside the sandbox it listed no templates at all, issue #72, and a
    "no templates" answer from there is wrong, not a fact); certificate-manager (writes
    profiles.xml/keystore; Samsung CA + OAuth need sockets — `samsung-login --background`
    escalated opens the browser); dotnet-setup. Only host-only checks (`check-node`,

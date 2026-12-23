@@ -18,7 +18,7 @@ requires:
 # rootstrap installed — all separately fixed elsewhere in this session
 # (create-project.*, certificate-manager profile fixtures,
 # download-emulator-package/platform-install auto-detect bug).
-# NOTE (2026-09-23): MyTizenApp01 was never created by any TC; the target is now the BasicUI
+# NOTE (2026-09-23): MyTizenApp01 was never created by any TC; the target is now the native
 # project create-project.native-happy makes earlier in phase p1-projects
 # (${FIXTURE_PROJECTS_DIR}/MyNativeApp). Signing: the active myProfile from
 # scripts/prepare-device-fixtures.mjs. executed on Windows via scripts/run-mutating-tier.mjs --include-drafts (phase p1-projects) on 2026-09-23 — passed; promoted draft → approved.

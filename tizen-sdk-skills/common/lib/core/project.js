@@ -2095,9 +2095,8 @@ async function buildProject(
 }
 
 /**
- * Templates left out of list-templates. They can still be created by name
- * (`create-project --template <name>`). The native BasicUI is the plugin's own
- * template, synced into the SDK by create-project-app.
+ * Templates left out of list-templates: earlier plugin versions copied BasicUI
+ * into the SDK, where `tz list templates` still reports it.
  */
 const HIDDEN_TEMPLATES = { native: ["BasicUI"] };
 
@@ -2165,7 +2164,6 @@ async function listTemplates(
     // Parsing: section headers like "webapp:" + indented lines are template names
     // Also recognizes "tv:" for Samsung TV templates and "platform:" for GBS-buildable sample apps
     const templates = {};
-    const hidden = {};
     let currentSection = null;
     for (const rawLine of output.split("\n")) {
       const line = rawLine.replace(/\r$/, "");
@@ -2180,9 +2178,7 @@ async function listTemplates(
       }
       if (currentSection && /^\s+\S/.test(line)) {
         const name = line.trim();
-        if ((HIDDEN_TEMPLATES[currentSection] || []).includes(name)) {
-          hidden[currentSection] = [...(hidden[currentSection] || []), name];
-        } else {
+        if (!(HIDDEN_TEMPLATES[currentSection] || []).includes(name)) {
           templates[currentSection].push(name);
         }
       }
@@ -2280,11 +2276,6 @@ async function listTemplates(
             );
           }
         }
-        // Only hidden templates were listed: the SDK is fine, the list is not.
-        if (hidden[key]) {
-          hints[key] =
-            `Only ${hidden[key].join(", ")} is installed for ${key}, and it is left out of this list on purpose; create it by name with --template <name>.`;
-        }
         const hint =
           hints[key] ||
           `The platform package for${where || " that profile"} may be missing or incomplete — run tizen-platform-install (or tizen-update-package), then retry. ` +
@@ -2312,17 +2303,11 @@ async function listTemplates(
     // the command line sends the caller off to run `tz list templates` by hand
     // and invent an answer (issue #41).
     const scriptOutput = `${error.stdout || ""}\n${error.stderr || ""}`;
-    // Prefer a hard error line; the custom-template sync warning is non-fatal
-    // by design (a read-only SDK dir / Codex sandbox) and used to be picked as
-    // THE diagnosis because it contained the word "failed" (issue #72).
+    // Prefer a hard error line over any other line that looks like one.
     const lines = scriptOutput.split(/\r?\n/).map((line) => line.trim());
     const firstDiag =
       lines.find((line) => /^(Error:|\[ERROR\])/i.test(line)) ||
-      lines.find(
-        (line) =>
-          /error|not found|failed|cannot/i.test(line) &&
-          !/sync custom template/i.test(line),
-      );
+      lines.find((line) => /error|not found|failed|cannot/i.test(line));
     const tzMissing = /tz tool not found/i.test(scriptOutput);
     return formatError(
       command,

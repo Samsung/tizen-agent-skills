@@ -399,8 +399,8 @@ const PLATFORM_SHARED_DIRS = ["common"];
 
 /**
  * Entries of a profile directory that do not make it a platform payload:
- * tizen-create-project syncs the plugin's templates into
- * platforms/<profile>/tizen/samples, which creates that directory even for a
+ * earlier plugin versions copied a template into
+ * platforms/<profile>/tizen/samples, which created that directory even for a
  * version whose platform was never installed.
  */
 const PROFILE_NON_PAYLOAD = ["samples"];
@@ -429,8 +429,8 @@ function platformProfiles(sdkPath, version) {
 /**
  * Profiles of platforms/tizen-X.Y that hold a platform payload, sorted:
  * every sub-directory except the shared "common" data, and except a profile
- * directory that is empty or holds only synced template "samples" (what
- * tizen-create-project leaves in platforms/tizen-X.Y/tizen for a version
+ * directory that is empty or holds only template "samples" (what
+ * earlier plugin versions left in platforms/tizen-X.Y/tizen for a version
  * whose tizen profile was never installed). This is what result.packages and
  * platform-install --list report as `profiles`, so "installed but no `tizen`
  * in profiles" really means the tizen profile is absent.

@@ -29,6 +29,14 @@ below use those release tags.
   building on the desktop. It also notes that the rootstrap libraries are for linking only, and at
   which step a desktop build with the Tizen C API fails on macOS and Ubuntu.
 
+### Removed
+
+- **Native `BasicUI` template.** The plugin no longer ships it, and `create-project` /
+  `list-templates` no longer copy templates into the SDK. Use a native template the SDK ships, such
+  as `ServiceApp`. A `BasicUI` that an earlier plugin version copied into the SDK is not deleted; it
+  stays out of `list-templates`. An empty template list from a shell that cannot write under the SDK
+  is still reported as a sandbox problem.
+
 ## [1.15.0] — 2026-12-21
 
 ### Added

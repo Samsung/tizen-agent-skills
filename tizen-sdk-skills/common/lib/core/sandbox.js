@@ -113,8 +113,8 @@ const SANDBOX_ERROR_PATTERN =
  * Symptoms the runners' own diagnostics report when a tool was blocked without
  * leaving an OS error token behind: em-cli (a JVM) that exited without printing
  * anything or hit the wall-clock cap (lib/core/emulator.js emcliExitHint, the
- * emulator scripts' report_emcli_failure), and a template sync that could not
- * write into the SDK (create-project-app.sh report_empty_type). Issue #82: a
+ * emulator scripts' report_emcli_failure), and an empty template list from a
+ * shell that cannot write into the SDK (create-project-app.sh report_empty_type). Issue #82: a
  * sandboxed em-cli on Linux and Windows produced exactly this, and the envelope
  * carried no escalation fix because SANDBOX_ERROR_PATTERN saw nothing to match.
  */
