@@ -13,6 +13,16 @@
 
 ## [Unreleased]
 
+### 추가
+
+- **DALi 데스크톱 야간 CI** (`.github/workflows/dali-desktop-nightly.yml`, #239, #240): 매일 새벽
+  3시(KST)에 GitHub Actions가 Ubuntu 24.04에서 `dali-desktop` `setup --latest`로 최신 DALi(dali-core와
+  dali-adaptor는 `master`, dali-ui는 `devel`)를 빌드합니다. 이어서 `counter` 샘플 앱을 만들어 빌드하고,
+  단위 테스트와 UI 테스트(Xvfb 가상 디스플레이와 Mesa 소프트웨어 OpenGL 사용)를 실행한 뒤, `api`로
+  `View`를 조회합니다. job 요약에 빌드한 DALi 커밋을 남기므로 `common/lib/core/dali-desktop.js`에 고정된
+  커밋과 비교할 수 있습니다. 단계가 실패하면 UI 테스트 스크린샷과 로그를 올리고, 예약 실행이 실패하면
+  이슈를 열거나 이미 열린 이슈에 댓글을 답니다. 워크플로를 바꾸는 PR에서는 한 번 실행됩니다.
+
 ### 변경
 
 - **DALi 계층 구조 문서**: 1장이 계층을 두 가지로 보여 줍니다. 코드 의존 관계에서는 ui가 adaptor와
