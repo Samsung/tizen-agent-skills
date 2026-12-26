@@ -1,0 +1,100 @@
+name: DALi Desktop Nightly (tizen-sdk-skills)
+
+# Builds the newest DALi (dali-core/dali-adaptor master, dali-ui devel) with the
+# tizen-dali-desktop runner once a day, then creates the counter sample app and
+# builds it. A failure means the DALi branch tips no longer build with the
+# runner: compare the revisions in the job summary with the commits pinned in
+# common/lib/core/dali-desktop.js.
+on:
+  schedule:
+    - cron: "0 18 * * *" # 03:00 KST
+  workflow_dispatch:
+  # A change to this workflow runs it once in its pull request.
+  pull_request:
+    paths:
+      - .github/workflows/dali-desktop-nightly.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dali-desktop-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ubuntu:
+    name: DALi latest (Ubuntu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    defaults:
+      run:
+        # bash -eo pipefail: a failed command before | tee fails the step.
+        shell: bash
+        working-directory: tizen-sdk-skills
+    env:
+      CLI: common/lib/cli/dali-desktop-cli.js
+    steps:
+      - name: Set paths
+        working-directory: .
+        run: |
+          echo "WS=$RUNNER_TEMP/dali-workspace" >> "$GITHUB_ENV"
+          echo "APPS=$RUNNER_TEMP/dali-apps" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: tizen-sdk-skills/.nvmrc
+
+      # setup refuses while libcurl4-gnutls-dev is installed (it conflicts with
+      # libefl-all-dev).
+      - name: Prepare host
+        run: sudo apt-get remove -y libcurl4-gnutls-dev
+
+      - name: Build latest DALi
+        run: node "$CLI" setup --latest --workspace "$WS" | tee "$RUNNER_TEMP/setup.json"
+
+      - name: Record DALi revisions
+        if: always()
+        run: |
+          [ -s "$RUNNER_TEMP/setup.json" ] || exit 0
+          {
+            echo "### DALi revisions"
+            echo "| Repository | Branch | Commit | Date | Subject |"
+            echo "|---|---|---|---|---|"
+            jq -r '.result.revisions // {} | to_entries[] | select(.value)
+              | "| \(.key) | \(.value.branch // .value.tag // "-") | \(.value.commit[0:10]) | \(.value.date) | \(.value.subject) |"' \
+              "$RUNNER_TEMP/setup.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create sample app
+        run: node "$CLI" create --name NightlyApp --template counter --parent-path "$APPS"
+
+      - name: Build
+        run: node "$CLI" build --project "$APPS/NightlyApp" --workspace "$WS"
+
+  # A failed scheduled run opens an issue, or comments on the open one.
+  report-failure:
+    name: Report failure
+    needs: ubuntu
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: "DALi desktop nightly fails with the newest DALi"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update issue
+        run: |
+          number=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
+          body="The nightly DALi desktop run failed: $RUN_URL"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
