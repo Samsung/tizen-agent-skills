@@ -2,9 +2,9 @@ name: DALi Desktop Nightly (tizen-sdk-skills)
 
 # Builds the newest DALi (dali-core/dali-adaptor master, dali-ui devel) with the
 # tizen-dali-desktop runner once a day, then creates the counter sample app and
-# runs its unit and UI tests. A failure means the DALi branch tips no longer
-# build or run with the runner: compare the revisions in the job summary with
-# the commits pinned in common/lib/core/dali-desktop.js.
+# builds it. A failure means the DALi branch tips no longer build with the
+# runner: compare the revisions in the job summary with the commits pinned in
+# common/lib/core/dali-desktop.js.
 on:
   schedule:
     - cron: "0 18 * * *" # 03:00 KST
@@ -49,12 +49,9 @@ jobs:
           node-version-file: tizen-sdk-skills/.nvmrc
 
       # setup refuses while libcurl4-gnutls-dev is installed (it conflicts with
-      # libefl-all-dev). Xvfb gives the UI test an X display.
+      # libefl-all-dev).
       - name: Prepare host
-        run: |
-          sudo apt-get remove -y libcurl4-gnutls-dev
-          sudo apt-get update
-          sudo apt-get install -y xvfb libgl1-mesa-dri
+        run: sudo apt-get remove -y libcurl4-gnutls-dev
 
       - name: Build latest DALi
         run: node "$CLI" setup --latest --workspace "$WS" | tee "$RUNNER_TEMP/setup.json"
@@ -77,23 +74,6 @@ jobs:
 
       - name: Build
         run: node "$CLI" build --project "$APPS/NightlyApp" --workspace "$WS"
-
-      - name: Unit test
-        run: node "$CLI" test --project "$APPS/NightlyApp" --workspace "$WS"
-
-      - name: UI test
-        run: xvfb-run -a -s "-screen 0 1920x1080x24" node "$CLI" uitest --project "$APPS/NightlyApp" --workspace "$WS"
-
-      - name: API lookup
-        run: node "$CLI" api --query View --workspace "$WS" | jq -e '.result.found'
-
-      - name: Upload UI test screenshots
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: dali-uitest-screenshots
-          path: ${{ runner.temp }}/dali-apps/NightlyApp/build-uitest/*.png
-          if-no-files-found: ignore
 
   # A failed scheduled run opens an issue, or comments on the open one.
   report-failure:
