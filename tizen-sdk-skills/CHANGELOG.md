@@ -14,6 +14,17 @@ below use those release tags.
 
 ## [Unreleased]
 
+### Added
+
+- **DALi desktop nightly CI** (`.github/workflows/dali-desktop-nightly.yml`, #239, #240): every
+  day at 03:00 KST, GitHub Actions builds the newest DALi (dali-core and dali-adaptor `master`,
+  dali-ui `devel`) on Ubuntu 24.04 with `dali-desktop` `setup --latest`. It then creates the
+  `counter` sample app, builds it, runs its unit tests and its UI test (on an Xvfb virtual display
+  with Mesa software OpenGL), and looks up `View` with `api`. The job summary lists the DALi commits
+  it built, so they can be compared with the commits pinned in `common/lib/core/dali-desktop.js`.
+  A failed step uploads the UI test screenshots and logs, and a failed scheduled run opens an
+  issue or comments on the open one. A pull request that changes the workflow runs it once.
+
 ### Changed
 
 - **DALi layers document**: section 1 now shows the layers two ways. Code dependency: ui uses the
