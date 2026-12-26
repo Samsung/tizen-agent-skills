@@ -702,7 +702,7 @@ function pinDriftWarning(paths, drift) {
     )
     .join(", ");
   const dirs = drift.map((d) => path.join(paths.workspace, d.repo)).join(", ");
-  return `${at}. If the workspace was not set up with --latest, move ${dirs} out of the workspace and re-run setup --skip-deps to build the pinned commits.`;
+  return `${at}. If you did not move them on purpose (setup --latest or git pull), move ${dirs} out of the workspace and re-run setup --skip-deps to build the pinned commits.`;
 }
 
 /** "dali-core master@ae9c8e3, dali-ui v3.0.4@357b40e" for the envelope message. */

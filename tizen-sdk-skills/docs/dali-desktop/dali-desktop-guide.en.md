@@ -155,7 +155,11 @@ yet and then fails to compile. Pass `--latest` when you need the tips; the build
 `dali-core`, `dali-adaptor` and `dali-ui` folders out of the workspace and run `setup --skip-deps`
 without `--latest`: the vcpkg dependencies stay and only the pinned commits are cloned again.
 Repositories already in the workspace are left as they are: to move one to its latest commit later,
-run `git pull` in its folder, then `setup --skip-deps` again.
+run `git pull` in its folder, then `setup --skip-deps` again. When a downloaded repository is not
+at the commit this plugin pins, for example in a workspace made by an older plugin version, `check`
+and `setup` list it in `result.pin_drift` and add a warning that names the folders to move before
+`setup --skip-deps`. Nothing is moved for you; after `--latest` or `git pull` the warning is
+expected (`setup --latest` itself gives none).
 
 `revisions` in the `check` and `setup` results gives each downloaded repository its URL, branch,
 tag, commit, commit date and commit subject. A repository on a checked-out tag has `branch: null`
