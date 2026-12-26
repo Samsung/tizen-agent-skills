@@ -1,0 +1,94 @@
+name: DALi Desktop Nightly (tizen-sdk-skills)
+
+# Builds the newest DALi (dali-core/dali-adaptor master, dali-ui devel) with the
+# tizen-dali-desktop runner once a day, then creates the counter sample app and
+# runs its unit and UI tests. A failure means the DALi branch tips no longer
+# build or run with the runner: compare the revisions in the job summary with
+# the commits pinned in common/lib/core/dali-desktop.js.
+on:
+  schedule:
+    - cron: "0 18 * * *" # 03:00 KST
+  workflow_dispatch:
+  # A change to this workflow runs it once in its pull request.
+  pull_request:
+    paths:
+      - .github/workflows/dali-desktop-nightly.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dali-desktop-nightly
+  cancel-in-progress: true
+
+jobs:
+  ubuntu:
+    name: DALi latest (Ubuntu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: tizen-sdk-skills
+    env:
+      CLI: common/lib/cli/dali-desktop-cli.js
+    steps:
+      - name: Set paths
+        working-directory: .
+        run: |
+          echo "WS=$RUNNER_TEMP/dali-workspace" >> "$GITHUB_ENV"
+          echo "APPS=$RUNNER_TEMP/dali-apps" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: tizen-sdk-skills/.nvmrc
+
+      # setup refuses while libcurl4-gnutls-dev is installed (it conflicts with
+      # libefl-all-dev). Xvfb gives the UI test an X display.
+      - name: Prepare host
+        run: |
+          sudo apt-get remove -y libcurl4-gnutls-dev || true
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+
+      - name: Build latest DALi
+        run: node "$CLI" setup --latest --workspace "$WS" | tee "$RUNNER_TEMP/setup.json"
+
+      - name: Record DALi revisions
+        if: always()
+        run: |
+          [ -s "$RUNNER_TEMP/setup.json" ] || exit 0
+          {
+            echo "### DALi revisions"
+            echo "| Repository | Branch | Commit | Date | Subject |"
+            echo "|---|---|---|---|---|"
+            jq -r '.result.revisions // {} | to_entries[] | select(.value)
+              | "| \(.key) | \(.value.branch // .value.tag // "-") | \(.value.commit[0:10]) | \(.value.date) | \(.value.subject) |"' \
+              "$RUNNER_TEMP/setup.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create sample app
+        run: node "$CLI" create --name NightlyApp --template counter --parent-path "$APPS"
+
+      - name: Build
+        run: node "$CLI" build --project "$APPS/NightlyApp" --workspace "$WS"
+
+      - name: Unit test
+        run: node "$CLI" test --project "$APPS/NightlyApp" --workspace "$WS"
+
+      - name: UI test
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node "$CLI" uitest --project "$APPS/NightlyApp" --workspace "$WS"
+
+      - name: API lookup
+        run: node "$CLI" api --query View --workspace "$WS"
+
+      - name: Upload UI test screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dali-uitest-screenshots
+          path: ${{ runner.temp }}/dali-apps/NightlyApp/build-uitest/*.png
+          if-no-files-found: ignore
