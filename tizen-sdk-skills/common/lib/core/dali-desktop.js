@@ -1091,6 +1091,7 @@ async function setup({
           ? path.join(paths.daliEnv, "setenv.ps1")
           : paths.setenv,
       revisions: revs,
+      pin_drift: drift,
       logs: paths.logs,
       status: "ready",
     },

@@ -79,8 +79,8 @@ click in the app window before `--timeout`: tell them before running.
 - `check`: `host`, `dali_env_ready`, `revisions`, `pin_drift`, `missing_tools`, `next_step`.
   `pin_drift` lists the cloned repositories that are not at the commit this plugin pins; the
   warning says how to move to it. Pass it on, and move the folders it names only after the user
-  agrees. `setup` gives the same warning unless it ran with `--latest`.
-- `setup`: `dali_env`, `setenv`, `revisions`, `logs`. `revisions` gives each DALi repository its
+  agrees. `setup` returns the same `pin_drift` and warning unless it ran with `--latest`.
+- `setup`: `dali_env`, `setenv`, `revisions`, `pin_drift`, `logs`. `revisions` gives each DALi repository its
   `url`, `branch` (`null` on a checked-out tag), `tag`, `commit`, `date` and `subject`; report them. On Ubuntu, missing apt packages are installed when
   setup runs as root or with passwordless sudo; otherwise they come back as `needs_action` with the `sudo apt-get install` line in `suggested_fix.command` for the user —
   never run sudo yourself.

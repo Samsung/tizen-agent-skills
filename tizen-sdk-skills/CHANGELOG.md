@@ -34,8 +34,8 @@ below use those release tags.
 - **DALi desktop `check` and `setup` report an outdated workspace.** `setup` never moves an
   existing clone, so a workspace made by an older plugin version stayed on its DALi commits without
   a word. `check` now returns `pin_drift` (each cloned repository that is not at its pinned commit)
-  and a warning naming the folders to move before `setup --skip-deps`; `setup` gives the same
-  warning unless it ran with `--latest`. Nothing is moved automatically.
+  and a warning naming the folders to move before `setup --skip-deps`; `setup` returns the same
+  `pin_drift` and warning unless it ran with `--latest`. Nothing is moved automatically.
 
 - **DALi layers document**: section 1 now shows the layers two ways. Code dependency: ui uses the
   adaptor and core, the adaptor uses core and is the only layer that calls the OS. Runtime flow:
