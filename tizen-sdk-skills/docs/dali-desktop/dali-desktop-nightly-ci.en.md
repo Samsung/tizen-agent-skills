@@ -114,7 +114,7 @@ names the folders to move.
   was left out because the vcpkg build makes it much slower.
 - **UI test timing.** The UI test runs on a virtual display; rule out Xvfb timing before treating a
   UI test failure as a DALi problem.
-- **Artifacts are kept for 90 days.** If the nightly fails for more than 90 days,
+- **Artifacts are kept for 90 days by default.** The workflow sets no `retention-days`, so the repository's retention setting applies. If the nightly fails for longer than that,
   `bump-dali-pins.js` finds no artifact and fails. Keep the current pins in that case.
 
 ## Related documents

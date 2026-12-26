@@ -110,7 +110,7 @@ nightly CI 전에는 세 가지 빈틈이 있었습니다.
   때문에 훨씬 오래 걸려서 넣지 않았습니다.
 - **UI 테스트 타이밍.** UI 테스트는 가상 디스플레이에서 돕니다. UI 테스트 실패를 DALi 문제로 판단하기
   전에 Xvfb 타이밍 문제가 아닌지 확인합니다.
-- **artifact는 90일간 보관됩니다.** nightly가 90일 넘게 실패하면 `bump-dali-pins.js`가 받을 artifact가
+- **artifact는 기본 90일간 보관됩니다.** 워크플로에 `retention-days`가 없어 저장소의 보관 설정을 따릅니다. 그보다 오래 nightly가 실패하면 `bump-dali-pins.js`가 받을 artifact가
   없어 실패합니다. 이 경우 고정 커밋을 그대로 둡니다.
 
 ## 관련 문서

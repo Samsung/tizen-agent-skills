@@ -15,6 +15,9 @@
 
 ### 추가
 
+- **DALi 데스크톱 nightly CI와 고정 커밋 가이드** (`docs/dali-desktop/dali-desktop-nightly-ci{,.en}.md`):
+  nightly가 최신 DALi를 빌드·테스트하는 방법, 실패했을 때 할 일, 릴리스 때 `bump-dali-pins.js`로
+  `DALI_PINS`를 갱신하는 방법, 오래된 workspace의 `pin_drift` 경고를 설명합니다.
 - **DALi 데스크톱 야간 CI** (`.github/workflows/dali-desktop-nightly.yml`, #239, #240): 매일 새벽
   3시(KST)에 GitHub Actions가 Ubuntu 24.04에서 `dali-desktop` `setup --latest`로 최신 DALi(dali-core와
   dali-adaptor는 `master`, dali-ui는 `devel`)를 빌드합니다. 이어서 `counter` 샘플 앱을 만들어 빌드하고,
