@@ -16,6 +16,9 @@ below use those release tags.
 
 ### Added
 
+- **DALi desktop nightly CI and pinned commits guide** (`docs/dali-desktop/dali-desktop-nightly-ci{,.en}.md`):
+  how the nightly builds and tests the newest DALi, what to do when it fails, moving `DALI_PINS` at
+  release time with `bump-dali-pins.js`, and the `pin_drift` warning for an outdated workspace.
 - **DALi desktop nightly CI** (`.github/workflows/dali-desktop-nightly.yml`, #239, #240): every
   day at 03:00 KST, GitHub Actions builds the newest DALi (dali-core and dali-adaptor `master`,
   dali-ui `devel`) on Ubuntu 24.04 with `dali-desktop` `setup --latest`. It then creates the
