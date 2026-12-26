@@ -1914,6 +1914,53 @@ test("check reports branch, tag and commit of each cloned repository", () => {
     json.result.message,
     /dali-core master@[0-9a-f]{7}, dali-ui v3\.0\.4@[0-9a-f]{7}/,
   );
+  // Neither clone is at its pinned commit: both are reported, dali-adaptor
+  // (not cloned) is not.
+  assert.deepStrictEqual(
+    json.result.pin_drift.map((d) => d.repo),
+    ["dali-core", "dali-ui"],
+  );
+  assert.strictEqual(json.result.pin_drift[0].commit, core.commit);
+  assert.strictEqual(
+    json.result.pin_drift[0].pinned,
+    dali.DALI_PINS["dali-core"].commit,
+  );
+  assert.strictEqual(json.warnings.length, 1);
+  assert.match(json.warnings[0], /^dali-core is at [0-9a-f]{7} \(pinned /);
+  assert.match(json.warnings[0], /re-run setup --skip-deps/);
+});
+
+test("pinDrift: a clone at its pinned commit is not reported", () => {
+  const pin = dali.DALI_PINS["dali-core"];
+  const revs = {
+    "dali-core": { branch: pin.branch, commit: pin.commit },
+    "dali-adaptor": null,
+    "dali-ui": { branch: "devel", commit: "f".repeat(40) },
+  };
+  const drift = dali.pinDrift(revs);
+  assert.deepStrictEqual(drift, [
+    {
+      repo: "dali-ui",
+      commit: "f".repeat(40),
+      pinned: dali.DALI_PINS["dali-ui"].commit,
+    },
+  ]);
+  const paths = dali.workspacePaths(tmpDir());
+  const warning = dali.pinDriftWarning(paths, drift);
+  assert.ok(warning.startsWith("dali-ui is at fffffff (pinned "));
+  assert.ok(warning.includes(path.join(paths.workspace, "dali-ui")));
+  assert.ok(!warning.includes("dali-core"));
+  assert.deepStrictEqual(
+    dali.pinDrift({ "dali-core": null, "dali-adaptor": null, "dali-ui": null }),
+    [],
+  );
+});
+
+test("CLI: check of an empty workspace reports no pin drift", () => {
+  const { status, json } = cli(["check", "--workspace", tmpDir()]);
+  assert.strictEqual(status, 0);
+  assert.deepStrictEqual(json.result.pin_drift, []);
+  assert.deepStrictEqual(json.warnings, []);
 });
 
 test("test action: stale tests removed before the build, then passed, failed and no tests", async () => {

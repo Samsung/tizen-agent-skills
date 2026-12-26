@@ -182,11 +182,17 @@ separate; see the repository-root `CONTRIBUTING.md`.
 
 **DALi pinned commits.** `tizen-dali-desktop` clones `dali-core`,
 `dali-adaptor` and `dali-ui` at the commits in `DALI_PINS`
-(`common/lib/core/dali-desktop.js`). Before a release, a maintainer on macOS
-runs `dali-desktop setup --latest --workspace <new folder>`. When the build
-succeeds and `run` opens an app, copy the `branch` and `commit` of each
-repository from `result.revisions` into `DALI_PINS`. When it fails, keep the
-current pins. Record the change in `CHANGELOG(.ko).md`.
+(`common/lib/core/dali-desktop.js`). The DALi Desktop Nightly workflow
+(`.github/workflows/dali-desktop-nightly.yml`) builds the branch tips every
+night on Ubuntu, builds and tests the counter sample, and uploads the commits
+it built as the `dali-revisions` artifact only when every step passed. Before
+the bump commit, a maintainer runs `node scripts/bump-dali-pins.js` (needs `gh`
+signed in): it takes the newest passed run on `main` (`--run <id>` for another),
+rewrites the commits in `DALI_PINS` and prints the `CHANGELOG(.ko).md` lines to
+add. When no recent run passed, keep the current pins. The nightly covers Ubuntu
+only; running `dali-desktop setup` and `run` with the new pins on macOS before
+the release is recommended. A workspace cloned at older pins is not moved:
+`check` and `setup` report it in `pin_drift` with a warning.
 
 ## 10. Becoming a Reviewer or Maintainer
 

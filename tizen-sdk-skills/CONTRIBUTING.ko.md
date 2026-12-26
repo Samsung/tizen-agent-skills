@@ -155,11 +155,17 @@ TC 추가: [tests/README.md → Adding a New TC](tests/README.md#adding-a-new-tc
 
 **DALi 고정 커밋.** `tizen-dali-desktop`은 `dali-core`, `dali-adaptor`,
 `dali-ui`를 `DALI_PINS`(`common/lib/core/dali-desktop.js`)의 커밋으로
-클론합니다. 릴리즈 전에 maintainer가 macOS에서
-`dali-desktop setup --latest --workspace <새 폴더>`를 실행합니다. 빌드가
-성공하고 `run`으로 앱이 뜨면 `result.revisions`의 저장소별 `branch`와
-`commit`을 `DALI_PINS`에 옮깁니다. 실패하면 지금 고정 커밋을 유지합니다.
-변경 내용은 `CHANGELOG(.ko).md`에 기록합니다.
+클론합니다. DALi Desktop Nightly 워크플로
+(`.github/workflows/dali-desktop-nightly.yml`)가 매일 밤 Ubuntu에서 브랜치
+최신 커밋을 빌드하고 counter 샘플을 빌드·테스트한 뒤, 모든 단계가 통과했을
+때만 빌드한 커밋을 `dali-revisions` artifact로 올립니다. 버전 범프 커밋 전에
+maintainer가 `node scripts/bump-dali-pins.js`를 실행합니다(`gh` 로그인 필요).
+이 스크립트는 `main`에서 마지막으로 통과한 실행(다른 실행은 `--run <id>`)을
+골라 `DALI_PINS`의 커밋을 바꾸고 `CHANGELOG(.ko).md`에 넣을 문구를 출력합니다.
+최근에 통과한 실행이 없으면 지금 고정 커밋을 유지합니다. nightly는 Ubuntu만
+검증하므로, 릴리즈 전에 macOS에서 새 고정 커밋으로 `dali-desktop setup`과
+`run`을 실행해 보기를 권장합니다. 예전 고정 커밋으로 클론한 workspace는 옮기지
+않으며, `check`와 `setup`이 `pin_drift`와 경고로 알려 줍니다.
 
 ## 10. Reviewer 또는 Maintainer가 되려면
 

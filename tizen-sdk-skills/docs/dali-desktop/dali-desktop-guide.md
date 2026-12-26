@@ -154,7 +154,10 @@ tizen-sdk dali-desktop --action setup --latest    # 고정 커밋 대신 각 브
 `dali-core`, `dali-adaptor`, `dali-ui` 폴더만 다른 곳으로 옮기고 `--latest` 없이
 `setup --skip-deps`를 실행하세요. vcpkg 의존성은 그대로 두고 고정 커밋만 다시 받습니다.
 이미 받아 둔 저장소는 건드리지 않으므로, 나중에 최신으로 올리려면 그 폴더에서 `git pull`을 한 뒤
-`setup --skip-deps`를 다시 실행합니다.
+`setup --skip-deps`를 다시 실행합니다. 내려받은 저장소가 이 플러그인의 고정 커밋에 있지 않으면(예: 예전
+플러그인 버전이 만든 워크스페이스) `check`와 `setup`이 `result.pin_drift`에 그 저장소를 적고, `setup --skip-deps`
+전에 옮길 폴더를 알려 주는 경고를 냅니다. 자동으로 옮기지는 않습니다. `--latest`나 `git pull`로 올린 뒤에는
+이 경고가 나오는 것이 정상입니다(`setup --latest` 자체는 경고를 내지 않습니다).
 
 `check`와 `setup` 결과의 `revisions`에는 내려받은 저장소마다 URL, 브랜치, 태그, 커밋, 커밋 날짜,
 커밋 제목이 들어 있습니다. 태그를 체크아웃한 저장소는 `branch`가 `null`이고 `tag`에 태그 이름이
