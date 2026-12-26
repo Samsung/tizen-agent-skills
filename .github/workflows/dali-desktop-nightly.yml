@@ -2,9 +2,10 @@ name: DALi Desktop Nightly (tizen-sdk-skills)
 
 # Builds the newest DALi (dali-core/dali-adaptor master, dali-ui devel) with the
 # tizen-dali-desktop runner once a day, then creates the counter sample app,
-# builds it and runs its unit and UI tests. A failure means the DALi branch
-# tips no longer build or run with the runner: compare the revisions in the job
-# summary with the commits pinned in common/lib/core/dali-desktop.js.
+# builds it, runs its unit and UI tests and looks up a DALi API. A failure
+# means the DALi branch tips no longer build or run with the runner: compare
+# the revisions in the job summary with the commits pinned in
+# common/lib/core/dali-desktop.js.
 on:
   schedule:
     - cron: "0 18 * * *" # 03:00 KST
@@ -85,12 +86,19 @@ jobs:
       - name: UI test
         run: xvfb-run -a -s "-screen 0 1920x1080x24" node "$CLI" uitest --project "$APPS/NightlyApp" --workspace "$WS"
 
-      - name: Upload UI test screenshots
+      # api answers success with found: false on a miss; jq -e fails the step then.
+      - name: API lookup
+        run: node "$CLI" api --query View --workspace "$WS" | jq -e '.result.found'
+
+      # A crashed or hung app leaves no screenshot, only its log.
+      - name: Upload UI test results
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: dali-uitest-screenshots
-          path: ${{ runner.temp }}/dali-apps/NightlyApp/build-uitest/*.png
+          name: dali-uitest-results
+          path: |
+            ${{ runner.temp }}/dali-apps/NightlyApp/build-uitest/*.png
+            ${{ runner.temp }}/dali-apps/NightlyApp/build-uitest/uitest-*.log
           if-no-files-found: ignore
 
   # A failed scheduled run opens an issue, or comments on the open one.
