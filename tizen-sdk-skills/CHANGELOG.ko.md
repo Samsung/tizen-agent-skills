@@ -22,8 +22,18 @@
   `View`를 조회합니다. job 요약에 빌드한 DALi 커밋을 남기므로 `common/lib/core/dali-desktop.js`에 고정된
   커밋과 비교할 수 있습니다. 단계가 실패하면 UI 테스트 스크린샷과 로그를 올리고, 예약 실행이 실패하면
   이슈를 열거나 이미 열린 이슈에 댓글을 답니다. 워크플로를 바꾸는 PR에서는 한 번 실행됩니다.
+- **`scripts/bump-dali-pins.js`**: `main`에서 마지막으로 통과한 DALi 데스크톱 nightly 실행(다른 실행은
+  `--run <id>`)의 DALi 커밋으로 `DALI_PINS`를 바꾸고, changelog에 넣을 문구를 출력합니다. nightly는 모든
+  단계가 통과했을 때만 그 커밋을 `dali-revisions` artifact로 올립니다. CONTRIBUTING.md 9절은 릴리즈 전
+  macOS 수동 실행 대신 이 스크립트를 씁니다.
 
 ### 변경
+
+- **DALi 데스크톱 `check`와 `setup`이 오래된 workspace를 알려 줍니다.** `setup`은 이미 받은 클론을 옮기지
+  않아서, 예전 플러그인 버전이 만든 workspace는 아무 안내 없이 예전 DALi 커밋에 머물렀습니다. 이제
+  `check`는 `pin_drift`(고정 커밋에 있지 않은 클론 저장소 목록)와, `setup --skip-deps` 전에 옮길 폴더를
+  알려 주는 경고를 돌려줍니다. `setup`도 `--latest`로 실행하지 않았다면 같은 경고를 냅니다. 자동으로
+  옮기지는 않습니다.
 
 - **DALi 계층 구조 문서**: 1장이 계층을 두 가지로 보여 줍니다. 코드 의존 관계에서는 ui가 adaptor와
   core를 쓰고, adaptor가 core를 쓰며, OS를 직접 부르는 것은 adaptor뿐입니다. 실행 흐름에서는 그리기가

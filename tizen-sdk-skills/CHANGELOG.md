@@ -24,8 +24,18 @@ below use those release tags.
   it built, so they can be compared with the commits pinned in `common/lib/core/dali-desktop.js`.
   A failed step uploads the UI test screenshots and logs, and a failed scheduled run opens an
   issue or comments on the open one. A pull request that changes the workflow runs it once.
+- **`scripts/bump-dali-pins.js`**: moves `DALI_PINS` to the DALi commits of the newest passed DALi
+  desktop nightly run on `main` (`--run <id>` for another) and prints the changelog lines to add.
+  The nightly now uploads those commits as the `dali-revisions` artifact, only when every step
+  passed. CONTRIBUTING.md section 9 uses it in place of the manual macOS run before a release.
 
 ### Changed
+
+- **DALi desktop `check` and `setup` report an outdated workspace.** `setup` never moves an
+  existing clone, so a workspace made by an older plugin version stayed on its DALi commits without
+  a word. `check` now returns `pin_drift` (each cloned repository that is not at its pinned commit)
+  and a warning naming the folders to move before `setup --skip-deps`; `setup` gives the same
+  warning unless it ran with `--latest`. Nothing is moved automatically.
 
 - **DALi layers document**: section 1 now shows the layers two ways. Code dependency: ui uses the
   adaptor and core, the adaptor uses core and is the only layer that calls the OS. Runtime flow:

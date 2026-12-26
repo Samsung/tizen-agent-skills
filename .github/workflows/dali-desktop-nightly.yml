@@ -90,6 +90,14 @@ jobs:
       - name: API lookup
         run: node "$CLI" api --query View --workspace "$WS" | jq -e '.result.found'
 
+      # Uploaded only when every step above passed: scripts/bump-dali-pins.js
+      # moves DALI_PINS to the commits of the newest such run.
+      - name: Upload DALi revisions
+        uses: actions/upload-artifact@v4
+        with:
+          name: dali-revisions
+          path: ${{ runner.temp }}/setup.json
+
       # A crashed or hung app leaves no screenshot, only its log.
       - name: Upload UI test results
         if: failure()

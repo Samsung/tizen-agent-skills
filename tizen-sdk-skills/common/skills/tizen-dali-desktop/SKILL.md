@@ -134,7 +134,12 @@ api    --query <Class|member|Class::member> [--workspace <dir>]
 
 **Sources.** `check` and `setup` return `result.revisions`: for each DALi repository its `url`,
 `branch` (`null` on a checked-out tag), `tag`, `commit`, `date` and `subject`. Report the branch
-or tag and the short commit of each repository with the result.
+or tag and the short commit of each repository with the result. `result.pin_drift` lists the cloned
+repositories whose commit is not the one this plugin pins (`setup` never moves an existing clone,
+so a workspace made by an older plugin version stays on its commits); the matching warning says
+how to move to the pinned commits. Pass that warning on as it is, and move the folders it names
+only after the user agrees: they may hold the user's own changes. `setup --latest` gives no
+such warning.
 
 **Apple Silicon.** The runner detects Apple Silicon even when Node runs under Rosetta and runs
 every build tool with `arch -arm64`. Do not build by hand with an x86_64 shell.

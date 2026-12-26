@@ -572,18 +572,23 @@ async function check({ workspace } = {}) {
   );
   const revs = revisions(paths);
   const sources = revisionText(revs);
-  return env.success({
-    message: sources ? `Sources: ${sources}` : "DALi sources not cloned yet.",
-    host,
-    workspace: paths.workspace,
-    dali_env: paths.daliEnv,
-    dali_env_ready: ready,
-    repos,
-    revisions: revs,
-    tools,
-    missing_tools: Object.keys(tools).filter((k) => !tools[k]),
-    next_step: ready ? "create or run an app" : "setup",
-  });
+  const drift = pinDrift(revs);
+  return env.success(
+    {
+      message: sources ? `Sources: ${sources}` : "DALi sources not cloned yet.",
+      host,
+      workspace: paths.workspace,
+      dali_env: paths.daliEnv,
+      dali_env_ready: ready,
+      repos,
+      revisions: revs,
+      pin_drift: drift,
+      tools,
+      missing_tools: Object.keys(tools).filter((k) => !tools[k]),
+      next_step: ready ? "create or run an app" : "setup",
+    },
+    { warnings: drift.length ? [pinDriftWarning(paths, drift)] : [] },
+  );
 }
 
 // --------------------------------------------------------------- setup ----
@@ -672,6 +677,32 @@ function revisions(paths) {
     };
   }
   return out;
+}
+
+/**
+ * The cloned repositories whose commit is not the one in DALI_PINS. setup
+ * never moves an existing clone, so after a plugin update with new pins an
+ * old workspace stays where it was.
+ */
+function pinDrift(revs) {
+  return DALI_REPOS.filter(
+    (name) => revs[name] && revs[name].commit !== DALI_PINS[name].commit,
+  ).map((name) => ({
+    repo: name,
+    commit: revs[name].commit,
+    pinned: DALI_PINS[name].commit,
+  }));
+}
+
+function pinDriftWarning(paths, drift) {
+  const at = drift
+    .map(
+      (d) =>
+        `${d.repo} is at ${d.commit.slice(0, 7)} (pinned ${d.pinned.slice(0, 7)})`,
+    )
+    .join(", ");
+  const dirs = drift.map((d) => path.join(paths.workspace, d.repo)).join(", ");
+  return `${at}. If the workspace was not set up with --latest, move ${dirs} out of the workspace and re-run setup --skip-deps to build the pinned commits.`;
 }
 
 /** "dali-core master@ae9c8e3, dali-ui v3.0.4@357b40e" for the envelope message. */
@@ -1047,6 +1078,8 @@ async function setup({
   }
   const warnings = [];
   const revs = revisions(paths);
+  const drift = latest ? [] : pinDrift(revs);
+  if (drift.length) warnings.push(pinDriftWarning(paths, drift));
   return env.success(
     {
       message: `DALi is ready in ${paths.daliEnv}. Built from ${revisionText(revs)}.`,
@@ -4275,6 +4308,8 @@ module.exports = {
   DALI_PINS,
   cloneRepos,
   latestHint,
+  pinDrift,
+  pinDriftWarning,
   wingetInstallArgs,
   wingetResult,
   mergePath,
