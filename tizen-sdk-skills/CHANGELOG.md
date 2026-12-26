@@ -36,6 +36,9 @@ below use those release tags.
 
 ### Changed
 
+- **DALi pinned commits** moved to the commits the DALi desktop nightly built and tested on
+  2026-12-26: dali-core `6d47a75`, dali-adaptor `14ba894`, dali-ui `da9a20a`.
+
 - **DALi desktop `check` and `setup` report an outdated workspace.** `setup` never moves an
   existing clone, so a workspace made by an older plugin version stayed on its DALi commits without
   a word. `check` now returns `pin_drift` (each cloned repository that is not at its pinned commit)

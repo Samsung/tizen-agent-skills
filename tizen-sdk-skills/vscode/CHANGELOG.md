@@ -9,7 +9,8 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 ## [1.16.0] — 2026-12-26
 
 The extension version tracks the updated skill and agent asset tree; the extension's own commands
-are unchanged. **(skills)** DALi desktop `check` and `setup` report a workspace whose DALi clones
+are unchanged. **(skills)** The DALi pinned commits move to the commits the DALi desktop nightly
+built and tested on 2026-12-26. DALi desktop `check` and `setup` report a workspace whose DALi clones
 are not at the pinned commits (`pin_drift`) with a warning naming the folders to move. The plugin no
 longer ships the native `BasicUI` template, and an empty template list in a sandbox is reported as
 one. The DALi layers document explains each layer and the Tizen C API in more detail, and a new

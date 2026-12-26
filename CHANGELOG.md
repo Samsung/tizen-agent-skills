@@ -23,8 +23,9 @@ The plugin moved by a minor version, so the release does too.
   - A nightly CI run builds the newest DALi every day and tests the DALi desktop runner with it
     (build, unit test, UI test, API lookup); a failed scheduled run opens an issue.
   - `scripts/bump-dali-pins.js` moves the DALi pinned commits to the commits of the last passed
-    nightly before a release, and DALi desktop `check` and `setup` report a workspace that is not at
-    the pinned commits (`pin_drift`).
+    nightly before a release (this release pins the commits the nightly tested on 2026-12-26), and
+    DALi desktop `check` and `setup` report a workspace that is not at the pinned commits
+    (`pin_drift`).
   - The native `BasicUI` template is no longer shipped; use a template the SDK ships, such as
     `ServiceApp`.
   - An empty template list in a sandbox is reported as one, so Codex re-runs with escalated

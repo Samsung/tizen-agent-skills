@@ -34,6 +34,9 @@
 
 ### 변경
 
+- **DALi 고정 커밋**을 2026-12-26 DALi 데스크톱 nightly가 빌드하고 테스트한 커밋으로 갱신했습니다:
+  dali-core `6d47a75`, dali-adaptor `14ba894`, dali-ui `da9a20a`.
+
 - **DALi 데스크톱 `check`와 `setup`이 오래된 workspace를 알려 줍니다.** `setup`은 이미 받은 클론을 옮기지
   않아서, 예전 플러그인 버전이 만든 workspace는 아무 안내 없이 예전 DALi 커밋에 머물렀습니다. 이제
   `check`는 `pin_drift`(고정 커밋에 있지 않은 클론 저장소 목록)와, `setup --skip-deps` 전에 옮길 폴더를
