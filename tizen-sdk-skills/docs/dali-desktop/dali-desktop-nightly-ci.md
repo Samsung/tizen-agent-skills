@@ -52,16 +52,16 @@ nightly CI 전에는 세 가지 빈틈이 있었습니다.
 
 - 매일 UTC 18:00(KST 03:00), 수동 실행(`workflow_dispatch`), 그리고 이 워크플로를 바꾸는 PR에서 한 번.
 
-| 단계 | 하는 일 |
-| --- | --- |
-| Build latest DALi | `dali-desktop-cli.js setup --latest`: dali-core·dali-adaptor는 `master`, dali-ui는 `devel` |
-| Record DALi revisions | 빌드한 커밋을 job 요약에 표로 남깁니다 |
-| Create sample app, Build | `counter` 샘플을 만들고 빌드합니다 |
-| Unit test | `test` (CTest) |
-| UI test | Xvfb 가상 디스플레이와 Mesa 소프트웨어 OpenGL에서 `uitest` |
-| API lookup | `api --query View`. 결과가 없으면 실패합니다 |
-| Upload DALi revisions | `setup.json`을 `dali-revisions` artifact로 올립니다. 마지막 단계라서 앞의 모든 단계가 통과했을 때만 실행됩니다 |
-| Upload UI test results | 실패했을 때만, UI 테스트 스크린샷과 로그를 `dali-uitest-results` artifact로 올립니다 |
+| 단계                     | 하는 일                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Build latest DALi        | `dali-desktop-cli.js setup --latest`: dali-core·dali-adaptor는 `master`, dali-ui는 `devel`                     |
+| Record DALi revisions    | 빌드한 커밋을 job 요약에 표로 남깁니다                                                                         |
+| Create sample app, Build | `counter` 샘플을 만들고 빌드합니다                                                                             |
+| Unit test                | `test` (CTest)                                                                                                 |
+| UI test                  | Xvfb 가상 디스플레이와 Mesa 소프트웨어 OpenGL에서 `uitest`                                                     |
+| API lookup               | `api --query View`. 결과가 없으면 실패합니다                                                                   |
+| Upload DALi revisions    | `setup.json`을 `dali-revisions` artifact로 올립니다. 마지막 단계라서 앞의 모든 단계가 통과했을 때만 실행됩니다 |
+| Upload UI test results   | 실패했을 때만, UI 테스트 스크린샷과 로그를 `dali-uitest-results` artifact로 올립니다                           |
 
 **예약 실행**이 실패하면 `report-failure` job이 "DALi desktop nightly fails with the newest DALi" 이슈를
 열거나, 이미 열려 있으면 댓글을 답니다. 한 번 실행에 6~8분이 걸리며, 그중 약 7분이 DALi 빌드이고
@@ -80,6 +80,7 @@ nightly CI 전에는 세 가지 빈틈이 있었습니다.
 
    스크립트는 `dali-revisions` artifact를 받아, 저장소마다 브랜치가 `DALI_PINS`와 같은지와 커밋이
    40자리인지 확인한 뒤 `commit:` 세 줄만 바꿉니다. 확인에 실패하면 아무것도 쓰지 않고 1로 끝납니다.
+
 2. 출력된 영문·한글 문구를 `CHANGELOG.md`와 `CHANGELOG.ko.md`의 `[Unreleased]` → Changed에 붙여 넣습니다.
 3. 가능하면 macOS에서 새 고정 커밋으로 `dali-desktop setup`과 `run`을 한 번 실행해 봅니다. nightly는
    Ubuntu만 검증합니다.
