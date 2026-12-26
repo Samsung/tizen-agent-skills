@@ -487,7 +487,7 @@ cd tests && npm ci && node runner.mjs --dry-run                           # TC s
 
 ### Project at a Glance
 
-Measured on 2026-12-21 against v1.15.0. Every row can be re-measured with the
+Measured on 2026-12-26 against v1.16.0. Every row can be re-measured with the
 command in the last column; update this table whenever a skill, agent, command
 or test suite is added.
 
@@ -499,11 +499,11 @@ or test suite is added.
 | tizen-sdk CLI commands | 38 across 8 command-spec domains | `node -e "console.log(require('./tizen-cli/plugin.json').commands.length)"` |
 | Error codes | 69 in the envelope registry | `node -e "console.log(Object.keys(require('./common/lib/envelope/envelope.js').ERROR_CODES).length)"` |
 | Hooks | 3 PreToolUse guard scripts with 15 guard rules, plus the session-start update check (`check-update.js`) | `common/hooks/` |
-| Unit tests (`common/lib/tests/`) | 113 files | `node common/lib/tests/run-all.js` |
+| Unit tests (`common/lib/tests/`) | 114 files | `node common/lib/tests/run-all.js` |
 | VS Code extension tests | 145 cases in 3 files | `cd vscode && npm test` |
 | Hook tests | 261 cases | `bash common/hooks/hooks.test.sh` |
 | Integration TCs (`tests/tc/`) | 301 TCs in 294 YAML files — safe 76 / mutating 79 / device 146; approved 291 | `cd tests && node scripts/verify-doc-stats.mjs` |
-| Documentation | 248 Markdown files (`docs/` 109 in en/ko pairs), 69 SKILL.md | `git ls-files \| grep -c '\.md$'` |
+| Documentation | 250 Markdown files (`docs/` 111 in en/ko pairs), 69 SKILL.md | `git ls-files \| grep -c '\.md$'` |
 
 ### Releases
 

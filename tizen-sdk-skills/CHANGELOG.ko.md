@@ -13,6 +13,8 @@
 
 ## [Unreleased]
 
+## [1.16.0] — 2026-12-26
+
 ### 추가
 
 - **DALi 데스크톱 nightly CI와 고정 커밋 가이드** (`docs/dali-desktop/dali-desktop-nightly-ci{,.en}.md`):
@@ -31,6 +33,9 @@
   macOS 수동 실행 대신 이 스크립트를 씁니다.
 
 ### 변경
+
+- **DALi 고정 커밋**을 2026-12-26 DALi 데스크톱 nightly가 빌드하고 테스트한 커밋으로 갱신했습니다:
+  dali-core `6d47a75`, dali-adaptor `14ba894`, dali-ui `da9a20a`.
 
 - **DALi 데스크톱 `check`와 `setup`이 오래된 workspace를 알려 줍니다.** `setup`은 이미 받은 클론을 옮기지
   않아서, 예전 플러그인 버전이 만든 workspace는 아무 안내 없이 예전 DALi 커밋에 머물렀습니다. 이제
@@ -2884,7 +2889,8 @@ Codex CLI 호스트와 Windows 11 24H2 관련 수정입니다.
 
 - VS Code 확장(`vscode/CHANGELOG.md`)과 Claude Code / Cline / tizen-cli 하네스의 첫 릴리스입니다.
 
-[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.12.0...HEAD
+[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.13.0...HEAD
+[1.16.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.12.0...tizen-agent-skills-v1.13.0
 [1.15.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.11.0...tizen-agent-skills-v1.12.0
 [1.14.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.10.0...tizen-agent-skills-v1.11.0
 [1.13.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.9.0...tizen-agent-skills-v1.10.0
