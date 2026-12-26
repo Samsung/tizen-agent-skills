@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dali-desktop-nightly
+  group: dali-desktop-nightly-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 240
     defaults:
       run:
+        # bash -eo pipefail: a failed command before | tee fails the step.
+        shell: bash
         working-directory: tizen-sdk-skills
     env:
       CLI: common/lib/cli/dali-desktop-cli.js
@@ -50,7 +52,7 @@ jobs:
       # libefl-all-dev). Xvfb gives the UI test an X display.
       - name: Prepare host
         run: |
-          sudo apt-get remove -y libcurl4-gnutls-dev || true
+          sudo apt-get remove -y libcurl4-gnutls-dev
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1-mesa-dri
 
@@ -83,7 +85,7 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1920x1080x24" node "$CLI" uitest --project "$APPS/NightlyApp" --workspace "$WS"
 
       - name: API lookup
-        run: node "$CLI" api --query View --workspace "$WS"
+        run: node "$CLI" api --query View --workspace "$WS" | jq -e '.result.found'
 
       - name: Upload UI test screenshots
         if: failure()
@@ -92,3 +94,27 @@ jobs:
           name: dali-uitest-screenshots
           path: ${{ runner.temp }}/dali-apps/NightlyApp/build-uitest/*.png
           if-no-files-found: ignore
+
+  # A failed scheduled run opens an issue, or comments on the open one.
+  report-failure:
+    name: Report failure
+    needs: ubuntu
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: "DALi desktop nightly fails with the newest DALi"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update issue
+        run: |
+          number=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
+          body="The nightly DALi desktop run failed: $RUN_URL"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
