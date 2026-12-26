@@ -12,6 +12,32 @@ Each plugin also keeps its own `CHANGELOG.md` with its independent version histo
 
 ## [Unreleased]
 
+## [1.13.0] — 2026-12-26
+
+Repository-wide release that ships `tizen-sdk-skills` 1.16.0 and `tizen-action-skills` 1.0.0.
+The plugin moved by a minor version, so the release does too.
+
+### Changed
+
+- `tizen-sdk-skills` plugin advanced from 1.15.0 to 1.16.0. Highlights:
+  - A nightly CI run builds the newest DALi every day and tests the DALi desktop runner with it
+    (build, unit test, UI test, API lookup); a failed scheduled run opens an issue.
+  - `scripts/bump-dali-pins.js` moves the DALi pinned commits to the commits of the last passed
+    nightly before a release, and DALi desktop `check` and `setup` report a workspace that is not at
+    the pinned commits (`pin_drift`).
+  - The native `BasicUI` template is no longer shipped; use a template the SDK ships, such as
+    `ServiceApp`.
+  - An empty template list in a sandbox is reported as one, so Codex re-runs with escalated
+    permissions.
+  - The DALi layers document is expanded, and a new guide covers the DALi desktop nightly CI and
+    pinned commits (English and Korean).
+
+  See [tizen-sdk-skills/CHANGELOG.md](tizen-sdk-skills/CHANGELOG.md) for details. The release
+  assets stamped with the plugin version are therefore `tizen-sdk-v1.16.0.zip`,
+  `tizen-ai-extension-v1.16.0.vsix` and `tizen-sdk-skills-source-v1.16.0.zip`, plus
+  `tizen-action-skills-source-v1.0.0.zip` for the unchanged action plugin.
+- The marketplace catalog version follows `tizen-sdk-skills` and is now 1.16.0.
+
 ## [1.12.0] — 2026-12-21
 
 Repository-wide release that ships `tizen-sdk-skills` 1.15.0 and `tizen-action-skills` 1.0.0.

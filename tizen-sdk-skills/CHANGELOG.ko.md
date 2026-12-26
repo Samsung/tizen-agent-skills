@@ -13,6 +13,8 @@
 
 ## [Unreleased]
 
+## [1.16.0] — 2026-12-26
+
 ### 추가
 
 - **DALi 데스크톱 nightly CI와 고정 커밋 가이드** (`docs/dali-desktop/dali-desktop-nightly-ci{,.en}.md`):
@@ -2884,7 +2886,8 @@ Codex CLI 호스트와 Windows 11 24H2 관련 수정입니다.
 
 - VS Code 확장(`vscode/CHANGELOG.md`)과 Claude Code / Cline / tizen-cli 하네스의 첫 릴리스입니다.
 
-[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.12.0...HEAD
+[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.13.0...HEAD
+[1.16.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.12.0...tizen-agent-skills-v1.13.0
 [1.15.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.11.0...tizen-agent-skills-v1.12.0
 [1.14.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.10.0...tizen-agent-skills-v1.11.0
 [1.13.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.9.0...tizen-agent-skills-v1.10.0
