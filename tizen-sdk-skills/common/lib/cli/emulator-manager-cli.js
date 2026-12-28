@@ -24,6 +24,7 @@
  *   node .../emulator-manager-cli.js create --vm-name my-vm --size 1080 --launch
  *   node .../emulator-manager-cli.js modify --vm-name my-vm --size 1080
  *   node .../emulator-manager-cli.js modify --vm-name my-vm --ram-size 512 --file-sharing-path /home/me/share
+ *   node .../emulator-manager-cli.js modify --vm-name my-vm --virgl no
  *   node .../emulator-manager-cli.js launch --vm-name my-vm --timeout 300
  *   node .../emulator-manager-cli.js launch --profile tv           # newest TV-profile VM
  *   node .../emulator-manager-cli.js reset --vm-name my-vm --confirm
@@ -58,6 +59,7 @@
  *   --file-sharing-path <p> Host directory shared with the VM
  *   --hw-virtualization <yes|no>
  *   --hw-gl-acceleration <yes|no>
+ *   --virgl <yes|no>        GL backend: yes = virgl, no = YaGL (create, modify)
  *   --custom-path <path>    Custom base disk image (create only)
  *   --raw-image-path <path> Directory holding raw disk images (create only)
  *   --output-dir <path>     Destination for create-image. em-cli will NOT create it.
@@ -94,7 +96,7 @@ const USAGE =
   "create --vm-name <name> --size 1080|720|3840|1920x1080 [--assume-defaults] " +
   "[--platform <name>] [--template <name>] [--profile tizen|tv] [--launch] " +
   "[--skin 1|2] [--ram-size 512|768|1024] [--file-sharing-path <path>] " +
-  "[--hw-virtualization yes|no] [--hw-gl-acceleration yes|no] " +
+  "[--hw-virtualization yes|no] [--hw-gl-acceleration yes|no] [--virgl yes|no] " +
   "[--custom-path <path>] [--raw-image-path <path>] [--clear-quarantine] | " +
   "create --default --platform <name> [--profile tv] [--launch] (em-cli's own default-VM mode: " +
   "the name is derived from the platform — default-tizen-10.0-x86_64 becomes " +
@@ -109,7 +111,7 @@ const USAGE =
   "detail [--vm-name <name>] | " +
   "modify --vm-name <name> (--size <size> | --template <name> | --skin 1|2 | " +
   "--ram-size <mib> | --file-sharing-path <path> | --hw-virtualization yes|no | " +
-  "--hw-gl-acceleration yes|no) | " +
+  "--hw-gl-acceleration yes|no | --virgl yes|no) | " +
   "reset --vm-name <name> --confirm | " +
   "create-image --vm-name <name> [--output-dir <path>] [--compress]";
 
@@ -128,6 +130,7 @@ const OPTION_FLAGS = {
   "--file-sharing-path": "fileSharingPath",
   "--hw-virtualization": "hwVirtualization",
   "--hw-gl-acceleration": "hwGlAcceleration",
+  "--virgl": "virgl",
   "--custom-path": "customPath",
   "--raw-image-path": "rawImagePath",
   "--output-dir": "outputDir",

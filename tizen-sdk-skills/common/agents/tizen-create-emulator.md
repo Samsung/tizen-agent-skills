@@ -75,6 +75,7 @@ node "$CLI" detail
 # Change an existing VM instead of recreating it:
 node "$CLI" modify --vm-name my-vm --size 1080
 node "$CLI" modify --vm-name my-vm --ram-size 512 --hw-gl-acceleration no
+node "$CLI" modify --vm-name my-vm --virgl no
 
 # Capture a VM's disk as a platform image (--output-dir must already exist):
 node "$CLI" create-image --vm-name my-vm --output-dir /tmp/images --compress
@@ -103,6 +104,7 @@ The action is the first positional argument; everything else is a flag.
 | `--file-sharing-path <path>`   | no                  | —        | Host directory shared with the VM (create, modify)                                     |
 | `--hw-virtualization <yes\|no>`| no                  | —        | CPU virtualization (create, modify)                                                    |
 | `--hw-gl-acceleration <yes\|no>`| no                 | —        | Hardware GL acceleration (create, modify)                                              |
+| `--virgl <yes\|no>`            | no                  | —        | GL backend: `yes` virgl, `no` YaGL (create, modify). With `--hw-gl-acceleration no`, also pass `--virgl no`. Not shown in `vm_detail` |
 | `--custom-path <path>`         | no                  | —        | Custom base disk image (create only)                                                   |
 | `--raw-image-path <path>`      | no                  | —        | Directory holding raw disk images (create only)                                        |
 | `--output-dir <path>`          | no                  | SDK data | Destination for `create-image`. **em-cli will NOT create it** — the directory must already exist |

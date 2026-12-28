@@ -30,6 +30,7 @@
 #   -FileSharingPath     Shared directory between the host and the VM
 #   -HwVirtualization    CPU (hardware) virtualization: yes or no
 #   -HwGlAcceleration    Hardware GL acceleration: yes or no
+#   -Virgl               GL backend: yes (virgl) or no (YaGL). Passed to em-cli as -z.
 #   -CustomPath          Custom base disk image path (create only)
 #   -RawImagePath        Directory holding raw disk images (create only)
 #   -OutputDir           Output directory for create-image
@@ -116,6 +117,8 @@ param(
     [string]$HwVirtualization = "",
     [ValidateSet("", "yes", "no")]
     [string]$HwGlAcceleration = "",
+    [ValidateSet("", "yes", "no")]
+    [string]$Virgl = "",
     [string]$CustomPath = "",
     [string]$RawImagePath = "",
     [string]$OutputDir = "",
@@ -949,10 +952,11 @@ if ($Action -eq "modify") {
     if ($FileSharingPath)  { $modifyArgs += @("-f", $FileSharingPath) }
     if ($HwVirtualization) { $modifyArgs += @("-w", $HwVirtualization) }
     if ($HwGlAcceleration) { $modifyArgs += @("-g", $HwGlAcceleration) }
+    if ($Virgl)            { $modifyArgs += @("-z", $Virgl) }
 
     if ($modifyArgs.Count -eq 3) {
         Write-Err "modify needs at least one property to change."
-        Write-Err "Pass one or more of: -Template <name> -Skin <1|2> -RamSize <mib> -FileSharingPath <path> -HwVirtualization <yes|no> -HwGlAcceleration <yes|no>"
+        Write-Err "Pass one or more of: -Template <name> -Skin <1|2> -RamSize <mib> -FileSharingPath <path> -HwVirtualization <yes|no> -HwGlAcceleration <yes|no> -Virgl <yes|no>"
         exit 1
     }
 
@@ -1367,6 +1371,7 @@ if ($Action -eq "create") {
     if ($FileSharingPath)  { $extraArgs += @("-f", $FileSharingPath) }
     if ($HwVirtualization) { $extraArgs += @("-w", $HwVirtualization) }
     if ($HwGlAcceleration) { $extraArgs += @("-g", $HwGlAcceleration) }
+    if ($Virgl)            { $extraArgs += @("-z", $Virgl) }
     if ($CustomPath)       { $extraArgs += @("-c", $CustomPath) }
     if ($RawImagePath)     { $extraArgs += @("-a", $RawImagePath) }
 

@@ -29,6 +29,7 @@
 #   -f  Shared directory between the host and the VM
 #   -w  CPU (hardware) virtualization: yes or no
 #   -g  Hardware GL acceleration: yes or no
+#   -V  GL backend: yes (virgl) or no (YaGL). Passed to em-cli as -z.
 #   -c  Custom base disk image path (create only)
 #   -R  Directory holding raw disk images (create only)
 #   -o  Output directory for create-image
@@ -176,6 +177,7 @@ RAM_SIZE=""
 FILE_SHARING_PATH=""
 HW_VIRTUALIZATION=""
 HW_GL_ACCELERATION=""
+VIRGL=""
 CUSTOM_PATH=""
 RAW_IMAGE_PATH=""
 OUTPUT_DIR=""
@@ -191,7 +193,7 @@ DEFAULT_NAME=false
 # ---------------------------------------------------------------------------
 # Parse options
 # ---------------------------------------------------------------------------
-while getopts "a:n:P:T:p:s:r:f:w:g:c:R:o:t:E:lzdDCQBh" opt; do
+while getopts "a:n:P:T:p:s:r:f:w:g:V:c:R:o:t:E:lzdDCQBh" opt; do
   case "$opt" in
     a) ACTION="$OPTARG" ;;
     n) VM_NAME="$OPTARG" ;;
@@ -203,6 +205,7 @@ while getopts "a:n:P:T:p:s:r:f:w:g:c:R:o:t:E:lzdDCQBh" opt; do
     f) FILE_SHARING_PATH="$OPTARG" ;;
     w) HW_VIRTUALIZATION="$OPTARG" ;;
     g) HW_GL_ACCELERATION="$OPTARG" ;;
+    V) VIRGL="$OPTARG" ;;
     c) CUSTOM_PATH="$OPTARG" ;;
     R) RAW_IMAGE_PATH="$OPTARG" ;;
     o) OUTPUT_DIR="$OPTARG" ;;
@@ -243,6 +246,10 @@ if [ -n "$HW_VIRTUALIZATION" ] && [ "$HW_VIRTUALIZATION" != "yes" ] && [ "$HW_VI
 fi
 if [ -n "$HW_GL_ACCELERATION" ] && [ "$HW_GL_ACCELERATION" != "yes" ] && [ "$HW_GL_ACCELERATION" != "no" ]; then
   log_error "Invalid hw-gl-acceleration: $HW_GL_ACCELERATION. Use yes or no."
+  exit 1
+fi
+if [ -n "$VIRGL" ] && [ "$VIRGL" != "yes" ] && [ "$VIRGL" != "no" ]; then
+  log_error "Invalid virgl: $VIRGL. Use yes or no."
   exit 1
 fi
 if [ "$PROFILE" != "tizen" ] && [ "$PROFILE" != "tv" ]; then
@@ -1821,10 +1828,11 @@ if [ "$ACTION" = "modify" ]; then
   [ -n "$FILE_SHARING_PATH" ] && MODIFY_ARGS+=(-f "$FILE_SHARING_PATH")
   [ -n "$HW_VIRTUALIZATION" ] && MODIFY_ARGS+=(-w "$HW_VIRTUALIZATION")
   [ -n "$HW_GL_ACCELERATION" ] && MODIFY_ARGS+=(-g "$HW_GL_ACCELERATION")
+  [ -n "$VIRGL" ] && MODIFY_ARGS+=(-z "$VIRGL")
 
   if [ ${#MODIFY_ARGS[@]} -eq 3 ]; then
     log_error "modify needs at least one property to change."
-    log_error "Pass one or more of: -T <template> -s <skin> -r <ram> -f <path> -w <yes|no> -g <yes|no>"
+    log_error "Pass one or more of: -T <template> -s <skin> -r <ram> -f <path> -w <yes|no> -g <yes|no> -V <yes|no>"
     exit 1
   fi
 
@@ -2299,6 +2307,7 @@ if [ "$ACTION" = "create" ]; then
   [ -n "$FILE_SHARING_PATH" ] && EXTRA_ARGS+=(-f "$FILE_SHARING_PATH")
   [ -n "$HW_VIRTUALIZATION" ] && EXTRA_ARGS+=(-w "$HW_VIRTUALIZATION")
   [ -n "$HW_GL_ACCELERATION" ] && EXTRA_ARGS+=(-g "$HW_GL_ACCELERATION")
+  [ -n "$VIRGL" ] && EXTRA_ARGS+=(-z "$VIRGL")
   [ -n "$CUSTOM_PATH" ] && EXTRA_ARGS+=(-c "$CUSTOM_PATH")
   [ -n "$RAW_IMAGE_PATH" ] && EXTRA_ARGS+=(-a "$RAW_IMAGE_PATH")
 

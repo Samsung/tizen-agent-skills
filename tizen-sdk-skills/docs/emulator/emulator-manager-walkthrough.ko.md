@@ -273,6 +273,7 @@ Tizen 에뮬레이터 패키지를 다운로드해줘
 **사용 가능한 하드웨어 옵션:**
 - `--ram-size <512|768|1024>` — VM 메모리 (MiB)
 - `--hw-gl-acceleration <yes|no>` — OpenGL 가속 (문제 해결용 비활성화)
+- `--virgl <yes|no>` — GL 백엔드: `yes` = virgl, `no` = YaGL (`--hw-gl-acceleration no`를 쓸 때는 `--virgl no`도 함께 지정)
 - `--hw-virtualization <yes|no>` — CPU 가상화 (더 나은 성능을 위해 활성화)
 - `--file-sharing-path <path>` — VM 과 공유할 호스트 디렉토리
 - `--skin <1|2>` — 스킨 스타일 (1=일반, 2=프로필별)
