@@ -272,6 +272,7 @@ Create an emulator VM named "my-vm" at 720p with 1024MB RAM and no GL accelerati
 **Available hardware options:**
 - `--ram-size <512|768|1024>` — VM memory in MiB
 - `--hw-gl-acceleration <yes|no>` — OpenGL acceleration (disable for troubleshooting)
+- `--virgl <yes|no>` — GL backend: `yes` = virgl, `no` = YaGL (with `--hw-gl-acceleration no`, also pass `--virgl no`)
 - `--hw-virtualization <yes|no>` — CPU virtualization (enable for better performance)
 - `--file-sharing-path <path>` — Host directory shared with VM
 - `--skin <1|2>` — Skin style (1=general, 2=profile-specific)

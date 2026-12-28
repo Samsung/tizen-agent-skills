@@ -87,6 +87,7 @@ const fullArgs = buildEmulatorArgs({
   fileSharingPath: "/home/me/share",
   hwVirtualization: "no",
   hwGlAcceleration: "yes",
+  virgl: "no",
   customPath: "/img/base.x86_64",
   rawImagePath: "/img/raw",
 });
@@ -105,6 +106,7 @@ check("create unix args", fullArgs.unixArgs, [
   '-f "/home/me/share"',
   "-w no",
   "-g yes",
+  "-V no",
   '-c "/img/base.x86_64"',
   '-R "/img/raw"',
 ]);
@@ -121,6 +123,7 @@ check("create win args", fullArgs.winArgs, [
   '-FileSharingPath "/home/me/share"',
   "-HwVirtualization no",
   "-HwGlAcceleration yes",
+  "-Virgl no",
   '-CustomPath "/img/base.x86_64"',
   '-RawImagePath "/img/raw"',
 ]);
@@ -1090,6 +1093,7 @@ const INJECTION_CASES = [
     { action: "modify", hwGlAcceleration: "no|id" },
     "hwGlAcceleration",
   ],
+  ["virgl", { action: "modify", virgl: "no; id" }, "virgl"],
   [
     "template",
     { action: "modify", template: 'HD1080"; id; #' },

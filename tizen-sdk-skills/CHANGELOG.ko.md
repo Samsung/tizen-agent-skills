@@ -234,6 +234,9 @@
   버전·프로파일별 지원 기기 목록), 단독 CLI 사용법, 문제 해결을 담았습니다. 문서 색인과
   `llms.txt`에 등록했습니다.
   가이드: `docs/dali-desktop/dali-desktop-api-guide.md`.
+- **에뮬레이터 VM의 virgl 켜기/끄기 (`emulator-manager --virgl yes|no`).** `create`와 `modify`가
+  em-cli의 `-z, --virgl` 옵션을 전달해 VM의 GL 백엔드를 virgl(`yes`) 또는 YaGL(`no`)로 정합니다.
+  지금까지는 `em-cli`를 직접 실행해야만 바꿀 수 있었습니다.
 
 ### 변경
 

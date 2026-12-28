@@ -170,6 +170,7 @@ Options specific to these actions:
 | `--file-sharing-path <path>`  | create, modify    | Host directory shared with the VM                                     |
 | `--hw-virtualization <yes\|no>` | create, modify  | CPU virtualization                                                    |
 | `--hw-gl-acceleration <yes\|no>` | create, modify | Hardware GL acceleration                                              |
+| `--virgl <yes\|no>`           | create, modify    | GL backend: `yes` virgl, `no` YaGL. With `--hw-gl-acceleration no`, also pass `--virgl no` |
 | `--custom-path <path>`        | create            | Custom base disk image path                                           |
 | `--output-dir <path>`         | create-image      | Destination directory — em-cli will **not** create it                 |
 | `--compress`                  | create-image      | Compress the captured image                                           |

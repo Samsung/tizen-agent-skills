@@ -245,6 +245,9 @@ tizen-sdk dali-desktop --action package [--arch]`. Verified on macOS (Apple Sili
   ask the `tizen-ecp` skill for one ECP request on a running emulator (help, battery status and
   level, the devices a platform version and profile support), the standalone CLI, and
   troubleshooting. Listed in the docs indexes and `llms.txt`.
+- **Turning virgl on or off for an emulator VM (`emulator-manager --virgl yes|no`).** `create`
+  and `modify` now pass em-cli's `-z, --virgl` option, which selects virgl (`yes`) or YaGL
+  (`no`) as the VM's GL backend. Until now it could only be set by calling `em-cli` directly.
 
 ### Changed
 

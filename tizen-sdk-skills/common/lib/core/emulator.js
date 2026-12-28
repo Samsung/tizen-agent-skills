@@ -47,6 +47,7 @@ const ENUM_OPTIONS = {
   ramSize: ["512", "768", "1024"],
   hwVirtualization: ["yes", "no"],
   hwGlAcceleration: ["yes", "no"],
+  virgl: ["yes", "no"],
 };
 
 /**
@@ -877,6 +878,7 @@ function buildEmulatorArgs({
   fileSharingPath,
   hwVirtualization,
   hwGlAcceleration,
+  virgl,
   customPath,
   rawImagePath,
   outputDir,
@@ -928,6 +930,11 @@ function buildEmulatorArgs({
   if (hwGlAcceleration) {
     winArgs.push(`-HwGlAcceleration ${hwGlAcceleration}`);
     unixArgs.push(`-g ${hwGlAcceleration}`);
+  }
+  if (virgl) {
+    winArgs.push(`-Virgl ${virgl}`);
+    // em-cli's own flag is -z, which the bash script already uses for compress.
+    unixArgs.push(`-V ${virgl}`);
   }
   if (customPath) {
     winArgs.push(`-CustomPath "${customPath}"`);
@@ -1634,6 +1641,7 @@ async function createEmulator(
         fileSharingPath: opts.fileSharingPath,
         hwVirtualization: opts.hwVirtualization,
         hwGlAcceleration: opts.hwGlAcceleration,
+        virgl: opts.virgl,
         customPath: opts.customPath,
         rawImagePath: opts.rawImagePath,
         // create --launch of a TV VM on Apple Silicon (emulator-v2). The disk
@@ -3205,6 +3213,7 @@ const MODIFY_PROPERTIES = [
   "fileSharingPath",
   "hwVirtualization",
   "hwGlAcceleration",
+  "virgl",
 ];
 
 /**
@@ -3525,6 +3534,7 @@ function runVmCommand(action, opts, command) {
         fileSharingPath: opts.fileSharingPath,
         hwVirtualization: opts.hwVirtualization,
         hwGlAcceleration: opts.hwGlAcceleration,
+        virgl: opts.virgl,
         outputDir: opts.outputDir,
         compress: isTrue(opts.compress),
       });
@@ -3563,6 +3573,7 @@ function runVmCommand(action, opts, command) {
  * @param {string} [opts.fileSharingPath] - Host directory shared with the VM
  * @param {string} [opts.hwVirtualization] - 'yes' or 'no'
  * @param {string} [opts.hwGlAcceleration] - 'yes' or 'no'
+ * @param {string} [opts.virgl] - 'yes' (virgl) or 'no' (YaGL)
  * @param {string} [opts.customPath] - Custom base disk image path (create)
  * @param {string} [opts.rawImagePath] - Raw disk image directory (create)
  * @param {string} [opts.outputDir] - Output directory (create-image); must already exist

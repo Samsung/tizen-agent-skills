@@ -314,6 +314,7 @@ node "$CLI" modify --vm-name my-vm --size 1080
 # Change hardware without recreating the VM
 node "$CLI" modify --vm-name my-vm --ram-size 512 --hw-gl-acceleration no
 node "$CLI" modify --vm-name my-vm --file-sharing-path /home/me/share
+node "$CLI" modify --vm-name my-vm --virgl no   # virgl off (YaGL); yes turns it on
 
 # Capture a VM's disk as a reusable platform image.
 # --output-dir must ALREADY EXIST — em-cli will not create it.
@@ -325,6 +326,13 @@ node "$CLI" create-image --vm-name my-vm --output-dir /tmp/images --compress
 ```bash
 node "$CLI" create --vm-name my-vm --size 720 --ram-size 1024 --hw-gl-acceleration no
 ```
+
+`--virgl yes|no` picks the VM's GL backend: `yes` is virgl (the platform's emulator-v2
+stack), `no` is the older YaGL. em-cli's launch check rejects virgl with GL acceleration
+off, so to turn GL off on a virgl VM pass `--hw-gl-acceleration no --virgl no` together.
+em-cli's `detail` does not print either setting, so `vm_detail` cannot confirm them; a
+`success` envelope means em-cli accepted the change. An em-cli that predates the flag
+fails with `'-z' is not a valid option` — update it with `tizen-update-package`.
 
 The create/modify envelopes include a `vm_detail` object read back from em-cli
 *after* the change. Report that rather than the requested values — it is the

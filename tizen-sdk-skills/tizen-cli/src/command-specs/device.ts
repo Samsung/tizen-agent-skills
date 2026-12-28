@@ -235,6 +235,11 @@ export const DEVICE_SPECS: CommandSpec[] = [
         choices: ["yes", "no"],
       },
       {
+        flags: "--virgl <yes|no>",
+        description: "GL backend: yes = virgl, no = YaGL (create, modify)",
+        choices: ["yes", "no"],
+      },
+      {
         flags: "--custom-path <path>",
         description: "Custom base disk image path (create only)",
       },
@@ -297,6 +302,7 @@ export const DEVICE_SPECS: CommandSpec[] = [
           fileSharingPath: o.fileSharingPath,
           hwVirtualization: o.hwVirtualization,
           hwGlAcceleration: o.hwGlAcceleration,
+          virgl: o.virgl,
           customPath: o.customPath,
           rawImagePath: o.rawImagePath,
           outputDir: o.outputDir,
