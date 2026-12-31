@@ -180,11 +180,10 @@ Options specific to these actions:
 
 **Changing a VM's CPU count — GUI or manual config edit (em-cli has no flag).** em-cli
 has no CPU count option, so `modify` cannot change it (`detail` / `list-vm --detail`
-report `cpu_count` read-only). When the user asks to change a VM's CPU count, offer
+report `cpu_count` read-only). Exception: on Apple Silicon, tv-samsung VMs always
+boot with 2 CPUs; neither the GUI nor a manual edit changes this — do not offer
+these options for those VMs. When the user asks to change a VM's CPU count, offer
 exactly these two options:
-
-Exception: on Apple Silicon, tv-samsung VMs always boot with 2 CPUs; neither the GUI
-nor a manual edit changes this — do not offer these options for those VMs.
 
 1. **Emulator Manager GUI.** Tell the user to open the Emulator Manager GUI
    (Tizen Studio's Emulator Manager), select the VM, change the CPU
@@ -196,10 +195,7 @@ nor a manual edit changes this — do not offer these options for those VMs.
    `<CPU>` value) and `vm_launch.conf` (the `process_num=N` line in the
    `[[VARIABLES]]` section, which QEMU consumes as `-smp ${process_num}`). The
    user performs the edit; launch the VM again afterwards and confirm the new
-   `cpu_count` with `--action detail`. On Apple Silicon the manual edit (and the GUI
-   change) is dropped for tv-samsung VMs: those VMs always boot with 2 CPUs — the v2
-   launch path regenerates `vm_launch-v2.conf` from a template that hard-codes
-   `process_num=2` and copies only resolution, skin, and RAM.
+   `cpu_count` with `--action detail`.
 
 **`reset` deletes data — confirm with the user first.** It formats the VM's disk image and
 removes every app installed on it. The command gates this itself: without `--confirm` it
