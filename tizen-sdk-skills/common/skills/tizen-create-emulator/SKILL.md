@@ -1,6 +1,6 @@
 ---
 name: tizen-create-emulator
-description: Tizen create emulator, 타이젠 에뮬레이터 생성, custom emulator, 커스텀 에뮬레이터, em-cli, 에뮬레이터 만들기, 에뮬레이터 VM 생성, emulator VM create, 에뮬레이터 사이즈, 에뮬레이터 해상도, emulator size, emulator resolution, 1080 에뮬레이터, 720 에뮬레이터, list platforms, list emulator templates, 에뮬레이터 템플릿, list VMs, list emulators, available emulators, 에뮬레이터 목록, delete emulator, 에뮬레이터 삭제, TV 에뮬레이터 생성, Samsung TV emulator create. Use this skill to CREATE a custom Tizen emulator VM with a user-selected screen size (default 1080) plus configurable platform and profile via em-cli. Lists screen sizes/platforms/templates/VMs, creates and deletes VMs. ANY "list the available / existing emulators" request ROUTES HERE — it is `list-vm --detail`, never a manual search or a raw em-cli call; report each VM's `profile` from the envelope (tizen-* is the unified tizen profile, not Mobile). Templates here are EMULATOR VM templates — for APP/project templates, use tizen-create-project instead. For LAUNCHING (booting) an existing emulator VM, use tizen-launch-emulator instead.
+description: Tizen create emulator, 타이젠 에뮬레이터 생성, custom emulator, 커스텀 에뮬레이터, em-cli, 에뮬레이터 만들기, 에뮬레이터 VM 생성, emulator VM create, 에뮬레이터 사이즈, 에뮬레이터 해상도, emulator size, emulator resolution, 1080 에뮬레이터, 720 에뮬레이터, emulator cpu count, CPU 수 변경, 에뮬레이터 CPU 변경, list platforms, list emulator templates, 에뮬레이터 템플릿, list VMs, list emulators, available emulators, 에뮬레이터 목록, delete emulator, 에뮬레이터 삭제, TV 에뮬레이터 생성, Samsung TV emulator create. Use this skill to CREATE a custom Tizen emulator VM with a user-selected screen size (default 1080) plus configurable platform and profile via em-cli. Lists screen sizes/platforms/templates/VMs, creates and deletes VMs. ANY "list the available / existing emulators" request ROUTES HERE — it is `list-vm --detail`, never a manual search or a raw em-cli call; report each VM's `profile` from the envelope (tizen-* is the unified tizen profile, not Mobile). Templates here are EMULATOR VM templates — for APP/project templates, use tizen-create-project instead. For LAUNCHING (booting) an existing emulator VM, use tizen-launch-emulator instead.
 metadata:
   author: Samsung Electronics
   last-updated: "2026-10-14"
@@ -333,6 +333,34 @@ off, so to turn GL off on a virgl VM pass `--hw-gl-acceleration no --virgl no` t
 em-cli's `detail` does not print either setting, so `vm_detail` cannot confirm them; a
 `success` envelope means em-cli accepted the change. An em-cli that predates the flag
 fails with `'-z' is not a valid option` — update it with `tizen-update-package`.
+
+### Changing the CPU count — GUI or manual config edit (em-cli has no flag)
+
+em-cli has no CPU count option, so this runner cannot change it: `detail` and
+`list-vm --detail` report `cpu_count` read-only, and `modify` takes no flag for it
+(everything else — size, RAM, skin, file sharing, virtualization/GL/virgl — it does).
+The Emulator Manager GUI does expose the setting. When the user asks to change a VM's
+CPU count, offer exactly these two options and let them choose:
+
+1. **Emulator Manager GUI.** Tell the user to open the Emulator Manager GUI
+   (Tizen Studio's Device Manager for emulator VMs), select the VM, change the CPU
+   count, and save. The VM must be powered off for the change to apply — stop it
+   first with `tizen-device-manager` if it is running, then launch it again
+   (`tizen-launch-emulator`) after the change.
+2. **Manual edit of the VM's config files.** With the VM powered off, edit both
+   files in the VM folder `<sdk-data>/emulator/vms/<vm>/` and keep the values in
+   sync:
+   - `vm_config.xml` — the CPU count entry (the value em-cli reports as
+     `cpu_count`); em-cli and the GUI read it back from here.
+   - `vm_launch.conf` — the `process_num=N` line in the `[[VARIABLES]]` section
+     (QEMU consumes it as `-smp ${process_num}`); the `tizen-launch-emulator`
+     Apple Silicon path also copies it into `vm_launch-v2.conf`.
+
+   The guard hook denies listing or reading inside the VMs directory, so the user
+   performs the edit — do not `ls`/`cat` the folder yourself. Report the folder
+   path, the exact lines to change, and remind the user to launch the VM again
+   afterwards. A `node "$CLI" detail --vm-name <vm>` run afterwards confirms the
+   new `cpu_count`.
 
 The create/modify envelopes include a `vm_detail` object read back from em-cli
 *after* the change. Report that rather than the requested values — it is the

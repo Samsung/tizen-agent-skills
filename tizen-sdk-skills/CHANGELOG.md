@@ -14,6 +14,18 @@ below use those release tags.
 
 ## [Unreleased]
 
+### Changed
+
+- **`tizen-create-emulator` documents how to change a VM's CPU count** (both
+  `common/skills/` and the standalone CLI copy): em-cli — and therefore the runner —
+  has no CPU count flag (`detail` reports `cpu_count` read-only), while the Emulator
+  Manager GUI does expose it. When the user asks to change a VM's CPU count, the skill
+  now offers exactly two options: open the Emulator Manager GUI, or — with the VM
+  powered off — manually edit both `vm_config.xml` (the CPU count entry) and
+  `vm_launch.conf` (the `process_num=` line QEMU launches with as `-smp`) in the VM
+  folder, keeping the two values in sync. Adds "emulator cpu count" routing keywords
+  to the skill descriptions.
+
 ## [1.16.0] — 2026-12-26
 
 ### Added

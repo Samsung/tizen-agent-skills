@@ -13,6 +13,17 @@
 
 ## [Unreleased]
 
+### 변경
+
+- **`tizen-create-emulator`에 VM CPU 수 변경 방법 문서화** (`common/skills/`와 스탠드얼론
+  CLI 사본 모두): em-cli — 그리고 그것을 쓰는 러너 — 에는 CPU 수 플래그가 없고
+  (`detail`은 `cpu_count`를 읽기 전용으로 보고), Emulator Manager GUI는 이 설정을
+  제공합니다. 사용자가 VM의 CPU 수 변경을 요청하면 스킬은 정확히 두 가지 옵션을
+  제시합니다: Emulator Manager GUI를 열거나, VM을 끈 상태에서 VM 폴더의
+  `vm_config.xml`(CPU 수 항목)과 `vm_launch.conf`(QEMU가 `-smp`로 쓰는
+  `process_num=` 줄)를 두 값을 맞춰가며 직접 수정. 스킬 설명에 "emulator cpu count"
+  라우팅 키워드를 추가했습니다.
+
 ## [1.16.0] — 2026-12-26
 
 ### 추가
