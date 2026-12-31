@@ -3,7 +3,7 @@ name: tizen-create-emulator
 description: Tizen create emulator, 타이젠 에뮬레이터 생성, custom emulator, 커스텀 에뮬레이터, em-cli, 에뮬레이터 만들기, 에뮬레이터 VM 생성, emulator VM create, 에뮬레이터 사이즈, 에뮬레이터 해상도, emulator size, emulator resolution, 1080 에뮬레이터, 720 에뮬레이터, emulator cpu count, CPU 수 변경, 에뮬레이터 CPU 변경, list platforms, list emulator templates, 에뮬레이터 템플릿, list VMs, list emulators, available emulators, 에뮬레이터 목록, delete emulator, 에뮬레이터 삭제, TV 에뮬레이터 생성, Samsung TV emulator create. Use this skill to CREATE a custom Tizen emulator VM with a user-selected screen size (default 1080) plus configurable platform and profile via em-cli. Lists screen sizes/platforms/templates/VMs, creates and deletes VMs. ANY "list the available / existing emulators" request ROUTES HERE — it is `list-vm --detail`, never a manual search or a raw em-cli call; report each VM's `profile` from the envelope (tizen-* is the unified tizen profile, not Mobile). Templates here are EMULATOR VM templates — for APP/project templates, use tizen-create-project instead. For LAUNCHING (booting) an existing emulator VM, use tizen-launch-emulator instead.
 metadata:
   author: Samsung Electronics
-  last-updated: "2026-10-14"
+  last-updated: "2026-12-31"
   keywords:
     - Tizen create emulator
     - custom emulator
@@ -350,7 +350,7 @@ CPU count, offer exactly these two options and let them choose:
 2. **Manual edit of the VM's config files.** With the VM powered off, edit both
    files in the VM folder `<sdk-data>/emulator/vms/<vm>/` and keep the values in
    sync:
-   - `vm_config.xml` — the CPU count entry (the value em-cli reports as
+   - `vm_config.xml` — the `<cpu_count>` element (the value em-cli reports as
      `cpu_count`); em-cli and the GUI read it back from here.
    - `vm_launch.conf` — the `process_num=N` line in the `[[VARIABLES]]` section
      (QEMU consumes it as `-smp ${process_num}`); the `tizen-launch-emulator`
