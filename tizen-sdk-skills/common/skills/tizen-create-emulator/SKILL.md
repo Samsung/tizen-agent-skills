@@ -350,11 +350,16 @@ CPU count, offer exactly these two options and let them choose:
 2. **Manual edit of the VM's config files.** With the VM powered off, edit both
    files in the VM folder `<sdk-data>/emulator/vms/<vm>/` and keep the values in
    sync:
-   - `vm_config.xml` — the `<cpu_count>` element (the value em-cli reports as
-     `cpu_count`); em-cli and the GUI read it back from here.
+   - `vm_config.xml` — the `<device><CPU><value unit="cpu">N</value></CPU></device>`
+     entry (the value em-cli reports as `cpu_count` — that is only em-cli's JSON
+     field name, the XML key is the `<CPU>` value); em-cli and the GUI read it
+     back from here.
    - `vm_launch.conf` — the `process_num=N` line in the `[[VARIABLES]]` section
-     (QEMU consumes it as `-smp ${process_num}`); the `tizen-launch-emulator`
-     Apple Silicon path also copies it into `vm_launch-v2.conf`.
+     (QEMU consumes it as `-smp ${process_num}`). CAVEAT: the `tizen-launch-emulator`
+     Apple Silicon path for tv-samsung VMs regenerates `vm_launch-v2.conf` from a
+     template that hard-codes `process_num=2` and copies only resolution, skin,
+     and RAM from `vm_launch.conf` — so an edited CPU count has no effect on
+     tv-samsung VMs there; use the Emulator Manager GUI instead.
 
    The guard hook denies listing or reading inside the VMs directory, so the user
    performs the edit — do not `ls`/`cat` the folder yourself. Report the folder

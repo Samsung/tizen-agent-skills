@@ -188,10 +188,15 @@ exactly these two options:
    count, and save. The VM must be powered off for the change to apply.
 2. **Manual edit of the VM's config files.** With the VM powered off, edit both
    files in `<sdk-data>/emulator/vms/<vm>/` and keep the values in sync:
-   `vm_config.xml` (the `<cpu_count>` element em-cli reports as `cpu_count`) and
-   `vm_launch.conf` (the `process_num=N` line in the `[[VARIABLES]]` section, which
-   QEMU consumes as `-smp ${process_num}`). The user performs the edit; launch the
-   VM again afterwards and confirm the new `cpu_count` with `--action detail`.
+   `vm_config.xml` (the `<device><CPU><value unit="cpu">N</value></CPU></device>`
+   entry — `cpu_count` is only em-cli's JSON field name; the XML key is the
+   `<CPU>` value) and `vm_launch.conf` (the `process_num=N` line in the
+   `[[VARIABLES]]` section, which QEMU consumes as `-smp ${process_num}`). The
+   user performs the edit; launch the VM again afterwards and confirm the new
+   `cpu_count` with `--action detail`. Caveat: on Apple Silicon, tv-samsung VMs
+   launch from a `vm_launch-v2.conf` regenerated from a template that hard-codes
+   `process_num=2` and copies only resolution, skin, and RAM — the manual
+   `process_num` edit has no effect there; use the Emulator Manager GUI instead.
 
 **`reset` deletes data — confirm with the user first.** It formats the VM's disk image and
 removes every app installed on it. The command gates this itself: without `--confirm` it
