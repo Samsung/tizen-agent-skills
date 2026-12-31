@@ -21,10 +21,15 @@ below use those release tags.
   has no CPU count flag (`detail` reports `cpu_count` read-only), while the Emulator
   Manager GUI does expose it. When the user asks to change a VM's CPU count, the skill
   now offers exactly two options: open the Emulator Manager GUI, or — with the VM
-  powered off — manually edit both `vm_config.xml` (the CPU count entry) and
-  `vm_launch.conf` (the `process_num=` line QEMU launches with as `-smp`) in the VM
-  folder, keeping the two values in sync. Adds "emulator cpu count" routing keywords
-  to the skill descriptions.
+  powered off — manually edit both `vm_config.xml` (the
+  `<device><CPU><value unit="cpu">N</value></CPU></device>` entry; `cpu_count` is only
+  em-cli's JSON field name, the XML key is the `<CPU>` value) and `vm_launch.conf` (the
+  `process_num=` line QEMU launches with as `-smp`) in the VM folder, keeping the two
+  values in sync. Documents an Apple Silicon limitation: the tv-samsung v2 launch path
+  regenerates `vm_launch-v2.conf` from a template that hard-codes `process_num=2` and
+  copies only resolution, skin, and RAM, so a manual CPU-count edit has no effect on
+  tv-samsung VMs there — use the GUI instead. Adds "emulator cpu count" routing
+  keywords to the skill descriptions.
 
 ## [1.16.0] — 2026-12-26
 
