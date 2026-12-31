@@ -14,6 +14,24 @@ below use those release tags.
 
 ## [Unreleased]
 
+### Changed
+
+- **`tizen-create-emulator` documents how to change a VM's CPU count** (both
+  `common/skills/` and the standalone CLI copy): em-cli — and therefore the runner —
+  has no CPU count flag (`detail` reports `cpu_count` read-only), while the Emulator
+  Manager GUI does expose it. When the user asks to change a VM's CPU count, the skill
+  now offers exactly two options: open the Emulator Manager GUI, or — with the VM
+  powered off — manually edit both `vm_config.xml` (the
+  `<device><CPU><value unit="cpu">N</value></CPU></device>` entry; `cpu_count` is only
+  em-cli's JSON field name, the XML key is the `<CPU>` value) and `vm_launch.conf` (the
+  `process_num=` line QEMU launches with as `-smp`) in the VM folder, keeping the two
+  values in sync. Documents an Apple Silicon limitation: on Apple Silicon, tv-samsung
+  VMs always boot with 2 CPUs — the v2 launch path regenerates `vm_launch-v2.conf`
+  from a template that hard-codes `process_num=2` and copies only resolution, skin,
+  and RAM, so neither the GUI nor a manual edit changes the CPU count there, and the
+  skill says not to offer these options for those VMs. Adds "emulator cpu count"
+  routing keywords to the skill descriptions.
+
 ## [1.16.0] — 2026-12-26
 
 ### Added
