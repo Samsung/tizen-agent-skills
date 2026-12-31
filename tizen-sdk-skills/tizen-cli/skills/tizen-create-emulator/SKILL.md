@@ -184,7 +184,7 @@ report `cpu_count` read-only). When the user asks to change a VM's CPU count, of
 exactly these two options:
 
 1. **Emulator Manager GUI.** Tell the user to open the Emulator Manager GUI
-   (Tizen Studio's Device Manager for emulator VMs), select the VM, change the CPU
+   (Tizen Studio's Emulator Manager), select the VM, change the CPU
    count, and save. The VM must be powered off for the change to apply.
 2. **Manual edit of the VM's config files.** With the VM powered off, edit both
    files in `<sdk-data>/emulator/vms/<vm>/` and keep the values in sync:

@@ -343,7 +343,7 @@ The Emulator Manager GUI does expose the setting. When the user asks to change a
 CPU count, offer exactly these two options and let them choose:
 
 1. **Emulator Manager GUI.** Tell the user to open the Emulator Manager GUI
-   (Tizen Studio's Device Manager for emulator VMs), select the VM, change the CPU
+   (Tizen Studio's Emulator Manager), select the VM, change the CPU
    count, and save. The VM must be powered off for the change to apply — stop it
    first with `tizen-device-manager` if it is running, then launch it again
    (`tizen-launch-emulator`) after the change.
