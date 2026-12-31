@@ -342,6 +342,9 @@ em-cli has no CPU count option, so this runner cannot change it: `detail` and
 The Emulator Manager GUI does expose the setting. When the user asks to change a VM's
 CPU count, offer exactly these two options and let them choose:
 
+Exception: on Apple Silicon, tv-samsung VMs always boot with 2 CPUs; neither the GUI
+nor a manual edit changes this — do not offer these options for those VMs.
+
 1. **Emulator Manager GUI.** Tell the user to open the Emulator Manager GUI
    (Tizen Studio's Emulator Manager), select the VM, change the CPU
    count, and save. The VM must be powered off for the change to apply — stop it
@@ -355,11 +358,10 @@ CPU count, offer exactly these two options and let them choose:
      field name, the XML key is the `<CPU>` value); em-cli and the GUI read it
      back from here.
    - `vm_launch.conf` — the `process_num=N` line in the `[[VARIABLES]]` section
-     (QEMU consumes it as `-smp ${process_num}`). CAVEAT: the `tizen-launch-emulator`
-     Apple Silicon path for tv-samsung VMs regenerates `vm_launch-v2.conf` from a
-     template that hard-codes `process_num=2` and copies only resolution, skin,
-     and RAM from `vm_launch.conf` — so an edited CPU count has no effect on
-     tv-samsung VMs there; use the Emulator Manager GUI instead.
+     (QEMU consumes it as `-smp ${process_num}`). On Apple Silicon this edit (and the
+     GUI change) is dropped for tv-samsung VMs: the v2 launch path regenerates
+     `vm_launch-v2.conf` from a template that hard-codes `process_num=2` and copies
+     only resolution, skin, and RAM.
 
    The guard hook denies listing or reading inside the VMs directory, so the user
    performs the edit — do not `ls`/`cat` the folder yourself. Report the folder

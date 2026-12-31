@@ -25,11 +25,12 @@ below use those release tags.
   `<device><CPU><value unit="cpu">N</value></CPU></device>` entry; `cpu_count` is only
   em-cli's JSON field name, the XML key is the `<CPU>` value) and `vm_launch.conf` (the
   `process_num=` line QEMU launches with as `-smp`) in the VM folder, keeping the two
-  values in sync. Documents an Apple Silicon limitation: the tv-samsung v2 launch path
-  regenerates `vm_launch-v2.conf` from a template that hard-codes `process_num=2` and
-  copies only resolution, skin, and RAM, so a manual CPU-count edit has no effect on
-  tv-samsung VMs there — use the GUI instead. Adds "emulator cpu count" routing
-  keywords to the skill descriptions.
+  values in sync. Documents an Apple Silicon limitation: on Apple Silicon, tv-samsung
+  VMs always boot with 2 CPUs — the v2 launch path regenerates `vm_launch-v2.conf`
+  from a template that hard-codes `process_num=2` and copies only resolution, skin,
+  and RAM, so neither the GUI nor a manual edit changes the CPU count there, and the
+  skill says not to offer these options for those VMs. Adds "emulator cpu count"
+  routing keywords to the skill descriptions.
 
 ## [1.16.0] — 2026-12-26
 
