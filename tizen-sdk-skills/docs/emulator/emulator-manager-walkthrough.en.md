@@ -272,7 +272,7 @@ Create an emulator VM named "my-vm" at 720p with 1024MB RAM and no GL accelerati
 **Available hardware options:**
 - `--ram-size <512|768|1024>` — VM memory in MiB
 - `--hw-gl-acceleration <yes|no>` — OpenGL acceleration (disable for troubleshooting)
-- `--virgl <yes|no>` — GL backend: `yes` = virgl, `no` = YaGL (with `--hw-gl-acceleration no`, also pass `--virgl no`)
+- `--virgl <yes|no>` — GL backend: `yes` = virgl, `no` = YaGL (with `--hw-gl-acceleration no`, also pass `--virgl no`; no effect on a TV VM booted via emulator-v2 on Apple Silicon, which always uses VirGL)
 - `--hw-virtualization <yes|no>` — CPU virtualization (enable for better performance)
 - `--cpu-count <n>` — CPUs the VM boots with, 1 to the host's logical CPUs (`modify` only; the VM must be powered off)
 - `--file-sharing-path <path>` — Host directory shared with VM

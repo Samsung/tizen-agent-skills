@@ -105,7 +105,7 @@ The action is the first positional argument; everything else is a flag.
 | `--file-sharing-path <path>`   | no                  | —        | Host directory shared with the VM (create, modify)                                     |
 | `--hw-virtualization <yes\|no>`| no                  | —        | CPU virtualization (create, modify)                                                    |
 | `--hw-gl-acceleration <yes\|no>`| no                 | —        | Hardware GL acceleration (create, modify)                                              |
-| `--virgl <yes\|no>`            | no                  | —        | GL backend: `yes` virgl, `no` YaGL (create, modify). With `--hw-gl-acceleration no`, also pass `--virgl no`. Not shown in `vm_detail` |
+| `--virgl <yes\|no>`            | no                  | —        | GL backend: `yes` virgl, `no` YaGL (create, modify). With `--hw-gl-acceleration no`, also pass `--virgl no`. Not shown in `vm_detail`; no effect on a TV VM booted via emulator-v2 (Apple Silicon) |
 | `--cpu-count <n>`              | no                  | —        | CPUs the VM boots with, 1 to the host's logical CPUs (modify; VM powered off)           |
 | `--custom-path <path>`         | no                  | —        | Custom base disk image (create only)                                                   |
 | `--raw-image-path <path>`      | no                  | —        | Directory holding raw disk images (create only)                                        |

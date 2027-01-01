@@ -7,7 +7,8 @@
  * em-cli has no CPU count flag, so the script edits the VM's vm_config.xml and
  * vm_launch.conf itself. These tests RUN the script against a throwaway SDK
  * tree with a stub em-cli that records its calls, and check that a refused CPU
- * count leaves the VM untouched, em-cli included.
+ * count leaves the VM untouched, em-cli included, and that an em-cli without
+ * virgl's -z gets an update hint rather than a "VM may be running" one.
  */
 
 const path = require("path");
@@ -57,6 +58,11 @@ case "\${1:-}" in
   detail)
     echo "cpuvm"
     echo "  Platform          : tizen-10.0-x86_64"
+    ;;
+  modify)
+    case " $* " in
+      *" -z "*) echo "Error: '-z' is not a valid option for 'modify'" ;;
+    esac
     ;;
 esac
 exit 0
@@ -253,6 +259,19 @@ for (const [label, args, running] of RUNNING_CASES) {
   check(
     running ? "is read as a running VM" : "is not read as a running VM",
     running ? /is running/.test(r.output) : r.code === 0,
+    r.output,
+  );
+  cleanup(tree);
+}
+
+console.log("\n--- an em-cli without -z (virgl) ---");
+{
+  const tree = makeTree();
+  const r = run(tree, ["-V", "no"]);
+  check("exits non-zero", r.code !== 0, r.output);
+  check(
+    "the hint names the package update",
+    /tizen-update-package/.test(r.output) && !/may be running/.test(r.output),
     r.output,
   );
   cleanup(tree);

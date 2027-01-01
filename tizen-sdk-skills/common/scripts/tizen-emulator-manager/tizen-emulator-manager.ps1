@@ -1032,7 +1032,11 @@ if ($Action -eq "modify") {
         $modifyOut = Invoke-EmCli $modifyArgs 2>&1
         if (Test-EmCliFailed $modifyOut) {
             Write-Err "Failed to modify VM '$VmName': $(Get-EmCliReason $modifyOut)"
-            Write-Err "If the em-cli reason above does not explain it, the VM may be running - stop it via Tizen Studio Emulator Manager, then retry."
+            if (($modifyOut | Out-String) -match "is not a valid option") {
+                Write-Err "This em-cli predates that option - update the SDK packages (tizen-update-package), then retry."
+            } else {
+                Write-Err "If the em-cli reason above does not explain it, the VM may be running - stop it via Tizen Studio Emulator Manager, then retry."
+            }
             exit 1
         }
     }

@@ -1915,7 +1915,11 @@ if [ "$ACTION" = "modify" ]; then
     MODIFY_OUT=$("$EMCLI" "${MODIFY_ARGS[@]}" </dev/null 2>&1 || true)
     if emcli_failed "$MODIFY_OUT"; then
       log_error "Failed to modify VM '$VM_NAME': $(echo "$MODIFY_OUT" | head -3 | tr '\n' ' ')"
-      log_error "If the em-cli reason above does not explain it, the VM may be running — stop it via Tizen Studio Emulator Manager, then retry."
+      if echo "$MODIFY_OUT" | grep -q "is not a valid option"; then
+        log_error "This em-cli predates that option — update the SDK packages (tizen-update-package), then retry."
+      else
+        log_error "If the em-cli reason above does not explain it, the VM may be running — stop it via Tizen Studio Emulator Manager, then retry."
+      fi
       exit 1
     fi
     echo "$MODIFY_OUT" >&2

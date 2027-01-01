@@ -170,7 +170,7 @@ Options specific to these actions:
 | `--file-sharing-path <path>`  | create, modify    | Host directory shared with the VM                                     |
 | `--hw-virtualization <yes\|no>` | create, modify  | CPU virtualization                                                    |
 | `--hw-gl-acceleration <yes\|no>` | create, modify | Hardware GL acceleration                                              |
-| `--virgl <yes\|no>`           | create, modify    | GL backend: `yes` virgl, `no` YaGL. With `--hw-gl-acceleration no`, also pass `--virgl no` |
+| `--virgl <yes\|no>`           | create, modify    | GL backend: `yes` virgl, `no` YaGL. With `--hw-gl-acceleration no`, also pass `--virgl no`. No effect on a TV VM booted via emulator-v2 (Apple Silicon) |
 | `--cpu-count <n>`             | modify            | CPUs the VM boots with, 1 to the host's logical CPUs. The VM must be powered off |
 | `--custom-path <path>`        | create            | Custom base disk image path                                           |
 | `--output-dir <path>`         | create-image      | Destination directory — em-cli will **not** create it                 |
