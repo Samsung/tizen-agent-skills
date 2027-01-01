@@ -1459,6 +1459,21 @@ if ($Action -eq "create") {
     }
 
 
+    # em-cli create, keeping its output in $script:createOut for the guidance below.
+    # 1:1 with emcli_create() / emcli_option_unknown() in the .sh.
+    $script:createOut = ""
+    function Invoke-EmCliCreate {
+        param([string[]]$ArgList)
+        $out = @(Invoke-EmCli (@("create") + $ArgList) -Stdin $createStdin 2>$null)
+        $rc = $LASTEXITCODE
+        $script:createOut = $out -join "`n"
+        $out | ForEach-Object { Write-Host $_ }
+        $global:LASTEXITCODE = $rc
+    }
+    function Test-EmCliOptionUnknown {
+        return $script:createOut -match "is not a valid option"
+    }
+
     # Delete the partial VM so a retry does not hit "VM already exists", verify the
     # deletion with a sync check, then exit 1 with phase-specific guidance.
     # 1:1 with cleanup_and_fail() in the .sh - same phases, same messages.
@@ -1484,7 +1499,9 @@ if ($Action -eq "create") {
         }
 
         # Context-aware guidance based on which phase failed
-        if ($ErrorPhase -eq "with_template") {
+        if (Test-EmCliOptionUnknown) {
+            Write-Err "This em-cli predates that option - update the SDK packages (tizen-update-package), then retry."
+        } elseif ($ErrorPhase -eq "with_template") {
             Write-Err "Creation failed with template '$Template'. This may be a temporary issue."
             Write-Err "Options:"
             Write-Err "  1. Retry creation: em-cli create -n `"$VmName`" -p `"$Platform`" -t `"$Template`""
@@ -1506,7 +1523,7 @@ if ($Action -eq "create") {
     # it is passed for every profile, TV included.
     if ($TemplateExplicit) {
         Write-Info "Creating VM '$VmName' on platform '$Platform' with template '$Template'..."
-        Invoke-EmCli (@("create", "-n", $CreateName, "-p", $Platform, "-t", $Template) + $defaultArgs + $extraArgs) -Stdin $createStdin 2>$null
+        Invoke-EmCliCreate (@("-n", $CreateName, "-p", $Platform, "-t", $Template) + $defaultArgs + $extraArgs)
 
         if ($LASTEXITCODE -ne 0) {
             Write-Err "Failed to create emulator VM '$VmName' on platform '$Platform' with template '$Template'."
@@ -1514,7 +1531,8 @@ if ($Action -eq "create") {
             # TV fallback: em-cli has historically hit Java/JNA errors when -t is passed
             # for a TV profile. Rather than fail outright, drop the template and retry once
             # so the user still gets a VM - at em-cli's own default size, with a warning.
-            if ($Profile -ne "tv") {
+            # An option em-cli does not know fails the retry too, so skip it then.
+            if ($Profile -ne "tv" -or (Test-EmCliOptionUnknown)) {
                 Invoke-CleanupAndFail "with_template"
             }
             Write-Warn "Retrying without -t (TV profile). The requested size may not be applied."
@@ -1532,7 +1550,7 @@ if ($Action -eq "create") {
                 }
             }
 
-            Invoke-EmCli (@("create", "-n", $CreateName, "-p", $Platform) + $defaultArgs + $extraArgs) -Stdin $createStdin 2>$null
+            Invoke-EmCliCreate (@("-n", $CreateName, "-p", $Platform) + $defaultArgs + $extraArgs)
             if ($LASTEXITCODE -ne 0) {
                 Invoke-CleanupAndFail "without_template"
             }
@@ -1542,7 +1560,7 @@ if ($Action -eq "create") {
         }
     } else {
         Write-Info "Creating VM '$VmName' on platform '$Platform'..."
-        Invoke-EmCli (@("create", "-n", $CreateName, "-p", $Platform) + $defaultArgs + $extraArgs) -Stdin $createStdin 2>$null
+        Invoke-EmCliCreate (@("-n", $CreateName, "-p", $Platform) + $defaultArgs + $extraArgs)
         if ($LASTEXITCODE -ne 0) {
             Write-Err "Failed to create emulator VM '$VmName' on platform '$Platform'."
             # No template was passed, so the guidance must not talk about one - with
