@@ -13,21 +13,23 @@
 
 ## [Unreleased]
 
-### 변경
+### 추가
 
-- **`tizen-create-emulator`에 VM CPU 수 변경 방법 문서화** (`common/skills/`와 스탠드얼론
-  CLI 사본 모두): em-cli — 그리고 그것을 쓰는 러너 — 에는 CPU 수 플래그가 없고
-  (`detail`은 `cpu_count`를 읽기 전용으로 보고), Emulator Manager GUI는 이 설정을
-  제공합니다. 사용자가 VM의 CPU 수 변경을 요청하면 스킬은 정확히 두 가지 옵션을
-  제시합니다: Emulator Manager GUI를 열거나, VM을 끈 상태에서 VM 폴더의
-  `vm_config.xml`(`<device><CPU><value unit="cpu">N</value></CPU></device>` 항목;
-  `cpu_count`는 em-cli JSON 필드 이름일 뿐, XML 키는 `<CPU>` 값)와 `vm_launch.conf`
-  (QEMU가 `-smp`로 쓰는 `process_num=` 줄)를 두 값을 맞춰가며 직접 수정. Apple Silicon
-  제약도 문서화했습니다: Apple Silicon에서 tv-samsung VM은 항상 CPU 2개로 부팅됩니다 —
-  v2 런치 경로가 `vm_launch-v2.conf`를 템플릿에서 재생성하는데 이 템플릿은
-  `process_num=2`로 고정되어 있고 해상도·스킨·RAM만 복사하므로, GUI든 직접 수정이든
-  CPU 수는 바뀌지 않으며, 스킬은 이런 VM에는 두 옵션을 제시하지 말라고 합니다. 스킬
-  설명에 "emulator cpu count" 라우팅 키워드를 추가했습니다.
+- **`tizen-create-emulator`가 VM의 CPU 개수를 바꿉니다** (#245): `modify --cpu-count N`
+  (PowerShell `-CpuCount`, bash `-u`)으로 꺼져 있는 VM이 쓰는 CPU 개수를 1부터 호스트의 논리
+  CPU 수까지 정합니다. em-cli에는 이 옵션이 없어서 스크립트가 VM의 `vm_config.xml`(em-cli와
+  Emulator Manager가 읽는 `<CPU><value unit="cpu">N</value></CPU>`)과 `vm_launch.conf`(QEMU가
+  `-smp`로 쓰는 `process_num=N`)를 직접 고칩니다. VM이 실행 중이거나 `vm_config.xml`에 CPU
+  항목이 정확히 하나가 아니면 아무것도 바꾸지 않고 멈추며, 바꾼 뒤 `vm_detail.cpu_count`를
+  em-cli에서 다시 읽어 돌려줍니다. 다른 `modify` 항목과 함께 쓸 수 있고, 독립 실행형 CLI에서도
+  쓸 수 있습니다(`tizen-sdk emulator-manager --action modify --cpu-count N`). 스킬 설명에
+  "emulator cpu count" 라우팅 키워드가 있습니다.
+
+### 수정
+
+- **Apple Silicon에서 emulator-v2로 부팅한 tv-samsung VM이 늘 CPU 2개였던 문제.** emulator-v2
+  실행 설정이 VM의 `vm_launch.conf`에서 해상도, 스킨, RAM만 복사했습니다. 이제 `process_num`도
+  복사해서 VM 자신의 CPU 개수로 부팅합니다.
 
 ## [1.16.0] — 2026-12-26
 

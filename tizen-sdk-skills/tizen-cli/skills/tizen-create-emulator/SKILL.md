@@ -3,7 +3,7 @@ name: tizen-create-emulator
 description: Tizen create emulator, 타이젠 에뮬레이터 생성, custom emulator, 커스텀 에뮬레이터, em-cli, 에뮬레이터 만들기, 에뮬레이터 VM 생성, 에뮬레이터 사이즈, 에뮬레이터 해상도, emulator size, emulator resolution, list platforms, list emulator templates, 에뮬레이터 템플릿, list VMs, list emulators, available emulators, 에뮬레이터 목록, delete emulator, 에뮬레이터 삭제, TV 에뮬레이터 생성, emulator-manager, 에뮬레이터 수정, 에뮬레이터 정보, 에뮬레이터 초기화, modify emulator, emulator detail, emulator RAM, emulator CPU count, CPU 수 변경, 에뮬레이터 CPU 변경, reset emulator, create emulator image. CREATE a custom Tizen emulator VM with a user-selected screen size (default 1080) plus platform and profile via em-cli; list screen sizes/platforms/emulator templates/VMs; delete VMs. "List the available emulators" is `--action list-vm --detail`, never a manual search; report `profile` from the envelope (tizen-* = tizen, not Mobile). Also the emulator-manager command (VM detail / modify / reset / create-image). Templates here are EMULATOR VM templates — app/project templates belong to tizen-list-templates. For LAUNCHING an existing VM, use tizen-launch-emulator.
 metadata:
   author: Samsung Electronics
-  last-updated: "2026-12-31"
+  last-updated: "2027-01-01"
   keywords:
     - Tizen create emulator
     - custom emulator
@@ -152,7 +152,7 @@ tizen-cli tizen-sdk emulator-manager --action <action> [options]
 | `list-template`  | List device templates / supported sizes                                      | ✅ |
 | `list-vm`        | List existing VMs (`--detail` for per-VM resolution/RAM, `--count` for just the number) | ✅ |
 | `detail`         | Inspect one VM (`--vm-name`), or the emulator manager itself (omit the name)  | ❌ |
-| `modify`         | Change an existing VM's template/size, RAM, skin, file sharing, or acceleration (no CPU count — see below) | ❌ |
+| `modify`         | Change an existing VM's template/size, RAM, CPU count, skin, file sharing, or acceleration | ❌ |
 | `reset`          | **Destructive** — format the VM's disk, deleting every app installed on it    | ❌ |
 | `create-image`   | Capture a VM as a platform image into `--output-dir` (must already exist)     | ❌ |
 | `launch`         | Boot a VM — prefer the dedicated `launch-emulator` (see `tizen-launch-emulator`) | ❌ |
@@ -171,6 +171,7 @@ Options specific to these actions:
 | `--hw-virtualization <yes\|no>` | create, modify  | CPU virtualization                                                    |
 | `--hw-gl-acceleration <yes\|no>` | create, modify | Hardware GL acceleration                                              |
 | `--virgl <yes\|no>`           | create, modify    | GL backend: `yes` virgl, `no` YaGL. With `--hw-gl-acceleration no`, also pass `--virgl no` |
+| `--cpu-count <n>`             | modify            | CPUs the VM boots with, 1 to the host's logical CPUs. The VM must be powered off |
 | `--custom-path <path>`        | create            | Custom base disk image path                                           |
 | `--output-dir <path>`         | create-image      | Destination directory — em-cli will **not** create it                 |
 | `--compress`                  | create-image      | Compress the captured image                                           |
@@ -178,24 +179,11 @@ Options specific to these actions:
 | `--detail`                    | list-* , detail   | Full per-record detail (this is where resolution and RAM come from)   |
 | `--count`                     | list-vm           | Report only the VM count (takes precedence over `--detail`)           |
 
-**Changing a VM's CPU count — GUI or manual config edit (em-cli has no flag).** em-cli
-has no CPU count option, so `modify` cannot change it (`detail` / `list-vm --detail`
-report `cpu_count` read-only). Exception: on Apple Silicon, tv-samsung VMs always
-boot with 2 CPUs; neither the GUI nor a manual edit changes this — do not offer
-these options for those VMs. When the user asks to change a VM's CPU count, offer
-exactly these two options:
-
-1. **Emulator Manager GUI.** Tell the user to open the Emulator Manager GUI
-   (Tizen Studio's Emulator Manager), select the VM, change the CPU
-   count, and save. The VM must be powered off for the change to apply.
-2. **Manual edit of the VM's config files.** With the VM powered off, edit both
-   files in `<sdk-data>/emulator/vms/<vm>/` and keep the values in sync:
-   `vm_config.xml` (the `<device><CPU><value unit="cpu">N</value></CPU></device>`
-   entry — `cpu_count` is only em-cli's JSON field name; the XML key is the
-   `<CPU>` value) and `vm_launch.conf` (the `process_num=N` line in the
-   `[[VARIABLES]]` section, which QEMU consumes as `-smp ${process_num}`). The
-   user performs the edit; launch the VM again afterwards and confirm the new
-   `cpu_count` with `--action detail`.
+**Changing a VM's CPU count.** `--action modify --cpu-count N` sets it (1 to the host's
+logical CPUs; the SDK templates create VMs with 4). em-cli has no flag for it, so the
+command edits the VM's `vm_config.xml` and `vm_launch.conf` itself; do not edit them by
+hand. The VM must be powered off — on a running VM the command stops before it changes
+anything. Launch the VM again afterwards; `vm_detail.cpu_count` shows the new count.
 
 **`reset` deletes data — confirm with the user first.** It formats the VM's disk image and
 removes every app installed on it. The command gates this itself: without `--confirm` it

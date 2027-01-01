@@ -622,6 +622,7 @@ function makeTree({
     "display_resolution=3840x1080",
     `skin_path=${tv}/emulator-resources/skins/tv-3840x1080`,
     "ram=2048",
+    "process_num=6",
     "",
   ].join("\n");
   // noVm: the VM does not exist yet; the stub em-cli create makes it.
@@ -798,6 +799,7 @@ console.log("\n--- launch with consent ---");
     conf.includes("xres=3840,yres=1080"),
   );
   check("conf takes the VM's RAM", /^ram=2048$/m.test(conf));
+  check("conf takes the VM's CPU count", /^process_num=6$/m.test(conf));
   check(
     "conf takes the VM's skin",
     conf.includes("skin_path=") && conf.includes("tv-3840x1080"),

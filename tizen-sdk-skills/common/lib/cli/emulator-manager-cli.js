@@ -25,6 +25,7 @@
  *   node .../emulator-manager-cli.js modify --vm-name my-vm --size 1080
  *   node .../emulator-manager-cli.js modify --vm-name my-vm --ram-size 512 --file-sharing-path /home/me/share
  *   node .../emulator-manager-cli.js modify --vm-name my-vm --virgl no
+ *   node .../emulator-manager-cli.js modify --vm-name my-vm --cpu-count 2
  *   node .../emulator-manager-cli.js launch --vm-name my-vm --timeout 300
  *   node .../emulator-manager-cli.js launch --profile tv           # newest TV-profile VM
  *   node .../emulator-manager-cli.js reset --vm-name my-vm --confirm
@@ -60,6 +61,7 @@
  *   --hw-virtualization <yes|no>
  *   --hw-gl-acceleration <yes|no>
  *   --virgl <yes|no>        GL backend: yes = virgl, no = YaGL (create, modify)
+ *   --cpu-count <n>         CPU count, 1 to the host's logical CPUs (modify; VM powered off)
  *   --custom-path <path>    Custom base disk image (create only)
  *   --raw-image-path <path> Directory holding raw disk images (create only)
  *   --output-dir <path>     Destination for create-image. em-cli will NOT create it.
@@ -111,7 +113,7 @@ const USAGE =
   "detail [--vm-name <name>] | " +
   "modify --vm-name <name> (--size <size> | --template <name> | --skin 1|2 | " +
   "--ram-size <mib> | --file-sharing-path <path> | --hw-virtualization yes|no | " +
-  "--hw-gl-acceleration yes|no | --virgl yes|no) | " +
+  "--hw-gl-acceleration yes|no | --virgl yes|no | --cpu-count <n>) | " +
   "reset --vm-name <name> --confirm | " +
   "create-image --vm-name <name> [--output-dir <path>] [--compress]";
 
@@ -131,6 +133,7 @@ const OPTION_FLAGS = {
   "--hw-virtualization": "hwVirtualization",
   "--hw-gl-acceleration": "hwGlAcceleration",
   "--virgl": "virgl",
+  "--cpu-count": "cpuCount",
   "--custom-path": "customPath",
   "--raw-image-path": "rawImagePath",
   "--output-dir": "outputDir",
