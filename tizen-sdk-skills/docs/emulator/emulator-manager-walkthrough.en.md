@@ -278,6 +278,9 @@ Create an emulator VM named "my-vm" at 720p with 1024MB RAM and no GL accelerati
 - `--file-sharing-path <path>` — Host directory shared with VM
 - `--skin <1|2>` — Skin style (1=general, 2=profile-specific)
 
+For `--cpu-count` and `--virgl` in detail, see the
+[emulator CPU count and GL backend guide](emulator-cpu-virgl-guide.en.md).
+
 ### Option E — Create Custom VM from Raw Disk Image
 
 If you have a custom disk image (e.g., a pre-configured VM snapshot or a platform image you created), you can create a new VM from it instead of using a template. **This bypasses screen size and template selection** — the disk image determines the VM's configuration.

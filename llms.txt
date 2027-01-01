@@ -31,6 +31,7 @@ Each top-level directory of the repository is one independently versioned plugin
 - [GBS on macOS guide](https://github.com/Samsung/tizen-agent-skills/blob/main/tizen-sdk-skills/docs/platform-gbs-macos-guide.en.md): Setting up the `tizen-gbs-env` Colima VM and Ubuntu container step by step, building Platform projects into RPMs on a Mac, measured times, troubleshooting and removal ([Korean](https://github.com/Samsung/tizen-agent-skills/blob/main/tizen-sdk-skills/docs/platform-gbs-macos-guide.md))
 - [WSL emulator guide](https://github.com/Samsung/tizen-agent-skills/blob/main/tizen-sdk-skills/docs/wsl/WSL_EMULATOR_GUIDE.en.md): Running the Tizen emulator under WSL
 - [Emulator Control Panel guide](https://github.com/Samsung/tizen-agent-skills/blob/main/tizen-sdk-skills/docs/emulator/ecp-guide.en.md): Discover ECP controls and manage a running emulator ([Korean](https://github.com/Samsung/tizen-agent-skills/blob/main/tizen-sdk-skills/docs/emulator/ecp-guide.ko.md))
+- [Emulator CPU count and GL backend guide](https://github.com/Samsung/tizen-agent-skills/blob/main/tizen-sdk-skills/docs/emulator/emulator-cpu-virgl-guide.en.md): Change an emulator VM's CPU count and choose virgl or YaGL ([Korean](https://github.com/Samsung/tizen-agent-skills/blob/main/tizen-sdk-skills/docs/emulator/emulator-cpu-virgl-guide.ko.md))
 
 ## Optional
 
