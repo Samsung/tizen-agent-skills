@@ -240,6 +240,11 @@ export const DEVICE_SPECS: CommandSpec[] = [
         choices: ["yes", "no"],
       },
       {
+        flags: "--cpu-count <n>",
+        description:
+          "CPU count, 1 to the host's logical CPUs (modify; VM powered off)",
+      },
+      {
         flags: "--custom-path <path>",
         description: "Custom base disk image path (create only)",
       },
@@ -303,6 +308,7 @@ export const DEVICE_SPECS: CommandSpec[] = [
           hwVirtualization: o.hwVirtualization,
           hwGlAcceleration: o.hwGlAcceleration,
           virgl: o.virgl,
+          cpuCount: o.cpuCount,
           customPath: o.customPath,
           rawImagePath: o.rawImagePath,
           outputDir: o.outputDir,

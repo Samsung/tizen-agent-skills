@@ -12,7 +12,7 @@
  *   - list-template: List available templates for a platform
  *   - list-vm:       List existing emulator VMs
  *   - detail:        Print one VM's configuration, or the emulator manager's own info
- *   - modify:        Change an existing VM's template, RAM, skin, sharing, or acceleration
+ *   - modify:        Change an existing VM's template, RAM, CPU count, skin, sharing, or acceleration
  *   - reset:         Format a VM's disk image (destructive — gated behind opts.confirm)
  *   - create-image:  Capture a VM's disk as a reusable platform image
  *
@@ -23,6 +23,7 @@
  * Executes scripts/tizen-emulator-manager and parses stdout to return Standard JSON Envelope.
  */
 
+const os = require("os");
 const { formatError } = require("../envelope/response-formatter");
 const { Envelope } = require("../envelope/envelope");
 const { resolveScript, execPluginScript } = require("./plugin-cache");
@@ -879,6 +880,7 @@ function buildEmulatorArgs({
   hwVirtualization,
   hwGlAcceleration,
   virgl,
+  cpuCount,
   customPath,
   rawImagePath,
   outputDir,
@@ -935,6 +937,11 @@ function buildEmulatorArgs({
     winArgs.push(`-Virgl ${virgl}`);
     // em-cli's own flag is -z, which the bash script already uses for compress.
     unixArgs.push(`-V ${virgl}`);
+  }
+  if (cpuCount) {
+    // em-cli has no CPU count flag; the script edits the VM's config files.
+    winArgs.push(`-CpuCount ${cpuCount}`);
+    unixArgs.push(`-u ${cpuCount}`);
   }
   if (customPath) {
     winArgs.push(`-CustomPath "${customPath}"`);
@@ -3214,7 +3221,27 @@ const MODIFY_PROPERTIES = [
   "hwVirtualization",
   "hwGlAcceleration",
   "virgl",
+  "cpuCount",
 ];
+
+/**
+ * A CPU count is a whole number from 1 to the host's logical CPU count: QEMU
+ * cannot give a VM more CPUs than the host has without slowing it down.
+ *
+ * @returns {object|null} An error envelope, or null when the count is valid
+ */
+function invalidCpuCountError(command, cpuCount) {
+  if (cpuCount === undefined || cpuCount === null || cpuCount === "")
+    return null;
+  const max = os.cpus().length;
+  const text = String(cpuCount);
+  if (/^[1-9][0-9]*$/.test(text) && Number(text) <= max) return null;
+  return formatError(
+    command,
+    "invalid_parameters",
+    `Invalid cpuCount: ${text}. Use a whole number from 1 to ${max} (this host's logical CPUs).`,
+  );
+}
 
 /**
  * Actions manageEmulator() hands to an entry point that already implements
@@ -3272,6 +3299,8 @@ function validateVmCommand(ctx) {
       `modify needs at least one property to change. Pass one or more of: ${MODIFY_PROPERTIES.join(", ")}.`,
     );
   }
+
+  if (action === "modify") return invalidCpuCountError(command, opts.cpuCount);
 
   return null;
 }
@@ -3535,6 +3564,7 @@ function runVmCommand(action, opts, command) {
         hwVirtualization: opts.hwVirtualization,
         hwGlAcceleration: opts.hwGlAcceleration,
         virgl: opts.virgl,
+        cpuCount: opts.cpuCount,
         outputDir: opts.outputDir,
         compress: isTrue(opts.compress),
       });
@@ -3574,6 +3604,7 @@ function runVmCommand(action, opts, command) {
  * @param {string} [opts.hwVirtualization] - 'yes' or 'no'
  * @param {string} [opts.hwGlAcceleration] - 'yes' or 'no'
  * @param {string} [opts.virgl] - 'yes' (virgl) or 'no' (YaGL)
+ * @param {string} [opts.cpuCount] - CPU count, 1 to the host's logical CPUs (modify)
  * @param {string} [opts.customPath] - Custom base disk image path (create)
  * @param {string} [opts.rawImagePath] - Raw disk image directory (create)
  * @param {string} [opts.outputDir] - Output directory (create-image); must already exist
@@ -3594,6 +3625,18 @@ async function manageEmulator(
       command,
       "invalid_parameters",
       `Invalid action: ${action}. Must be one of: ${MANAGE_ACTIONS.join(", ")}.`,
+    );
+  }
+
+  // Only modify applies a CPU count; anywhere else it would be dropped silently.
+  if (opts.cpuCount && action !== "modify") {
+    return formatError(
+      command,
+      "invalid_parameters",
+      `cpuCount applies to modify only, not ${action}. ` +
+        (action === "create"
+          ? "Create the VM, then change its CPU count with modify --cpu-count."
+          : "Pass it to modify with the VM powered off."),
     );
   }
 

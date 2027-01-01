@@ -31,6 +31,8 @@
 #   -HwVirtualization    CPU (hardware) virtualization: yes or no
 #   -HwGlAcceleration    Hardware GL acceleration: yes or no
 #   -Virgl               GL backend: yes (virgl) or no (YaGL). Passed to em-cli as -z.
+#   -CpuCount            CPU count (modify only). em-cli has no flag for it, so the script
+#                        edits vm_config.xml and vm_launch.conf of the powered-off VM.
 #   -CustomPath          Custom base disk image path (create only)
 #   -RawImagePath        Directory holding raw disk images (create only)
 #   -OutputDir           Output directory for create-image
@@ -119,6 +121,8 @@ param(
     [string]$HwGlAcceleration = "",
     [ValidateSet("", "yes", "no")]
     [string]$Virgl = "",
+    [ValidatePattern('^$|^[1-9][0-9]*$')]
+    [string]$CpuCount = "",
     [string]$CustomPath = "",
     [string]$RawImagePath = "",
     [string]$OutputDir = "",
@@ -395,16 +399,76 @@ function Get-EmCliReason {
     return ($text -join ' | ')
 }
 
+# TIZEN_SDK_DATA_PATH from sdk.info, else tizen-sdk-data next to the SDK.
+function Get-SdkDataPath {
+    if (Test-Path $sdkInfoPath) {
+        $m = Select-String -Path $sdkInfoPath -Pattern '^TIZEN_SDK_DATA_PATH=(.+)$' | Select-Object -First 1
+        if ($m) { return $m.Matches[0].Groups[1].Value.Trim() }
+    }
+    return (Join-Path (Split-Path $sdkRoot) "tizen-sdk-data")
+}
+
 # The VM's emulator.log, under TIZEN_SDK_DATA_PATH from sdk.info.
 function Get-EmulatorLogPath {
     param([string]$Vm)
-    $dataPath = $null
-    if (Test-Path $sdkInfoPath) {
-        $m = Select-String -Path $sdkInfoPath -Pattern '^TIZEN_SDK_DATA_PATH=(.+)$' | Select-Object -First 1
-        if ($m) { $dataPath = $m.Matches[0].Groups[1].Value.Trim() }
+    return (Join-Path (Get-SdkDataPath) "emulator\vms\$Vm\logs\emulator.log")
+}
+
+# The CPU count of a VM lives in its vm_config.xml (<CPU><value unit="cpu">N
+# </value></CPU>), which em-cli and the Emulator Manager read, and in its
+# vm_launch.conf (process_num=N), which QEMU boots with as -smp. em-cli has no
+# flag for it, so modify edits both files.
+$cpuPattern = '(<value unit="cpu">)[0-9]*(</value>)'
+
+# Runs before em-cli modify, so a VM it refuses is left untouched: refuses a
+# running VM and needs exactly one CPU entry. Returns $false after printing
+# the reason.
+function Test-VmCpuCount {
+    param([string]$Vm)
+    $xml = Join-Path (Get-SdkDataPath) "emulator\vms\$Vm\vm_config.xml"
+    if (-not (Test-Path $xml)) {
+        Write-Err "Could not find $xml; the CPU count was not changed."
+        return $false
     }
-    if (-not $dataPath) { $dataPath = Join-Path (Split-Path $sdkRoot) "tizen-sdk-data" }
-    return (Join-Path $dataPath "emulator\vms\$Vm\logs\emulator.log")
+    # QEMU carries vm_name=<vm> and its disk ...\vms\<vm>\emulimg-*, the launcher
+    # --conf ...\vms\<vm>\vm_launch.conf. Other paths in the VM folder (a log
+    # viewer) do not mean it is running.
+    $pattern = "vm_name=$([regex]::Escape($Vm))(\s|`"|$)|[\\/]vms[\\/]$([regex]::Escape($Vm))[\\/](vm_launch|emulimg-)"
+    $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine -match $pattern }
+    if ($running) {
+        Write-Err "VM '$Vm' is running. Stop it (tizen-device-manager), then change the CPU count."
+        return $false
+    }
+    if ([regex]::Matches([System.IO.File]::ReadAllText($xml), $cpuPattern).Count -ne 1) {
+        Write-Err "No single <CPU><value unit=`"cpu`"> entry in $xml; the CPU count was not changed."
+        return $false
+    }
+    return $true
+}
+
+# Write CPU count $Count into the files of the VM Test-VmCpuCount accepted.
+function Set-VmCpuCount {
+    param([string]$Vm, [string]$Count)
+    $dir = Join-Path (Get-SdkDataPath) "emulator\vms\$Vm"
+    $xml = Join-Path $dir "vm_config.xml"
+    $conf = Join-Path $dir "vm_launch.conf"
+    $noBom = [System.Text.UTF8Encoding]::new($false)
+    try {
+        $text = [System.IO.File]::ReadAllText($xml)
+        [System.IO.File]::WriteAllText($xml, [regex]::Replace($text, $cpuPattern, "`${1}$Count`${2}"), $noBom)
+        $confText = if (Test-Path $conf) { [System.IO.File]::ReadAllText($conf) } else { "" }
+        if ($confText -match '(?m)^process_num=') {
+            [System.IO.File]::WriteAllText($conf, [regex]::Replace($confText, '(?m)^process_num=.*$', "process_num=$Count"), $noBom)
+        } else {
+            Write-Warn "No process_num line in $conf; only vm_config.xml was changed."
+        }
+    } catch {
+        Write-Err "Could not write the CPU count: $($_.Exception.Message)"
+        return $false
+    }
+    Write-Host "VM_CPU_COUNT=$Count"
+    return $true
 }
 
 # The VM's emulator.log before a launch: its line count and first line, so
@@ -954,19 +1018,26 @@ if ($Action -eq "modify") {
     if ($HwGlAcceleration) { $modifyArgs += @("-g", $HwGlAcceleration) }
     if ($Virgl)            { $modifyArgs += @("-z", $Virgl) }
 
-    if ($modifyArgs.Count -eq 3) {
+    if ($modifyArgs.Count -eq 3 -and -not $CpuCount) {
         Write-Err "modify needs at least one property to change."
-        Write-Err "Pass one or more of: -Template <name> -Skin <1|2> -RamSize <mib> -FileSharingPath <path> -HwVirtualization <yes|no> -HwGlAcceleration <yes|no> -Virgl <yes|no>"
+        Write-Err "Pass one or more of: -Template <name> -Skin <1|2> -RamSize <mib> -FileSharingPath <path> -HwVirtualization <yes|no> -HwGlAcceleration <yes|no> -Virgl <yes|no> -CpuCount <n>"
         exit 1
     }
 
+    # Before em-cli, so a refused CPU count leaves the other properties unchanged too.
+    if ($CpuCount -and -not (Test-VmCpuCount -Vm $VmName)) { exit 1 }
+
     Write-Info "Modifying VM '$VmName'..."
-    $modifyOut = Invoke-EmCli $modifyArgs 2>&1
-    if (Test-EmCliFailed $modifyOut) {
-        Write-Err "Failed to modify VM '$VmName': $(Get-EmCliReason $modifyOut)"
-        Write-Err "If the em-cli reason above does not explain it, the VM may be running - stop it via Tizen Studio Emulator Manager, then retry."
-        exit 1
+    if ($modifyArgs.Count -gt 3) {
+        $modifyOut = Invoke-EmCli $modifyArgs 2>&1
+        if (Test-EmCliFailed $modifyOut) {
+            Write-Err "Failed to modify VM '$VmName': $(Get-EmCliReason $modifyOut)"
+            Write-Err "If the em-cli reason above does not explain it, the VM may be running - stop it via Tizen Studio Emulator Manager, then retry."
+            exit 1
+        }
     }
+    # After em-cli: a template change rewrites the VM's config files.
+    if ($CpuCount -and -not (Set-VmCpuCount -Vm $VmName -Count $CpuCount)) { exit 1 }
     Write-Success "VM '$VmName' modified."
     Write-Host "VM_MODIFIED=$VmName"
     # Echo the post-change state so the caller can report what actually took.

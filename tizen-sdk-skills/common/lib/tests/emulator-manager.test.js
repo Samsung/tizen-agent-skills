@@ -22,6 +22,7 @@
  */
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 
 const {
@@ -126,6 +127,26 @@ check("create win args", fullArgs.winArgs, [
   "-Virgl no",
   '-CustomPath "/img/base.x86_64"',
   '-RawImagePath "/img/raw"',
+]);
+
+// em-cli has no CPU count flag, so -u / -CpuCount are the script's own.
+const cpuArgs = buildEmulatorArgs({
+  action: "modify",
+  profile: "tizen",
+  vmName: "my-vm",
+  cpuCount: "2",
+});
+check("modify cpu count unix args", cpuArgs.unixArgs, [
+  "-a modify",
+  "-p tizen",
+  '-n "my-vm"',
+  "-u 2",
+]);
+check("modify cpu count win args", cpuArgs.winArgs, [
+  "-Action modify",
+  "-Profile tizen",
+  '-VmName "my-vm"',
+  "-CpuCount 2",
 ]);
 
 const imageArgs = buildEmulatorArgs({
@@ -1094,6 +1115,19 @@ const INJECTION_CASES = [
     "hwGlAcceleration",
   ],
   ["virgl", { action: "modify", virgl: "no; id" }, "virgl"],
+  ["cpuCount", { action: "modify", cpuCount: "2; id" }, "cpuCount"],
+  ["cpuCount zero", { action: "modify", cpuCount: "0" }, "cpuCount"],
+  ["cpuCount fraction", { action: "modify", cpuCount: "1.5" }, "cpuCount"],
+  [
+    "cpuCount on create",
+    { action: "create", size: "720", cpuCount: "2" },
+    "cpuCount applies to modify only",
+  ],
+  [
+    "cpuCount above the host's CPUs",
+    { action: "modify", cpuCount: String(os.cpus().length + 1) },
+    "cpuCount",
+  ],
   [
     "template",
     { action: "modify", template: 'HD1080"; id; #' },
@@ -1119,6 +1153,7 @@ const SAFE_CASES = [
   ["a Windows path", { fileSharingPath: "C:\\Users\\me\\share" }],
   ["a valid ramSize", { ramSize: "1024" }],
   ["a valid skin", { skin: "2" }],
+  ["a valid cpuCount", { cpuCount: "1" }],
   ["a template name with spaces", { template: "HD1080 Tizen" }],
 ];
 

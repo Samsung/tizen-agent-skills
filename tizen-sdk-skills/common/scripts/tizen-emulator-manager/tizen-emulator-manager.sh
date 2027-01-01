@@ -30,6 +30,8 @@
 #   -w  CPU (hardware) virtualization: yes or no
 #   -g  Hardware GL acceleration: yes or no
 #   -V  GL backend: yes (virgl) or no (YaGL). Passed to em-cli as -z.
+#   -u  CPU count (modify only). em-cli has no flag for it, so the script
+#       edits vm_config.xml and vm_launch.conf of the powered-off VM.
 #   -c  Custom base disk image path (create only)
 #   -R  Directory holding raw disk images (create only)
 #   -o  Output directory for create-image
@@ -178,6 +180,7 @@ FILE_SHARING_PATH=""
 HW_VIRTUALIZATION=""
 HW_GL_ACCELERATION=""
 VIRGL=""
+CPU_COUNT=""
 CUSTOM_PATH=""
 RAW_IMAGE_PATH=""
 OUTPUT_DIR=""
@@ -193,7 +196,7 @@ DEFAULT_NAME=false
 # ---------------------------------------------------------------------------
 # Parse options
 # ---------------------------------------------------------------------------
-while getopts "a:n:P:T:p:s:r:f:w:g:V:c:R:o:t:E:lzdDCQBh" opt; do
+while getopts "a:n:P:T:p:s:r:f:w:g:V:u:c:R:o:t:E:lzdDCQBh" opt; do
   case "$opt" in
     a) ACTION="$OPTARG" ;;
     n) VM_NAME="$OPTARG" ;;
@@ -206,6 +209,7 @@ while getopts "a:n:P:T:p:s:r:f:w:g:V:c:R:o:t:E:lzdDCQBh" opt; do
     w) HW_VIRTUALIZATION="$OPTARG" ;;
     g) HW_GL_ACCELERATION="$OPTARG" ;;
     V) VIRGL="$OPTARG" ;;
+    u) CPU_COUNT="$OPTARG" ;;
     c) CUSTOM_PATH="$OPTARG" ;;
     R) RAW_IMAGE_PATH="$OPTARG" ;;
     o) OUTPUT_DIR="$OPTARG" ;;
@@ -250,6 +254,10 @@ if [ -n "$HW_GL_ACCELERATION" ] && [ "$HW_GL_ACCELERATION" != "yes" ] && [ "$HW_
 fi
 if [ -n "$VIRGL" ] && [ "$VIRGL" != "yes" ] && [ "$VIRGL" != "no" ]; then
   log_error "Invalid virgl: $VIRGL. Use yes or no."
+  exit 1
+fi
+if [ -n "$CPU_COUNT" ] && ! [[ "$CPU_COUNT" =~ ^[1-9][0-9]*$ ]]; then
+  log_error "Invalid CPU count: $CPU_COUNT. Use a whole number of 1 or more."
   exit 1
 fi
 if [ "$PROFILE" != "tizen" ] && [ "$PROFILE" != "tv" ]; then
@@ -1284,6 +1292,61 @@ assert_vm_exists() {
   fi
 }
 
+# Print the folder of VM $1 (the one holding vm_config.xml): under
+# TIZEN_SDK_DATA_PATH from sdk.info, else the default data folders.
+find_vm_dir() {
+  local vm="$1" data d
+  data=$(sed -n 's/^TIZEN_SDK_DATA_PATH=//p' "$(get_sdk_path)/sdk.info" 2>/dev/null | head -1)
+  for d in ${data:+"$data/emulator/vms/$vm"} \
+           "$(get_sdk_path)-data/emulator/vms/$vm" \
+           "$HOME/tizen-sdk-data/emulator/vms/$vm" \
+           "/opt/tizen-sdk-data/emulator/vms/$vm"; do
+    if [ -f "$d/vm_config.xml" ]; then printf '%s\n' "$d"; return 0; fi
+  done
+  return 1
+}
+
+# The CPU count of a VM lives in its vm_config.xml (<CPU><value unit="cpu">N
+# </value></CPU>), which em-cli and the Emulator Manager read, and in its
+# vm_launch.conf (process_num=N), which QEMU boots with as -smp. em-cli has no
+# flag for it, so modify edits both files.
+#
+# check_vm_cpu_count $1 runs before em-cli modify, so a VM it refuses is left
+# untouched: it finds the folder (VM_CPU_DIR), refuses a running VM and needs
+# exactly one CPU entry.
+VM_CPU_DIR=""
+check_vm_cpu_count() {
+  local vm="$1"
+  VM_CPU_DIR=$(find_vm_dir "$vm") || { log_error "Could not find the folder of VM '$vm' (no vm_config.xml under the SDK data folder)."; return 1; }
+  # QEMU carries vm_name=<vm> and its disk .../vms/<vm>/emulimg-*, the launchers
+  # --conf .../vms/<vm>/vm_launch*.conf. Other paths in the VM folder (a tail -f
+  # on its log) do not mean it is running.
+  if command -v pgrep >/dev/null 2>&1 && pgrep -f -- "vm_name=$vm( |\"|\$)|/vms/$vm/(vm_launch|emulimg-)" >/dev/null 2>&1; then
+    log_error "VM '$vm' is running. Stop it (tizen-device-manager), then change the CPU count."
+    return 1
+  fi
+  if [ "$(grep -c '<value unit="cpu">[0-9]*</value>' "$VM_CPU_DIR/vm_config.xml")" -ne 1 ]; then
+    log_error "No single <CPU><value unit=\"cpu\"> entry in $VM_CPU_DIR/vm_config.xml; the CPU count was not changed."
+    return 1
+  fi
+}
+
+# Write CPU count $1 into the files of the VM check_vm_cpu_count accepted.
+set_vm_cpu_count() {
+  local count="$1" xml="$VM_CPU_DIR/vm_config.xml" conf="$VM_CPU_DIR/vm_launch.conf"
+  sed -i.bak -E "s|(<value unit=\"cpu\">)[0-9]*(</value>)|\\1$count\\2|" "$xml" \
+    || { log_error "Could not write the CPU count to $xml"; rm -f "$xml.bak"; return 1; }
+  rm -f "$xml.bak"
+  if [ -f "$conf" ] && grep -q '^process_num=' "$conf"; then
+    sed -i.bak -e "s|^process_num=.*|process_num=$count|" "$conf" \
+      || { log_error "Could not write the CPU count to $conf"; rm -f "$conf.bak"; return 1; }
+    rm -f "$conf.bak"
+  else
+    log_warn "No process_num line in $conf; only vm_config.xml was changed."
+  fi
+  echo "VM_CPU_COUNT=$count"
+}
+
 # ---------------------------------------------------------------------------
 # Apple Silicon TV launch: emulator-v2 started with --conf, em-cli bypassed
 # ---------------------------------------------------------------------------
@@ -1479,7 +1542,7 @@ tv_v2_prepare() {
 tv_v2_prepare_files() {
   local vm="$1" fresh="${2:-false}" conf="$TV_V2_VM_DIR/vm_launch.conf" v2conf="$TV_V2_VM_DIR/vm_launch-v2.conf"
   local disk="$TV_V2_VM_DIR/emulimg-$1.x86_64" swap="$TV_V2_VM_DIR/swap-$1.img"
-  local tuner="$TV_V2_VM_DIR/tuner_default.cfg" data res skin ram f rc=0
+  local tuner="$TV_V2_VM_DIR/tuner_default.cfg" data res skin ram cpus f rc=0
   local tuner_tpl="$TV_V2_SDK/platforms/tizen-$TV_V2_VERSION/tv-samsung/emulator-resources/tuner-template/tuner_default_template.cfg"
 
   tv_v2_disk_needs_rebase "$vm" || rc=$?
@@ -1517,11 +1580,13 @@ tv_v2_prepare_files() {
   fi
 
   # The template is the verified Apple Silicon conf; take the VM's own size,
-  # skin and RAM from em-cli's conf so a 3840x1080 VM is not booted at 1080.
+  # skin, RAM and CPU count from em-cli's conf so a 3840x1080 VM is not booted
+  # at 1080.
   data="${TV_V2_VM_DIR%/emulator/vms/*}"
   res=$(sed -n 's/^display_resolution=//p' "$conf" | head -1)
   skin=$(sed -n 's/^skin_path=//p' "$conf" | head -1)
   ram=$(sed -n 's/^ram=//p' "$conf" | head -1)
+  cpus=$(sed -n 's/^process_num=//p' "$conf" | head -1)
   mkdir -p "$TV_V2_VM_DIR/logs" || { log_error "Could not create $TV_V2_VM_DIR/logs"; return 1; }
   # The values go into sed replacements: a path holding & or | must stay literal.
   if ! sed -e "s|__VM_NAME__|$(sed_replacement_escape "$vm")|g" \
@@ -1543,6 +1608,10 @@ tv_v2_prepare_files() {
   if [[ "$ram" =~ ^[0-9]+$ ]]; then
     sed -i.bak -e "s|^ram=.*|ram=$ram|" "$v2conf.tmp" \
       || { log_error "Could not set the RAM size in $v2conf.tmp"; rm -f "$v2conf.tmp" "$v2conf.tmp.bak"; return 1; }
+  fi
+  if [[ "$cpus" =~ ^[1-9][0-9]*$ ]]; then
+    sed -i.bak -e "s|^process_num=.*|process_num=$cpus|" "$v2conf.tmp" \
+      || { log_error "Could not set the CPU count in $v2conf.tmp"; rm -f "$v2conf.tmp" "$v2conf.tmp.bak"; return 1; }
   fi
   rm -f "$v2conf.tmp.bak"
   mv "$v2conf.tmp" "$v2conf" || { log_error "Could not move $v2conf.tmp to $v2conf"; rm -f "$v2conf.tmp"; return 1; }
@@ -1830,20 +1899,31 @@ if [ "$ACTION" = "modify" ]; then
   [ -n "$HW_GL_ACCELERATION" ] && MODIFY_ARGS+=(-g "$HW_GL_ACCELERATION")
   [ -n "$VIRGL" ] && MODIFY_ARGS+=(-z "$VIRGL")
 
-  if [ ${#MODIFY_ARGS[@]} -eq 3 ]; then
+  if [ ${#MODIFY_ARGS[@]} -eq 3 ] && [ -z "$CPU_COUNT" ]; then
     log_error "modify needs at least one property to change."
-    log_error "Pass one or more of: -T <template> -s <skin> -r <ram> -f <path> -w <yes|no> -g <yes|no> -V <yes|no>"
+    log_error "Pass one or more of: -T <template> -s <skin> -r <ram> -f <path> -w <yes|no> -g <yes|no> -V <yes|no> -u <cpus>"
     exit 1
   fi
 
-  log_info "Modifying VM '$VM_NAME'..."
-  MODIFY_OUT=$("$EMCLI" "${MODIFY_ARGS[@]}" </dev/null 2>&1 || true)
-  if emcli_failed "$MODIFY_OUT"; then
-    log_error "Failed to modify VM '$VM_NAME': $(echo "$MODIFY_OUT" | head -3 | tr '\n' ' ')"
-    log_error "If the em-cli reason above does not explain it, the VM may be running — stop it via Tizen Studio Emulator Manager, then retry."
-    exit 1
+  # Before em-cli, so a refused CPU count leaves the other properties unchanged too.
+  if [ -n "$CPU_COUNT" ]; then
+    check_vm_cpu_count "$VM_NAME" || exit 1
   fi
-  echo "$MODIFY_OUT" >&2
+
+  log_info "Modifying VM '$VM_NAME'..."
+  if [ ${#MODIFY_ARGS[@]} -gt 3 ]; then
+    MODIFY_OUT=$("$EMCLI" "${MODIFY_ARGS[@]}" </dev/null 2>&1 || true)
+    if emcli_failed "$MODIFY_OUT"; then
+      log_error "Failed to modify VM '$VM_NAME': $(echo "$MODIFY_OUT" | head -3 | tr '\n' ' ')"
+      log_error "If the em-cli reason above does not explain it, the VM may be running — stop it via Tizen Studio Emulator Manager, then retry."
+      exit 1
+    fi
+    echo "$MODIFY_OUT" >&2
+  fi
+  # After em-cli: a template change rewrites the VM's config files.
+  if [ -n "$CPU_COUNT" ]; then
+    set_vm_cpu_count "$CPU_COUNT" || exit 1
+  fi
   log_ok "VM '$VM_NAME' modified."
   echo "VM_MODIFIED=$VM_NAME"
   # Echo the post-change state so the caller can report what actually took.
