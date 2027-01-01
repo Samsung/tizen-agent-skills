@@ -1124,6 +1124,21 @@ const INJECTION_CASES = [
     "cpuCount applies to modify only",
   ],
   [
+    "virgl on launch",
+    { action: "launch", virgl: "no" },
+    "virgl applies to create and modify only",
+  ],
+  [
+    "hwGlAcceleration on detail",
+    { action: "detail", hwGlAcceleration: "no" },
+    "hwGlAcceleration applies to create and modify only",
+  ],
+  [
+    "hwVirtualization on reset",
+    { action: "reset", hwVirtualization: "yes", confirm: true },
+    "hwVirtualization applies to create and modify only",
+  ],
+  [
     "cpuCount above the host's CPUs",
     { action: "modify", cpuCount: String(os.cpus().length + 1) },
     "cpuCount",

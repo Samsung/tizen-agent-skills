@@ -48,6 +48,7 @@ const {
   rawOutputTail,
   javaJnaHint,
   versionMismatchFix,
+  emcliOptionError,
   JAVA_JNA_PATTERN,
   emcliOutputOf,
   emcliExitHint,
@@ -699,6 +700,47 @@ console.log("\n--- versionMismatchFix ---");
     /update-package-cli\.js/.test(otherFix) &&
       !/emulator-manager-cli\.js create/.test(otherFix),
     otherFix,
+  );
+}
+
+console.log("\n--- emcliOptionError ---");
+{
+  const out =
+    "[ERROR] Failed to modify VM 'v': Error: '-z' is not a valid option for 'modify'";
+  const env = emcliOptionError(
+    "test",
+    "modify",
+    { vmName: "v" },
+    out,
+    Date.now(),
+  );
+  const err = env && env.errors && env.errors[0];
+  check(
+    "names the unknown option and the package update",
+    err && /'-z'/.test(err.message) && /tizen-update-package/.test(err.message),
+    JSON.stringify(err),
+  );
+  check(
+    "suggests the update-package CLI",
+    err && /update-package-cli\.js/.test(err.suggested_fix.command),
+    JSON.stringify(err),
+  );
+  const createEnv = emcliOptionError(
+    "test",
+    "create",
+    { vmName: "v", size: "720", virgl: "no" },
+    out.replace("'modify'", "'create'"),
+    Date.now(),
+  );
+  check(
+    "the create retry keeps --virgl",
+    /--virgl no/.test(createEnv.errors[0].suggested_fix.command),
+    createEnv.errors[0].suggested_fix.command,
+  );
+  check(
+    "other failures are left alone",
+    emcliOptionError("test", "modify", {}, "VM is running", Date.now()) ===
+      null,
   );
 }
 

@@ -328,12 +328,15 @@ node "$CLI" create-image --vm-name my-vm --output-dir /tmp/images --compress
 node "$CLI" create --vm-name my-vm --size 720 --ram-size 1024 --hw-gl-acceleration no
 ```
 
-`--virgl yes|no` picks the VM's GL backend: `yes` is virgl (the platform's emulator-v2
-stack), `no` is the older YaGL. em-cli's launch check rejects virgl with GL acceleration
-off, so to turn GL off on a virgl VM pass `--hw-gl-acceleration no --virgl no` together.
-em-cli's `detail` does not print either setting, so `vm_detail` cannot confirm them; a
-`success` envelope means em-cli accepted the change. An em-cli that predates the flag
-fails with `'-z' is not a valid option` — update it with `tizen-update-package`.
+`--virgl yes|no` picks the VM's GL backend: `yes` is virgl (the VirGL renderer), `no` is
+the older YaGL. em-cli's launch check rejects virgl with GL acceleration off, so to turn
+GL off on a virgl VM pass `--hw-gl-acceleration no --virgl no` together. em-cli's `detail`
+does not print either setting, so `vm_detail` cannot confirm them; a `success` envelope
+means em-cli accepted the change. An em-cli that predates the flag fails with `'-z' is not
+a valid option` — update it with `tizen-update-package`. Both flags, like
+`--hw-virtualization`, apply to `create` and `modify` only; other actions refuse them. A
+tv-samsung VM that boots through emulator-v2 on Apple Silicon always renders with VirGL
+and GL on, so neither flag changes how that VM runs.
 
 ### Changing the CPU count
 

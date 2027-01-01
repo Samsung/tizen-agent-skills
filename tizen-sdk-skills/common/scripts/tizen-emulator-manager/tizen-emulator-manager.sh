@@ -1915,7 +1915,11 @@ if [ "$ACTION" = "modify" ]; then
     MODIFY_OUT=$("$EMCLI" "${MODIFY_ARGS[@]}" </dev/null 2>&1 || true)
     if emcli_failed "$MODIFY_OUT"; then
       log_error "Failed to modify VM '$VM_NAME': $(echo "$MODIFY_OUT" | head -3 | tr '\n' ' ')"
-      log_error "If the em-cli reason above does not explain it, the VM may be running — stop it via Tizen Studio Emulator Manager, then retry."
+      if [[ "$MODIFY_OUT" == *"is not a valid option"* ]]; then
+        log_error "This em-cli predates that option — update the SDK packages (tizen-update-package), then retry."
+      else
+        log_error "If the em-cli reason above does not explain it, the VM may be running — stop it via Tizen Studio Emulator Manager, then retry."
+      fi
       exit 1
     fi
     echo "$MODIFY_OUT" >&2
@@ -2417,6 +2421,18 @@ if [ "$ACTION" = "create" ]; then
 
 
 
+  # em-cli create, keeping its output in CREATE_OUT for the guidance below.
+  CREATE_OUT=""
+  emcli_create() {
+    local rc=0
+    CREATE_OUT=$("$EMCLI" create "$@" <"$CREATE_STDIN" 2>&1) || rc=$?
+    [ -n "$CREATE_OUT" ] && echo "$CREATE_OUT"
+    return "$rc"
+  }
+  emcli_option_unknown() {
+    [[ "$CREATE_OUT" == *"is not a valid option"* ]]
+  }
+
   # Delete the partial VM so a retry does not hit "VM already exists", verify the
   # deletion with a sync check, then exit 1 with context-specific guidance.
   cleanup_and_fail() {
@@ -2443,7 +2459,9 @@ if [ "$ACTION" = "create" ]; then
     esac
 
     # Context-aware guidance based on which phase failed
-    if [ "$error_phase" = "with_template" ]; then
+    if emcli_option_unknown; then
+      log_error "This em-cli predates that option — update the SDK packages (tizen-update-package), then retry."
+    elif [ "$error_phase" = "with_template" ]; then
       log_error "Creation failed with template '$TEMPLATE'. This may be a temporary issue."
       log_error "Options:"
       log_error "  1. Retry creation: $EMCLI create -n \"$VM_NAME\" -p \"$PLATFORM\" -t \"$TEMPLATE\""
@@ -2461,13 +2479,14 @@ if [ "$ACTION" = "create" ]; then
 
   if [ "$TEMPLATE_EXPLICIT" = true ]; then
     log_info "Creating VM '$VM_NAME' on platform '$PLATFORM' with template '$TEMPLATE'..."
-    if ! "$EMCLI" create -n "$CREATE_NAME" -p "$PLATFORM" -t "$TEMPLATE" "${CREATE_DEFAULT_ARGS[@]+"${CREATE_DEFAULT_ARGS[@]}"}" "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}" <"$CREATE_STDIN" 2>&1; then
+    if ! emcli_create -n "$CREATE_NAME" -p "$PLATFORM" -t "$TEMPLATE" "${CREATE_DEFAULT_ARGS[@]+"${CREATE_DEFAULT_ARGS[@]}"}" "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"; then
       log_error "Failed to create emulator VM '$VM_NAME' on platform '$PLATFORM' with template '$TEMPLATE'."
 
       # TV fallback: em-cli has historically hit Java/JNA errors when -t is passed
       # for a TV profile. Rather than fail outright, drop the template and retry once
       # so the user still gets a VM — at em-cli's own default size, with a warning.
-      if [ "$PROFILE" != "tv" ]; then
+      # An option em-cli does not know fails the retry too, so skip it then.
+      if [ "$PROFILE" != "tv" ] || emcli_option_unknown; then
         cleanup_and_fail "with_template"
       fi
       log_warn "Retrying without -t (TV profile). The requested size may not be applied."
@@ -2490,7 +2509,7 @@ if [ "$ACTION" = "create" ]; then
           ;;
       esac
 
-      if ! "$EMCLI" create -n "$CREATE_NAME" -p "$PLATFORM" "${CREATE_DEFAULT_ARGS[@]+"${CREATE_DEFAULT_ARGS[@]}"}" "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}" <"$CREATE_STDIN" 2>&1; then
+      if ! emcli_create -n "$CREATE_NAME" -p "$PLATFORM" "${CREATE_DEFAULT_ARGS[@]+"${CREATE_DEFAULT_ARGS[@]}"}" "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"; then
         cleanup_and_fail "without_template"
       fi
       log_warn "VM '$VM_NAME' created WITHOUT template '$TEMPLATE' — em-cli chose the size."
@@ -2499,7 +2518,7 @@ if [ "$ACTION" = "create" ]; then
     fi
   else
     log_info "Creating VM '$VM_NAME' on platform '$PLATFORM'..."
-    if ! "$EMCLI" create -n "$CREATE_NAME" -p "$PLATFORM" "${CREATE_DEFAULT_ARGS[@]+"${CREATE_DEFAULT_ARGS[@]}"}" "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}" <"$CREATE_STDIN" 2>&1; then
+    if ! emcli_create -n "$CREATE_NAME" -p "$PLATFORM" "${CREATE_DEFAULT_ARGS[@]+"${CREATE_DEFAULT_ARGS[@]}"}" "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"; then
       log_error "Failed to create emulator VM '$VM_NAME' on platform '$PLATFORM'."
       # No template was passed, so the guidance must not talk about one — with
       # $TEMPLATE empty, the "with_template" phase would suggest `-t ""`.

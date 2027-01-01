@@ -421,6 +421,7 @@ function versionMismatchFix(action, opts = {}) {
     retry.push(`--profile ${opts.profile}`);
   if (opts.template) retry.push(`--template "${opts.template}"`);
   else if (opts.size) retry.push(`--size ${opts.size}`);
+  if (opts.virgl) retry.push(`--virgl ${opts.virgl}`);
   if (opts.launch) retry.push("--launch");
   return `${update}, then retry once: ${retry.join(" ")}`;
 }
@@ -1504,6 +1505,25 @@ function scriptOutputOf(error) {
 }
 
 /**
+ * em-cli rejects an option older than itself with "'-z' is not a valid option
+ * for 'modify'" (virgl's -z came in a later em-cli). The VM is not at fault, so
+ * point at the package update instead of the generic failure.
+ */
+function emcliOptionError(command, action, opts, scriptOutput, startTime) {
+  const match = scriptOutput.match(/'(-[\w-]+)' is not a valid option/);
+  if (!match) return null;
+  return formatError(
+    command,
+    "execution_error",
+    `This SDK's em-cli does not know the option '${match[1]}' — it predates it. ` +
+      `Update the SDK packages (tizen-update-package), then retry the ${action}.`,
+    versionMismatchFix(action, opts),
+    startTime,
+    rawOutputTail(scriptOutput),
+  );
+}
+
+/**
  * Generic failure envelope for a script run that matched no specific diagnosis.
  */
 function scriptFailureError(command, action, error, scriptOutput, startTime) {
@@ -2065,6 +2085,15 @@ function createFailureError(state, opts, error, command, startTime) {
       startTime,
     );
   }
+
+  const optionError = emcliOptionError(
+    command,
+    "create",
+    opts,
+    scriptOutput,
+    startTime,
+  );
+  if (optionError) return optionError;
 
   // create --launch: the create half succeeded but the launch half failed
   // and ran diagnose_launch_failure(). Report it as the launch action
@@ -3416,7 +3445,10 @@ function vmCommandFailureError(ctx, error) {
     );
   }
 
-  return scriptFailureError(command, action, error, scriptOutput, startTime);
+  return (
+    emcliOptionError(command, action, opts, scriptOutput, startTime) ||
+    scriptFailureError(command, action, error, scriptOutput, startTime)
+  );
 }
 
 function vmCommandWarnings(ctx, output) {
@@ -3640,6 +3672,18 @@ async function manageEmulator(
     );
   }
 
+  // These settings reach em-cli only through create and modify.
+  const hwOption = ["virgl", "hwGlAcceleration", "hwVirtualization"].find(
+    (key) => opts[key],
+  );
+  if (hwOption && action !== "create" && action !== "modify") {
+    return formatError(
+      command,
+      "invalid_parameters",
+      `${hwOption} applies to create and modify only, not ${action}.`,
+    );
+  }
+
   const delegate = MANAGE_DELEGATES[action];
   if (delegate) return delegate(opts, command);
   if (!VM_COMMAND_ACTIONS.includes(action)) {
@@ -3683,6 +3727,7 @@ module.exports = {
   emcliExitHint,
   READ_ONLY_EMCLI_ACTIONS,
   versionMismatchFix,
+  emcliOptionError,
   JAVA_JNA_PATTERN,
   JAVA_VERSION_MISMATCH_PATTERN,
   buildEmulatorArgs,

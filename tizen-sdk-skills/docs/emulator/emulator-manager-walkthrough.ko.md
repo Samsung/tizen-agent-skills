@@ -273,7 +273,7 @@ Tizen 에뮬레이터 패키지를 다운로드해줘
 **사용 가능한 하드웨어 옵션:**
 - `--ram-size <512|768|1024>` — VM 메모리 (MiB)
 - `--hw-gl-acceleration <yes|no>` — OpenGL 가속 (문제 해결용 비활성화)
-- `--virgl <yes|no>` — GL 백엔드: `yes` = virgl, `no` = YaGL (`--hw-gl-acceleration no`를 쓸 때는 `--virgl no`도 함께 지정)
+- `--virgl <yes|no>` — GL 백엔드: `yes` = virgl, `no` = YaGL (`--hw-gl-acceleration no`를 쓸 때는 `--virgl no`도 함께 지정. Apple Silicon에서 emulator-v2로 부팅하는 TV VM은 항상 VirGL을 쓰므로 영향 없음)
 - `--hw-virtualization <yes|no>` — CPU 가상화 (더 나은 성능을 위해 활성화)
 - `--cpu-count <n>` — VM이 쓰는 CPU 개수, 1부터 호스트의 논리 CPU 수까지 (`modify` 전용, VM이 꺼져 있어야 함)
 - `--file-sharing-path <path>` — VM 과 공유할 호스트 디렉토리

@@ -25,6 +25,13 @@
   쓸 수 있습니다(`tizen-sdk emulator-manager --action modify --cpu-count N`). `create`를 비롯한 다른
   동작은 `cpuCount`를 무시하지 않고 거부합니다. 스킬 설명에
   "emulator cpu count" 라우팅 키워드가 있습니다.
+- **에뮬레이터 VM의 virgl 켜기/끄기 (`emulator-manager --virgl yes|no`).** `create`와 `modify`가
+  em-cli의 `-z, --virgl` 옵션을 전달해 VM의 GL 백엔드를 virgl(`yes`) 또는 YaGL(`no`)로 정합니다.
+  지금까지는 `em-cli`를 직접 실행해야만 바꿀 수 있었습니다. `--virgl`을 지원하는 em-cli가
+  필요하며, 오래된 em-cli는 일반 실패 안내 대신 `tizen-update-package`로
+  업데이트하라는 안내와 함께 실패합니다. 다른 동작은 `--virgl`, `--hw-gl-acceleration`,
+  `--hw-virtualization`을 거부합니다. Apple Silicon에서 emulator-v2로 부팅하는 tv-samsung VM은
+  항상 VirGL을 쓰므로 이 옵션의 영향을 받지 않습니다.
 
 ### 수정
 
@@ -253,9 +260,6 @@
   버전·프로파일별 지원 기기 목록), 단독 CLI 사용법, 문제 해결을 담았습니다. 문서 색인과
   `llms.txt`에 등록했습니다.
   가이드: `docs/dali-desktop/dali-desktop-api-guide.md`.
-- **에뮬레이터 VM의 virgl 켜기/끄기 (`emulator-manager --virgl yes|no`).** `create`와 `modify`가
-  em-cli의 `-z, --virgl` 옵션을 전달해 VM의 GL 백엔드를 virgl(`yes`) 또는 YaGL(`no`)로 정합니다.
-  지금까지는 `em-cli`를 직접 실행해야만 바꿀 수 있었습니다.
 
 ### 변경
 
