@@ -430,8 +430,10 @@ function Test-VmCpuCount {
         Write-Err "Could not find $xml; the CPU count was not changed."
         return $false
     }
-    # QEMU carries vm_name=<vm>, the launcher --conf ...\vms\<vm>\vm_launch.conf.
-    $pattern = "vm_name=$([regex]::Escape($Vm))(\s|`"|$)|[\\/]vms[\\/]$([regex]::Escape($Vm))[\\/]"
+    # QEMU carries vm_name=<vm> and its disk ...\vms\<vm>\emulimg-*, the launcher
+    # --conf ...\vms\<vm>\vm_launch.conf. Other paths in the VM folder (a log
+    # viewer) do not mean it is running.
+    $pattern = "vm_name=$([regex]::Escape($Vm))(\s|`"|$)|[\\/]vms[\\/]$([regex]::Escape($Vm))[\\/](vm_launch|emulimg-)"
     $running = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -and $_.CommandLine -match $pattern }
     if ($running) {

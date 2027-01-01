@@ -234,6 +234,30 @@ console.log("\n--- a VM whose name only starts the same is not mistaken ---");
   cleanup(tree);
 }
 
+// One process per argument list: whether a VM with it counts as running.
+const vmPath = (file) => ["", "d", "emulator", "vms", "cpuvm", file].join("/");
+const RUNNING_CASES = [
+  ["the launcher's --conf", ["--conf", vmPath("vm_launch.conf")], true],
+  ["QEMU's disk", ["-drive", `file=${vmPath("emulimg-cpuvm.x86_64")}`], true],
+  ["a tail -f on the VM's log", ["-f", vmPath("logs/emulator.log")], false],
+];
+for (const [label, args, running] of RUNNING_CASES) {
+  console.log(`\n--- ${label} ---`);
+  const tree = makeTree();
+  const proc = spawn("bash", ["-c", "sleep 30; true", "proc", ...args], {
+    stdio: "ignore",
+  });
+  spawnSync("sleep", ["1"]);
+  const r = run(tree, ["-u", "2"]);
+  proc.kill();
+  check(
+    running ? "is read as a running VM" : "is not read as a running VM",
+    running ? /is running/.test(r.output) : r.code === 0,
+    r.output,
+  );
+  cleanup(tree);
+}
+
 console.log("\n--- invalid count ---");
 {
   const tree = makeTree();

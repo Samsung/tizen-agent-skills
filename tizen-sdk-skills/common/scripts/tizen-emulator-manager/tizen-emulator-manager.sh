@@ -1318,8 +1318,10 @@ VM_CPU_DIR=""
 check_vm_cpu_count() {
   local vm="$1"
   VM_CPU_DIR=$(find_vm_dir "$vm") || { log_error "Could not find the folder of VM '$vm' (no vm_config.xml under the SDK data folder)."; return 1; }
-  # QEMU carries vm_name=<vm>, the launchers --conf .../vms/<vm>/vm_launch*.conf.
-  if command -v pgrep >/dev/null 2>&1 && pgrep -f -- "vm_name=$vm( |\"|\$)|/vms/$vm/" >/dev/null 2>&1; then
+  # QEMU carries vm_name=<vm> and its disk .../vms/<vm>/emulimg-*, the launchers
+  # --conf .../vms/<vm>/vm_launch*.conf. Other paths in the VM folder (a tail -f
+  # on its log) do not mean it is running.
+  if command -v pgrep >/dev/null 2>&1 && pgrep -f -- "vm_name=$vm( |\"|\$)|/vms/$vm/(vm_launch|emulimg-)" >/dev/null 2>&1; then
     log_error "VM '$vm' is running. Stop it (tizen-device-manager), then change the CPU count."
     return 1
   fi
