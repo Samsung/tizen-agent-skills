@@ -38,15 +38,15 @@ const GITHUB = "https://github.com/dalihub";
 const DALI_PINS = {
   "dali-core": {
     branch: "master",
-    commit: "6d47a75583740f956d59f07f40437f8a27f17000",
+    commit: "3d9a1e05468b34fef952422970c19e829c97574f",
   },
   "dali-adaptor": {
     branch: "master",
-    commit: "14ba8941e3eda04a381b5c930fba63437b80e57b",
+    commit: "e5b58e39cbdfedcfbc9ca176a33a98eed401b9cd",
   },
   "dali-ui": {
     branch: "devel",
-    commit: "da9a20a3f90d951d09d9eb692508e64acab88836",
+    commit: "05b3d1eda722d1c56371799b87882c9e160d5ad1",
   },
 };
 // A new workspace would rebuild every vcpkg dependency too: name the DALi

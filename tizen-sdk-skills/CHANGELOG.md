@@ -14,8 +14,16 @@ below use those release tags.
 
 ## [Unreleased]
 
+## [1.17.0] — 2027-01-01
+
 ### Added
 
+- **Emulator CPU count and GL backend guide** (`docs/emulator/emulator-cpu-virgl-guide{.en,.ko}.md`):
+  changing a VM's CPU count and choosing virgl or YaGL — the rules, the files the runner edits,
+  the order of its checks, the update path for an em-cli without `--virgl`, the options that
+  only create and modify take, and the error messages. The emulator manager walkthrough links
+  to it, and the DALi desktop development, layers, UI test and API lookup guides now link to the
+  DALi desktop nightly CI guide.
 - **`tizen-create-emulator` changes a VM's CPU count** (#245): `modify --cpu-count N`
   (PowerShell `-CpuCount`, bash `-u`) sets the CPUs a powered-off VM boots with, from 1 to
   the host's logical CPU count. em-cli has no flag for it, so the script edits the VM's
@@ -34,6 +42,11 @@ below use those release tags.
   `tizen-update-package` fix instead of the generic failure guidance. Other actions refuse
   `--virgl`, `--hw-gl-acceleration` and `--hw-virtualization`. A tv-samsung VM booted
   through emulator-v2 on Apple Silicon always uses VirGL, so the option does not change it.
+
+### Changed
+
+- **DALi pinned commits** moved to the commits the DALi desktop nightly built and tested on
+  2026-12-31: dali-core `3d9a1e0`, dali-adaptor `e5b58e3`, dali-ui `05b3d1e`.
 
 ### Fixed
 
@@ -3132,7 +3145,8 @@ Fixes for the Codex CLI host and for Windows 11 24H2.
 - Initial release of the VS Code extension (`vscode/CHANGELOG.md`) and the Claude Code / Cline /
   tizen-cli harnesses.
 
-[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.13.0...HEAD
+[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.14.0...HEAD
+[1.17.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.13.0...tizen-agent-skills-v1.14.0
 [1.16.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.12.0...tizen-agent-skills-v1.13.0
 [1.15.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.11.0...tizen-agent-skills-v1.12.0
 [1.14.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.10.0...tizen-agent-skills-v1.11.0

@@ -6,6 +6,17 @@ The extension ships the skill and agent asset tree, so entries below cover both 
 
 ## [Unreleased]
 
+## [1.17.0] — 2027-01-01
+
+The extension version tracks the updated skill and agent asset tree; the extension's own commands
+are unchanged. **(skills)** `tizen-create-emulator` changes a powered-off VM's CPU count with
+`modify --cpu-count N` and selects virgl or YaGL with `--virgl yes|no` on `create` and `modify`.
+An em-cli without `--virgl` is reported with a `tizen-update-package` fix, and other actions
+refuse `--cpu-count`, `--virgl`, `--hw-gl-acceleration` and `--hw-virtualization` instead of
+ignoring them. A tv-samsung VM booted through emulator-v2 on Apple Silicon now boots with its own
+CPU count instead of 2. The DALi pinned commits move to the commits the DALi desktop nightly
+built and tested on 2026-12-31, and a new guide covers the emulator CPU count and GL backend.
+
 ## [1.16.0] — 2026-12-26
 
 The extension version tracks the updated skill and agent asset tree; the extension's own commands
