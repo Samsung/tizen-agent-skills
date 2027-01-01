@@ -23,10 +23,10 @@ Ask your assistant, for example:
 - “Set my-vm to 2 CPUs.”
 - “Give the tv emulator 6 CPUs.”
 
-The skill runs:
+The skill runs the plugin's `emulator-manager-cli.js` runner, for example:
 
 ```bash
-node "$CLI" modify --vm-name my-vm --cpu-count 2
+node emulator-manager-cli.js modify --vm-name my-vm --cpu-count 2
 ```
 
 Rules:
@@ -55,7 +55,9 @@ VM as it was, including the other `modify` properties:
 flowchart TD
     A["modify --vm-name my-vm --cpu-count N"] --> B{"N from 1 to<br/>host logical CPUs?"}
     B -- no --> X1["invalid_parameters<br/>nothing changed"]
-    B -- yes --> C{"VM powered off?"}
+    B -- yes --> V{"VM folder found?"}
+    V -- no --> X0["error: VM folder not found<br/>nothing changed"]
+    V -- yes --> C{"VM powered off?"}
     C -- no --> X2["error: VM is running<br/>stop it first"]
     C -- yes --> D{"one CPU entry in<br/>vm_config.xml?"}
     D -- no --> X3["error: no CPU entry<br/>nothing changed"]
@@ -76,11 +78,11 @@ Ask your assistant, for example:
 - “Turn virgl off on my-vm.”
 - “Create a 720 emulator with virgl on.”
 
-The skill runs:
+The skill runs the plugin's `emulator-manager-cli.js` runner, for example:
 
 ```bash
-node "$CLI" modify --vm-name my-vm --virgl no
-node "$CLI" create --vm-name my-vm --size 720 --virgl yes
+node emulator-manager-cli.js modify --vm-name my-vm --virgl no
+node emulator-manager-cli.js create --vm-name my-vm --size 720 --virgl yes
 ```
 
 - `--virgl yes` selects virgl; `--virgl no` selects YaGL.
@@ -117,7 +119,7 @@ through `create` and `modify`; `--cpu-count` only through `modify`. Other
 actions refuse them with `invalid_parameters` instead of dropping them
 silently:
 
-| Option | create | modify | launch, detail, reset, create-image |
+| Option | create | modify | any other action |
 |--------|:------:|:------:|:-----------------------------------:|
 | `--cpu-count` | refused | ✅ | refused |
 | `--virgl` | ✅ | ✅ | refused |
@@ -129,6 +131,7 @@ silently:
 | Message | Cause | What to do |
 |---------|-------|------------|
 | `Invalid cpuCount: … Use a whole number from 1 to N` | Not a whole number, or above the host's logical CPUs | Pick a number in range |
+| `Could not find the folder of VM '…'` | No `vm_config.xml` for the VM under the SDK data folder | Check the name with `list-vm` |
 | `VM '…' is running. Stop it (tizen-device-manager), then change the CPU count.` | The VM is booted | Stop it, then retry |
 | `cpuCount applies to modify only, not create.` | `--cpu-count` on `create` | Create the VM, then run `modify --cpu-count` |
 | `virgl applies to create and modify only, not launch.` | A create/modify option on another action | Use it with `create` or `modify` |

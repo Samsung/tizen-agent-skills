@@ -22,10 +22,10 @@ SDK를 설정하세요. 에뮬레이터 VM이 있어야 합니다. VM을 만들�
 - “my-vm을 CPU 2개로 바꿔줘.”
 - “tv 에뮬레이터에 CPU 6개를 줘.”
 
-스킬은 다음 명령을 실행합니다.
+스킬은 플러그인의 `emulator-manager-cli.js` 러너를 실행합니다. 예:
 
 ```bash
-node "$CLI" modify --vm-name my-vm --cpu-count 2
+node emulator-manager-cli.js modify --vm-name my-vm --cpu-count 2
 ```
 
 규칙:
@@ -53,7 +53,9 @@ em-cli에는 CPU 수를 바꾸는 옵션이 없어서, 러너가 VM의 파일 �
 flowchart TD
     A["modify --vm-name my-vm --cpu-count N"] --> B{"N이 1부터<br/>호스트 논리 CPU 수 사이?"}
     B -- 아니요 --> X1["invalid_parameters<br/>변경 없음"]
-    B -- 예 --> C{"VM이 꺼져 있음?"}
+    B -- 예 --> V{"VM 폴더를 찾음?"}
+    V -- 아니요 --> X0["오류: VM 폴더 없음<br/>변경 없음"]
+    V -- 예 --> C{"VM이 꺼져 있음?"}
     C -- 아니요 --> X2["오류: VM 실행 중<br/>먼저 중지"]
     C -- 예 --> D{"vm_config.xml에<br/>CPU 항목이 하나?"}
     D -- 아니요 --> X3["오류: CPU 항목 없음<br/>변경 없음"]
@@ -74,11 +76,11 @@ envelope의 `vm_detail.cpu_count`를 보고하세요. 요청한 값을 복사한
 - “my-vm의 virgl을 꺼줘.”
 - “virgl을 켠 720 에뮬레이터를 만들어줘.”
 
-스킬은 다음 명령을 실행합니다.
+스킬은 플러그인의 `emulator-manager-cli.js` 러너를 실행합니다. 예:
 
 ```bash
-node "$CLI" modify --vm-name my-vm --virgl no
-node "$CLI" create --vm-name my-vm --size 720 --virgl yes
+node emulator-manager-cli.js modify --vm-name my-vm --virgl no
+node emulator-manager-cli.js create --vm-name my-vm --size 720 --virgl yes
 ```
 
 - `--virgl yes`는 virgl을, `--virgl no`는 YaGL을 고릅니다.
@@ -115,7 +117,7 @@ create가 실패하면 VM이 남지 않습니다. TV create는 템플릿 없이 
 전달됩니다. 다른 동작은 이 옵션들을 조용히 무시하지 않고 `invalid_parameters`로
 거부합니다.
 
-| 옵션 | create | modify | launch, detail, reset, create-image |
+| 옵션 | create | modify | 그 밖의 모든 동작 |
 |------|:------:|:------:|:-----------------------------------:|
 | `--cpu-count` | 거부 | ✅ | 거부 |
 | `--virgl` | ✅ | ✅ | 거부 |
@@ -127,6 +129,7 @@ create가 실패하면 VM이 남지 않습니다. TV create는 템플릿 없이 
 | 메시지 | 원인 | 해결 |
 |--------|------|------|
 | `Invalid cpuCount: … Use a whole number from 1 to N` | 정수가 아니거나 호스트 논리 CPU 수보다 큼 | 범위 안의 수를 지정 |
+| `Could not find the folder of VM '…'` | SDK 데이터 폴더에 이 VM의 `vm_config.xml`이 없음 | `list-vm`으로 이름 확인 |
 | `VM '…' is running. Stop it (tizen-device-manager), then change the CPU count.` | VM이 실행 중 | 중지한 뒤 다시 실행 |
 | `cpuCount applies to modify only, not create.` | `create`에 `--cpu-count` 사용 | VM을 만든 뒤 `modify --cpu-count` 실행 |
 | `virgl applies to create and modify only, not launch.` | create/modify 전용 옵션을 다른 동작에 사용 | `create`나 `modify`에서 사용 |
