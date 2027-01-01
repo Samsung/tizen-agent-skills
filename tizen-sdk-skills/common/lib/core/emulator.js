@@ -3672,13 +3672,15 @@ async function manageEmulator(
     );
   }
 
-  // The GL settings reach em-cli only through create and modify.
-  const glOption = ["virgl", "hwGlAcceleration"].find((key) => opts[key]);
-  if (glOption && action !== "create" && action !== "modify") {
+  // These settings reach em-cli only through create and modify.
+  const hwOption = ["virgl", "hwGlAcceleration", "hwVirtualization"].find(
+    (key) => opts[key],
+  );
+  if (hwOption && action !== "create" && action !== "modify") {
     return formatError(
       command,
       "invalid_parameters",
-      `${glOption} applies to create and modify only, not ${action}.`,
+      `${hwOption} applies to create and modify only, not ${action}.`,
     );
   }
 

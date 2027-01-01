@@ -1134,6 +1134,11 @@ const INJECTION_CASES = [
     "hwGlAcceleration applies to create and modify only",
   ],
   [
+    "hwVirtualization on reset",
+    { action: "reset", hwVirtualization: "yes", confirm: true },
+    "hwVirtualization applies to create and modify only",
+  ],
+  [
     "cpuCount above the host's CPUs",
     { action: "modify", cpuCount: String(os.cpus().length + 1) },
     "cpuCount",

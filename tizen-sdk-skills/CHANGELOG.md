@@ -29,7 +29,11 @@ below use those release tags.
   carry "emulator cpu count" routing keywords.
 - **Turning virgl on or off for an emulator VM (`emulator-manager --virgl yes|no`).** `create`
   and `modify` now pass em-cli's `-z, --virgl` option, which selects virgl (`yes`) or YaGL
-  (`no`) as the VM's GL backend. Until now it could only be set by calling `em-cli` directly. It needs an em-cli that has `--virgl`; an older one is reported with a `tizen-update-package` fix instead of a "VM may be running" hint. Other actions refuse `--virgl` and `--hw-gl-acceleration`. A tv-samsung VM booted through emulator-v2 on Apple Silicon always uses VirGL, so the option does not change it.
+  (`no`) as the VM's GL backend. Until now it could only be set by calling `em-cli`
+  directly. It needs an em-cli that has `--virgl`; an older one is reported with a
+  `tizen-update-package` fix instead of a "VM may be running" hint. Other actions refuse
+  `--virgl`, `--hw-gl-acceleration` and `--hw-virtualization`. A tv-samsung VM booted
+  through emulator-v2 on Apple Silicon always uses VirGL, so the option does not change it.
 
 ### Fixed
 
