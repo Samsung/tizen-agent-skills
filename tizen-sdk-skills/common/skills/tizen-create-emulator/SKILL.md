@@ -346,7 +346,8 @@ in `vm_launch.conf`, which QEMU boots with as `-smp`. Do not edit those files by
 The VM must be powered off: on a running VM the runner stops with an error before it
 changes anything, so stop it with `tizen-device-manager` first, and launch it again with
 `tizen-launch-emulator` afterwards. `vm_detail.cpu_count` in the envelope is read back
-from em-cli after the change. On Apple Silicon, a tv-samsung VM booted through
+from em-cli after the change. Only `modify` takes `--cpu-count`; for a new VM, `create` it
+first and then run `modify --cpu-count`. On Apple Silicon, a tv-samsung VM booted through
 emulator-v2 takes its CPU count from the same `vm_launch.conf`.
 
 The create/modify envelopes include a `vm_detail` object read back from em-cli

@@ -20,9 +20,10 @@
   CPU 수까지 정합니다. em-cli에는 이 옵션이 없어서 스크립트가 VM의 `vm_config.xml`(em-cli와
   Emulator Manager가 읽는 `<CPU><value unit="cpu">N</value></CPU>`)과 `vm_launch.conf`(QEMU가
   `-smp`로 쓰는 `process_num=N`)를 직접 고칩니다. VM이 실행 중이거나 `vm_config.xml`에 CPU
-  항목이 정확히 하나가 아니면 아무것도 바꾸지 않고 멈추며, 바꾼 뒤 `vm_detail.cpu_count`를
+  항목이 정확히 하나가 아니면 em-cli를 부르기 전에 아무것도 바꾸지 않고 멈추며, 바꾼 뒤 `vm_detail.cpu_count`를
   em-cli에서 다시 읽어 돌려줍니다. 다른 `modify` 항목과 함께 쓸 수 있고, 독립 실행형 CLI에서도
-  쓸 수 있습니다(`tizen-sdk emulator-manager --action modify --cpu-count N`). 스킬 설명에
+  쓸 수 있습니다(`tizen-sdk emulator-manager --action modify --cpu-count N`). `create`를 비롯한 다른
+  동작은 `cpuCount`를 무시하지 않고 거부합니다. 스킬 설명에
   "emulator cpu count" 라우팅 키워드가 있습니다.
 
 ### 수정

@@ -21,8 +21,9 @@ below use those release tags.
   the host's logical CPU count. em-cli has no flag for it, so the script edits the VM's
   `vm_config.xml` (`<CPU><value unit="cpu">N</value></CPU>`, which em-cli and the Emulator
   Manager read) and `vm_launch.conf` (`process_num=N`, which QEMU boots with as `-smp`).
-  It stops before changing anything when the VM is running or `vm_config.xml` has no single
-  CPU entry, and `vm_detail.cpu_count` is read back from em-cli afterwards. It can be
+  It stops before changing anything, em-cli included, when the VM is running or
+  `vm_config.xml` has no single CPU entry, and `vm_detail.cpu_count` is read back from em-cli
+  afterwards. Other actions, `create` included, refuse `cpuCount` instead of ignoring it. It can be
   combined with the other `modify` properties. Also in the standalone CLI
   (`tizen-sdk emulator-manager --action modify --cpu-count N`). The skill descriptions
   carry "emulator cpu count" routing keywords.

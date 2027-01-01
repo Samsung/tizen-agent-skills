@@ -3564,7 +3564,7 @@ function runVmCommand(action, opts, command) {
         hwVirtualization: opts.hwVirtualization,
         hwGlAcceleration: opts.hwGlAcceleration,
         virgl: opts.virgl,
-        cpuCount: action === "modify" ? opts.cpuCount : undefined,
+        cpuCount: opts.cpuCount,
         outputDir: opts.outputDir,
         compress: isTrue(opts.compress),
       });
@@ -3625,6 +3625,18 @@ async function manageEmulator(
       command,
       "invalid_parameters",
       `Invalid action: ${action}. Must be one of: ${MANAGE_ACTIONS.join(", ")}.`,
+    );
+  }
+
+  // Only modify applies a CPU count; anywhere else it would be dropped silently.
+  if (opts.cpuCount && action !== "modify") {
+    return formatError(
+      command,
+      "invalid_parameters",
+      `cpuCount applies to modify only, not ${action}. ` +
+        (action === "create"
+          ? "Create the VM, then change its CPU count with modify --cpu-count."
+          : "Pass it to modify with the VM powered off."),
     );
   }
 

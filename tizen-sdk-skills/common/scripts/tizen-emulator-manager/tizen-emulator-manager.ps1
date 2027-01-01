@@ -414,15 +414,18 @@ function Get-EmulatorLogPath {
     return (Join-Path (Get-SdkDataPath) "emulator\vms\$Vm\logs\emulator.log")
 }
 
-# Set the CPU count of the powered-off VM $Vm. em-cli has no flag for it: the
-# count lives in vm_config.xml (<CPU><value unit="cpu">N</value></CPU>), which
-# em-cli and the Emulator Manager read, and in vm_launch.conf (process_num=N),
-# which QEMU boots with as -smp. Returns $false after printing the reason.
-function Set-VmCpuCount {
-    param([string]$Vm, [string]$Count)
-    $dir = Join-Path (Get-SdkDataPath) "emulator\vms\$Vm"
-    $xml = Join-Path $dir "vm_config.xml"
-    $conf = Join-Path $dir "vm_launch.conf"
+# The CPU count of a VM lives in its vm_config.xml (<CPU><value unit="cpu">N
+# </value></CPU>), which em-cli and the Emulator Manager read, and in its
+# vm_launch.conf (process_num=N), which QEMU boots with as -smp. em-cli has no
+# flag for it, so modify edits both files.
+$cpuPattern = '(<value unit="cpu">)[0-9]*(</value>)'
+
+# Runs before em-cli modify, so a VM it refuses is left untouched: refuses a
+# running VM and needs exactly one CPU entry. Returns $false after printing
+# the reason.
+function Test-VmCpuCount {
+    param([string]$Vm)
+    $xml = Join-Path (Get-SdkDataPath) "emulator\vms\$Vm\vm_config.xml"
     if (-not (Test-Path $xml)) {
         Write-Err "Could not find $xml; the CPU count was not changed."
         return $false
@@ -435,14 +438,22 @@ function Set-VmCpuCount {
         Write-Err "VM '$Vm' is running. Stop it (tizen-device-manager), then change the CPU count."
         return $false
     }
-    $noBom = [System.Text.UTF8Encoding]::new($false)
-    $cpuPattern = '(<value unit="cpu">)[0-9]*(</value>)'
-    $text = [System.IO.File]::ReadAllText($xml)
-    if ([regex]::Matches($text, $cpuPattern).Count -ne 1) {
+    if ([regex]::Matches([System.IO.File]::ReadAllText($xml), $cpuPattern).Count -ne 1) {
         Write-Err "No single <CPU><value unit=`"cpu`"> entry in $xml; the CPU count was not changed."
         return $false
     }
+    return $true
+}
+
+# Write CPU count $Count into the files of the VM Test-VmCpuCount accepted.
+function Set-VmCpuCount {
+    param([string]$Vm, [string]$Count)
+    $dir = Join-Path (Get-SdkDataPath) "emulator\vms\$Vm"
+    $xml = Join-Path $dir "vm_config.xml"
+    $conf = Join-Path $dir "vm_launch.conf"
+    $noBom = [System.Text.UTF8Encoding]::new($false)
     try {
+        $text = [System.IO.File]::ReadAllText($xml)
         [System.IO.File]::WriteAllText($xml, [regex]::Replace($text, $cpuPattern, "`${1}$Count`${2}"), $noBom)
         $confText = if (Test-Path $conf) { [System.IO.File]::ReadAllText($conf) } else { "" }
         if ($confText -match '(?m)^process_num=') {
@@ -1010,6 +1021,9 @@ if ($Action -eq "modify") {
         Write-Err "Pass one or more of: -Template <name> -Skin <1|2> -RamSize <mib> -FileSharingPath <path> -HwVirtualization <yes|no> -HwGlAcceleration <yes|no> -Virgl <yes|no> -CpuCount <n>"
         exit 1
     }
+
+    # Before em-cli, so a refused CPU count leaves the other properties unchanged too.
+    if ($CpuCount -and -not (Test-VmCpuCount -Vm $VmName)) { exit 1 }
 
     Write-Info "Modifying VM '$VmName'..."
     if ($modifyArgs.Count -gt 3) {

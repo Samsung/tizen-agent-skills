@@ -1119,6 +1119,11 @@ const INJECTION_CASES = [
   ["cpuCount zero", { action: "modify", cpuCount: "0" }, "cpuCount"],
   ["cpuCount fraction", { action: "modify", cpuCount: "1.5" }, "cpuCount"],
   [
+    "cpuCount on create",
+    { action: "create", size: "720", cpuCount: "2" },
+    "cpuCount applies to modify only",
+  ],
+  [
     "cpuCount above the host's CPUs",
     { action: "modify", cpuCount: String(os.cpus().length + 1) },
     "cpuCount",

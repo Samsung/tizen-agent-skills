@@ -222,7 +222,7 @@ On an Apple Silicon Mac, `launch` for a `tv-samsung` VM:
    image and tuner table when they are missing;
 2. writes `<vm folder>/vm_launch-v2.conf` from
    [`vm-launch-tv-v2.conf.template`](../../scripts/tizen-emulator-manager/vm-launch-tv-v2.conf.template),
-   with the VM's own resolution, skin and RAM from em-cli's `vm_launch.conf`;
+   with the VM's own resolution, skin, RAM and CPU count from em-cli's `vm_launch.conf`;
 3. restores the execute bit on the v2 binaries when the TV SDK ZIP stored them without it;
 4. starts `emulator-x86_64 --conf …` in the background (its output goes to
    `<vm folder>/logs/qemu-v2.log`) and waits for the VM in `sdb devices` as usual.

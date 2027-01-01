@@ -1306,24 +1306,32 @@ find_vm_dir() {
   return 1
 }
 
-# Set the CPU count of the powered-off VM $1 to $2. em-cli has no flag for it:
-# the count lives in vm_config.xml (<CPU><value unit="cpu">N</value></CPU>),
-# which em-cli and the Emulator Manager read, and in vm_launch.conf
-# (process_num=N), which QEMU boots with as -smp.
-set_vm_cpu_count() {
-  local vm="$1" count="$2" dir xml conf
-  dir=$(find_vm_dir "$vm") || { log_error "Could not find the folder of VM '$vm' (no vm_config.xml under the SDK data folder)."; return 1; }
+# The CPU count of a VM lives in its vm_config.xml (<CPU><value unit="cpu">N
+# </value></CPU>), which em-cli and the Emulator Manager read, and in its
+# vm_launch.conf (process_num=N), which QEMU boots with as -smp. em-cli has no
+# flag for it, so modify edits both files.
+#
+# check_vm_cpu_count $1 runs before em-cli modify, so a VM it refuses is left
+# untouched: it finds the folder (VM_CPU_DIR), refuses a running VM and needs
+# exactly one CPU entry.
+VM_CPU_DIR=""
+check_vm_cpu_count() {
+  local vm="$1"
+  VM_CPU_DIR=$(find_vm_dir "$vm") || { log_error "Could not find the folder of VM '$vm' (no vm_config.xml under the SDK data folder)."; return 1; }
   # QEMU carries vm_name=<vm>, the launchers --conf .../vms/<vm>/vm_launch*.conf.
   if command -v pgrep >/dev/null 2>&1 && pgrep -f -- "vm_name=$vm( |\"|\$)|/vms/$vm/" >/dev/null 2>&1; then
     log_error "VM '$vm' is running. Stop it (tizen-device-manager), then change the CPU count."
     return 1
   fi
-  xml="$dir/vm_config.xml"
-  conf="$dir/vm_launch.conf"
-  if [ "$(grep -c '<value unit="cpu">[0-9]*</value>' "$xml")" -ne 1 ]; then
-    log_error "No single <CPU><value unit=\"cpu\"> entry in $xml; the CPU count was not changed."
+  if [ "$(grep -c '<value unit="cpu">[0-9]*</value>' "$VM_CPU_DIR/vm_config.xml")" -ne 1 ]; then
+    log_error "No single <CPU><value unit=\"cpu\"> entry in $VM_CPU_DIR/vm_config.xml; the CPU count was not changed."
     return 1
   fi
+}
+
+# Write CPU count $1 into the files of the VM check_vm_cpu_count accepted.
+set_vm_cpu_count() {
+  local count="$1" xml="$VM_CPU_DIR/vm_config.xml" conf="$VM_CPU_DIR/vm_launch.conf"
   sed -i.bak -E "s|(<value unit=\"cpu\">)[0-9]*(</value>)|\\1$count\\2|" "$xml" \
     || { log_error "Could not write the CPU count to $xml"; rm -f "$xml.bak"; return 1; }
   rm -f "$xml.bak"
@@ -1895,6 +1903,11 @@ if [ "$ACTION" = "modify" ]; then
     exit 1
   fi
 
+  # Before em-cli, so a refused CPU count leaves the other properties unchanged too.
+  if [ -n "$CPU_COUNT" ]; then
+    check_vm_cpu_count "$VM_NAME" || exit 1
+  fi
+
   log_info "Modifying VM '$VM_NAME'..."
   if [ ${#MODIFY_ARGS[@]} -gt 3 ]; then
     MODIFY_OUT=$("$EMCLI" "${MODIFY_ARGS[@]}" </dev/null 2>&1 || true)
@@ -1907,7 +1920,7 @@ if [ "$ACTION" = "modify" ]; then
   fi
   # After em-cli: a template change rewrites the VM's config files.
   if [ -n "$CPU_COUNT" ]; then
-    set_vm_cpu_count "$VM_NAME" "$CPU_COUNT" || exit 1
+    set_vm_cpu_count "$CPU_COUNT" || exit 1
   fi
   log_ok "VM '$VM_NAME' modified."
   echo "VM_MODIFIED=$VM_NAME"

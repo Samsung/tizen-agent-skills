@@ -184,6 +184,7 @@ logical CPUs; the SDK templates create VMs with 4). em-cli has no flag for it, s
 command edits the VM's `vm_config.xml` and `vm_launch.conf` itself; do not edit them by
 hand. The VM must be powered off — on a running VM the command stops before it changes
 anything. Launch the VM again afterwards; `vm_detail.cpu_count` shows the new count.
+Only `modify` takes it: for a new VM, create it first, then run `modify --cpu-count`.
 
 **`reset` deletes data — confirm with the user first.** It formats the VM's disk image and
 removes every app installed on it. The command gates this itself: without `--confirm` it
