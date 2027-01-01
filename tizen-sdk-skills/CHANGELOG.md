@@ -35,6 +35,11 @@ below use those release tags.
   `--virgl`, `--hw-gl-acceleration` and `--hw-virtualization`. A tv-samsung VM booted
   through emulator-v2 on Apple Silicon always uses VirGL, so the option does not change it.
 
+### Changed
+
+- **DALi pinned commits** moved to the commits the DALi desktop nightly built and tested on
+  2026-12-31: dali-core `3d9a1e0`, dali-adaptor `e5b58e3`, dali-ui `05b3d1e`.
+
 ### Fixed
 
 - **A tv-samsung VM booted through emulator-v2 on Apple Silicon always had 2 CPUs.** The

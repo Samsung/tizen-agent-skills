@@ -33,6 +33,11 @@
   `--hw-virtualization`을 거부합니다. Apple Silicon에서 emulator-v2로 부팅하는 tv-samsung VM은
   항상 VirGL을 쓰므로 이 옵션의 영향을 받지 않습니다.
 
+### 변경
+
+- **DALi 고정 커밋**을 2026-12-31 DALi 데스크톱 nightly가 빌드하고 테스트한 커밋으로 갱신했습니다:
+  dali-core `3d9a1e0`, dali-adaptor `e5b58e3`, dali-ui `05b3d1e`.
+
 ### 수정
 
 - **Apple Silicon에서 emulator-v2로 부팅한 tv-samsung VM이 늘 CPU 2개였던 문제.** emulator-v2
