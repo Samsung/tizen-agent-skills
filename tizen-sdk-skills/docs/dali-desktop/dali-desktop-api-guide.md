@@ -276,5 +276,7 @@ C++ 컴파일러가 아니라 텍스트를 읽는 도구라서 다음 한계가 
 - [DALi 데스크톱 개발 가이드](dali-desktop-guide.md): 설치, 실행, 단위 테스트, 디버깅. 4.4절에 자주
   걸리는 DALi3 차이가 있습니다.
 - [DALi 데스크톱 앱 UI 테스트 가이드](dali-desktop-uitest-guide.md)
+- [DALi 데스크톱 nightly CI와 고정 커밋](dali-desktop-nightly-ci.md): 최신 DALi로 API 조회
+  (`api --query View`)까지 매일 확인하는 실행
 - 스킬 정의: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - 스킬 레퍼런스: [SKILLS_REFERENCE.md](../SKILLS_REFERENCE.md) — 34. tizen-dali-desktop

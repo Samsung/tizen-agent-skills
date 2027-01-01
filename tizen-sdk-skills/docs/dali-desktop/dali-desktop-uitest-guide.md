@@ -312,4 +312,6 @@ sequenceDiagram
 
 - [DALi 데스크톱 개발 가이드](dali-desktop-guide.md) — 설치, 실행, 단위 테스트, 디버깅
 - [DALi3 API 찾기 가이드](dali-desktop-api-guide.md) — 코드를 쓰기 전에 DALi3 API 확인
+- [DALi 데스크톱 nightly CI와 고정 커밋](dali-desktop-nightly-ci.md) — 최신 DALi로 샘플 앱을 Xvfb에서
+  매일 UI 테스트하는 실행
 - 스킬 정의: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
