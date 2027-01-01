@@ -157,7 +157,9 @@ tizen-sdk dali-desktop --action setup --latest    # 고정 커밋 대신 각 브
 `setup --skip-deps`를 다시 실행합니다. 내려받은 저장소가 이 플러그인의 고정 커밋에 있지 않으면(예: 예전
 플러그인 버전이 만든 워크스페이스) `check`와 `setup`이 `result.pin_drift`에 그 저장소를 적고, `setup --skip-deps`
 전에 옮길 폴더를 알려 주는 경고를 냅니다. 자동으로 옮기지는 않습니다. `--latest`나 `git pull`로 올린 뒤에는
-이 경고가 나오는 것이 정상입니다(`setup --latest` 자체는 경고를 내지 않습니다).
+이 경고가 나오는 것이 정상입니다(`setup --latest` 자체는 경고를 내지 않습니다). 고정 커밋을 nightly CI와
+릴리스 때 갱신으로 최신에 가깝게 유지하는 방법은
+[DALi 데스크톱 nightly CI와 고정 커밋 가이드](dali-desktop-nightly-ci.md)에 있습니다.
 
 `check`와 `setup` 결과의 `revisions`에는 내려받은 저장소마다 URL, 브랜치, 태그, 커밋, 커밋 날짜,
 커밋 제목이 들어 있습니다. 태그를 체크아웃한 저장소는 `branch`가 `null`이고 `tag`에 태그 이름이
@@ -618,6 +620,7 @@ macOS의 `/usr/bin/lldb`는 보안(SIP) 때문에 `DYLD_*` 변수가 지워진 �
 - [DALi 데스크톱 앱 UI 테스트 가이드](dali-desktop-uitest-guide.md)
 - [DALi3 API 찾기 가이드](dali-desktop-api-guide.md)
 - [DALi 계층 구조와 Tizen API](dali-desktop-architecture.md)
+- [DALi 데스크톱 nightly CI와 고정 커밋](dali-desktop-nightly-ci.md)
 - [macOS GBS 가이드](../platform-gbs-macos-guide.md)
 - 스킬 정의: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - 스킬 레퍼런스: [SKILLS_REFERENCE.md](../SKILLS_REFERENCE.md) — 34. tizen-dali-desktop

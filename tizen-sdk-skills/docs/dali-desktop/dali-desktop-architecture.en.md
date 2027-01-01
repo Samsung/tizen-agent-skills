@@ -340,3 +340,5 @@ part that matches a device feature you need.
 - [DALi desktop development guide](dali-desktop-guide.en.md)
 - [DALi3 API lookup guide](dali-desktop-api-guide.en.md)
 - [DALi desktop app UI test guide](dali-desktop-uitest-guide.en.md)
+- [DALi desktop nightly CI and pinned commits](dali-desktop-nightly-ci.en.md) — how the pinned
+  dali-core, dali-adaptor and dali-ui commits are tested and updated

@@ -159,7 +159,9 @@ run `git pull` in its folder, then `setup --skip-deps` again. When a downloaded 
 at the commit this plugin pins, for example in a workspace made by an older plugin version, `check`
 and `setup` list it in `result.pin_drift` and add a warning that names the folders to move before
 `setup --skip-deps`. Nothing is moved for you; after `--latest` or `git pull` the warning is
-expected (`setup --latest` itself gives none).
+expected (`setup --latest` itself gives none). How the pins are kept fresh, by a nightly CI run
+and a release-time update, is in the
+[DALi desktop nightly CI and pinned commits guide](dali-desktop-nightly-ci.en.md).
 
 `revisions` in the `check` and `setup` results gives each downloaded repository its URL, branch,
 tag, commit, commit date and commit subject. A repository on a checked-out tag has `branch: null`
@@ -626,6 +628,7 @@ pass the environment to the app with `settings set target.env-vars`. On Linux dr
 - [DALi desktop app UI test guide](dali-desktop-uitest-guide.en.md)
 - [DALi3 API lookup guide](dali-desktop-api-guide.en.md)
 - [DALi layers and the Tizen API](dali-desktop-architecture.en.md)
+- [DALi desktop nightly CI and pinned commits](dali-desktop-nightly-ci.en.md)
 - [GBS on macOS guide](../platform-gbs-macos-guide.en.md)
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - Skill reference: [SKILLS_REFERENCE.en.md](../SKILLS_REFERENCE.en.md) — 34. tizen-dali-desktop

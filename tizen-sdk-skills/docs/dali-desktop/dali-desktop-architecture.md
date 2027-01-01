@@ -321,3 +321,5 @@ GBS는 Ubuntu에서 돌더라도 Ubuntu의 라이브러리를 쓰지 않습니�
 - [DALi 데스크톱 개발 가이드](dali-desktop-guide.md)
 - [DALi3 API 찾기 가이드](dali-desktop-api-guide.md)
 - [DALi 데스크톱 앱 UI 테스트 가이드](dali-desktop-uitest-guide.md)
+- [DALi 데스크톱 nightly CI와 고정 커밋](dali-desktop-nightly-ci.md) — 고정한 dali-core, dali-adaptor,
+  dali-ui 커밋을 시험하고 갱신하는 방법
