@@ -280,5 +280,7 @@ match.
 - [DALi desktop development guide](dali-desktop-guide.en.md): setup, running, unit tests,
   debugging. Section 4.4 lists the DALi3 differences found most often.
 - [DALi desktop app UI test guide](dali-desktop-uitest-guide.en.md)
+- [DALi desktop nightly CI and pinned commits](dali-desktop-nightly-ci.en.md): the daily run that
+  also checks the API lookup (`api --query View`) against the newest DALi
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
 - Skill reference: [SKILLS_REFERENCE.en.md](../SKILLS_REFERENCE.en.md) — 34. tizen-dali-desktop

@@ -320,4 +320,6 @@ sequenceDiagram
 
 - [DALi desktop development guide](dali-desktop-guide.en.md) — setup, running, unit tests, debugging
 - [DALi3 API lookup guide](dali-desktop-api-guide.en.md) — check a DALi3 API before writing code
+- [DALi desktop nightly CI and pinned commits](dali-desktop-nightly-ci.en.md) — the daily run that
+  UI-tests a sample app with the newest DALi on Xvfb
 - Skill definition: [common/skills/tizen-dali-desktop/SKILL.md](../../common/skills/tizen-dali-desktop/SKILL.md)
