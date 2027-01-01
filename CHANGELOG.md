@@ -12,6 +12,31 @@ Each plugin also keeps its own `CHANGELOG.md` with its independent version histo
 
 ## [Unreleased]
 
+## [1.14.0] — 2027-01-01
+
+Repository-wide release that ships `tizen-sdk-skills` 1.17.0 and `tizen-action-skills` 1.0.0.
+The plugin moved by a minor version, so the release does too.
+
+### Changed
+
+- `tizen-sdk-skills` plugin advanced from 1.16.0 to 1.17.0. Highlights:
+  - `tizen-create-emulator` changes a powered-off VM's CPU count (`modify --cpu-count N`, 1 to the
+    host's logical CPUs) by editing the VM's `vm_config.xml` and `vm_launch.conf`, and selects
+    virgl or YaGL as the GL backend (`--virgl yes|no` on `create` and `modify`).
+  - An em-cli without `--virgl` is reported with a `tizen-update-package` fix, and other actions
+    refuse `--cpu-count`, `--virgl`, `--hw-gl-acceleration` and `--hw-virtualization` instead of
+    dropping them.
+  - A tv-samsung VM booted through emulator-v2 on Apple Silicon boots with its own CPU count
+    instead of always 2.
+  - The DALi pinned commits move to the commits the DALi desktop nightly tested on 2026-12-31.
+  - A new guide covers the emulator CPU count and GL backend (English and Korean).
+
+  See [tizen-sdk-skills/CHANGELOG.md](tizen-sdk-skills/CHANGELOG.md) for details. The release
+  assets stamped with the plugin version are therefore `tizen-sdk-v1.17.0.zip`,
+  `tizen-ai-extension-v1.17.0.vsix` and `tizen-sdk-skills-source-v1.17.0.zip`, plus
+  `tizen-action-skills-source-v1.0.0.zip` for the unchanged action plugin.
+- The marketplace catalog version follows `tizen-sdk-skills` and is now 1.17.0.
+
 ## [1.13.0] — 2026-12-26
 
 Repository-wide release that ships `tizen-sdk-skills` 1.16.0 and `tizen-action-skills` 1.0.0.

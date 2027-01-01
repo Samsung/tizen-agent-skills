@@ -13,8 +13,15 @@
 
 ## [Unreleased]
 
+## [1.17.0] — 2027-01-01
+
 ### 추가
 
+- **에뮬레이터 CPU 수와 GL 백엔드 가이드** (`docs/emulator/emulator-cpu-virgl-guide{.en,.ko}.md`):
+  VM의 CPU 수를 바꾸고 virgl과 YaGL 중에서 고르는 방법 — 규칙, 러너가 고치는 파일, 검사 순서,
+  `--virgl`이 없는 em-cli를 업데이트하는 방법, create와 modify에서만 쓰는 옵션, 오류 메시지를
+  설명합니다. 에뮬레이터 매니저 워크스루가 이 가이드로 연결되고, DALi 데스크톱 개발·계층·UI
+  테스트·API 찾기 가이드는 DALi 데스크톱 nightly CI 가이드로 연결됩니다.
 - **`tizen-create-emulator`가 VM의 CPU 개수를 바꿉니다** (#245): `modify --cpu-count N`
   (PowerShell `-CpuCount`, bash `-u`)으로 꺼져 있는 VM이 쓰는 CPU 개수를 1부터 호스트의 논리
   CPU 수까지 정합니다. em-cli에는 이 옵션이 없어서 스크립트가 VM의 `vm_config.xml`(em-cli와
@@ -2920,7 +2927,8 @@ Codex CLI 호스트와 Windows 11 24H2 관련 수정입니다.
 
 - VS Code 확장(`vscode/CHANGELOG.md`)과 Claude Code / Cline / tizen-cli 하네스의 첫 릴리스입니다.
 
-[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.13.0...HEAD
+[Unreleased]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.14.0...HEAD
+[1.17.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.13.0...tizen-agent-skills-v1.14.0
 [1.16.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.12.0...tizen-agent-skills-v1.13.0
 [1.15.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.11.0...tizen-agent-skills-v1.12.0
 [1.14.0]: https://github.com/Samsung/tizen-agent-skills/compare/tizen-agent-skills-v1.10.0...tizen-agent-skills-v1.11.0
