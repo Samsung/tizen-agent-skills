@@ -55,7 +55,9 @@ VM as it was, including the other `modify` properties:
 flowchart TD
     A["modify --vm-name my-vm --cpu-count N"] --> B{"N from 1 to<br/>host logical CPUs?"}
     B -- no --> X1["invalid_parameters<br/>nothing changed"]
-    B -- yes --> V{"VM folder found?"}
+    B -- yes --> W{"VM exists?"}
+    W -- no --> XW["emulator_not_found<br/>nothing changed"]
+    W -- yes --> V{"VM folder found?"}
     V -- no --> X0["error: VM folder not found<br/>nothing changed"]
     V -- yes --> C{"VM powered off?"}
     C -- no --> X2["error: VM is running<br/>stop it first"]
@@ -131,7 +133,8 @@ silently:
 | Message | Cause | What to do |
 |---------|-------|------------|
 | `Invalid cpuCount: … Use a whole number from 1 to N` | Not a whole number, or above the host's logical CPUs | Pick a number in range |
-| `Could not find the folder of VM '…'` | No `vm_config.xml` for the VM under the SDK data folder | Check the name with `list-vm` |
+| `No emulator VM named '…' exists.` | No VM by that name | Check the name with `list-vm` |
+| `Could not find the folder of VM '…'` | em-cli lists the VM, but its `vm_config.xml` is not under the SDK data folder | Recreate the VM, or change it in the Emulator Manager |
 | `VM '…' is running. Stop it (tizen-device-manager), then change the CPU count.` | The VM is booted | Stop it, then retry |
 | `cpuCount applies to modify only, not create.` | `--cpu-count` on `create` | Create the VM, then run `modify --cpu-count` |
 | `virgl applies to create and modify only, not launch.` | A create/modify option on another action | Use it with `create` or `modify` |

@@ -53,7 +53,9 @@ em-cli에는 CPU 수를 바꾸는 옵션이 없어서, 러너가 VM의 파일 �
 flowchart TD
     A["modify --vm-name my-vm --cpu-count N"] --> B{"N이 1부터<br/>호스트 논리 CPU 수 사이?"}
     B -- 아니요 --> X1["invalid_parameters<br/>변경 없음"]
-    B -- 예 --> V{"VM 폴더를 찾음?"}
+    B -- 예 --> W{"VM이 있음?"}
+    W -- 아니요 --> XW["emulator_not_found<br/>변경 없음"]
+    W -- 예 --> V{"VM 폴더를 찾음?"}
     V -- 아니요 --> X0["오류: VM 폴더 없음<br/>변경 없음"]
     V -- 예 --> C{"VM이 꺼져 있음?"}
     C -- 아니요 --> X2["오류: VM 실행 중<br/>먼저 중지"]
@@ -129,7 +131,8 @@ create가 실패하면 VM이 남지 않습니다. TV create는 템플릿 없이 
 | 메시지 | 원인 | 해결 |
 |--------|------|------|
 | `Invalid cpuCount: … Use a whole number from 1 to N` | 정수가 아니거나 호스트 논리 CPU 수보다 큼 | 범위 안의 수를 지정 |
-| `Could not find the folder of VM '…'` | SDK 데이터 폴더에 이 VM의 `vm_config.xml`이 없음 | `list-vm`으로 이름 확인 |
+| `No emulator VM named '…' exists.` | 그 이름의 VM이 없음 | `list-vm`으로 이름 확인 |
+| `Could not find the folder of VM '…'` | em-cli 목록에는 VM이 있지만 SDK 데이터 폴더에 `vm_config.xml`이 없음 | VM을 다시 만들거나 Emulator Manager에서 변경 |
 | `VM '…' is running. Stop it (tizen-device-manager), then change the CPU count.` | VM이 실행 중 | 중지한 뒤 다시 실행 |
 | `cpuCount applies to modify only, not create.` | `create`에 `--cpu-count` 사용 | VM을 만든 뒤 `modify --cpu-count` 실행 |
 | `virgl applies to create and modify only, not launch.` | create/modify 전용 옵션을 다른 동작에 사용 | `create`나 `modify`에서 사용 |
